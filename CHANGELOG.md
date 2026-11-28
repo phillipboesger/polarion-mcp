@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.1
 
 - OAuth authorization responses include the metadata issuer as `iss` (RFC 9207).
 
