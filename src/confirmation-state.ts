@@ -6,6 +6,7 @@ interface ConfirmationPayload {
   tool: string;
   args: string;
   nonce: string;
+  pending?: { tool: string; args: string };
 }
 
 export interface VerifiedConfirmation extends ConfirmationPayload {
@@ -47,10 +48,10 @@ export class ConfirmationState {
     for (const [nonce, expiry] of this.used) if (expiry <= now) this.used.delete(nonce);
   }
 
-  async mint(principal: string, tool: string, args: Record<string, unknown>): Promise<string> {
+  async mint(principal: string, tool: string, args: Record<string, unknown>, pending?: { tool: string; args: string }): Promise<string> {
     this.purge();
     if (this.used.size >= this.capacity || Date.now() < this.saturatedUntil) throw new Error('Confirmation capacity exhausted');
-    return this.codec.mint({ ...confirmationBinding(principal, tool, args), nonce: randomBytes(32).toString('hex') });
+    return this.codec.mint({ ...confirmationBinding(principal, tool, args), nonce: randomBytes(32).toString('hex'), ...(pending ? { pending } : {}) });
   }
 
   async verify(state: string, context: ServerContext): Promise<VerifiedConfirmation> {

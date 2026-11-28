@@ -229,7 +229,7 @@ export async function runExecute(
       const result = await callTool(op.name, input, confirmationWindow.signal);
       if (result.isError) {
         const text = result.content.filter(item => item.type === 'text').map(item => (item as { text: string }).text).join(' ');
-        if (text.includes(SCRIPT_ENDED)) notSentCalls += 1;
+        if (text.includes(SCRIPT_ENDED) || text.includes('Call not sent:')) notSentCalls += 1;
         throw new Error(text || `${op.name} failed`);
       }
       return unwrap(result);
