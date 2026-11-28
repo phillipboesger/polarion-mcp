@@ -61,6 +61,68 @@ test("a missing skills folder logs one warning and yields no catalog", async () 
   assert.equal(warnings.length, 1)
 })
 
+test("a skills folder without a single valid skill yields no catalog and one single-line warning", async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "polarion-skills-"))
+  try {
+    const empty = path.join(root, "empty")
+    const broken = path.join(root, "broken")
+    mkdirSync(empty)
+    for (const name of ["one", "two"]) {
+      mkdirSync(path.join(broken, name), { recursive: true })
+      writeFileSync(path.join(broken, name, "SKILL.md"), "no frontmatter\n")
+    }
+    for (const dir of [empty, broken, path.join(root, "missing")]) {
+      const warnings: string[] = []
+      assert.equal(await loadBundledSkills(message => warnings.push(message), dir), undefined, dir)
+      assert.equal(warnings.length, 1, dir)
+      assert.doesNotMatch(warnings[0], /[\r\n]/, dir)
+      assert.match(warnings[0], /starting without the skills extension/, dir)
+    }
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test("one broken skill is reported and the valid ones are still served", async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "polarion-skills-"))
+  try {
+    mkdirSync(path.join(root, "good"))
+    writeFileSync(path.join(root, "good", "SKILL.md"), "---\nname: good\ndescription: A valid skill.\n---\nBody\n")
+    mkdirSync(path.join(root, "bad"))
+    writeFileSync(path.join(root, "bad", "SKILL.md"), "no frontmatter\n")
+    const warnings: string[] = []
+    const skills = await loadBundledSkills(message => warnings.push(message), root)
+    assert.deepEqual(skills?.entries.map(entry => entry.uri), ["skill://good/SKILL.md"])
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /^Skill warning \(bad/)
+    assert.doesNotMatch(warnings[0], /[\r\n]/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test("tool filters keep the bundled skills listed next to the allowed guides", async () => {
+  const skills = await loadBundledSkills(() => undefined)
+  for (const filter of [{ readOnly: true }, { allow: new Set(["getProject"]) }]) {
+    const session = await rawSession(createPolarionServer({ skills, filter }))
+    try {
+      const resources = await session.rpc("resources/list")
+      const uris: string[] = resources.result.resources.map((resource: { uri: string }) => resource.uri)
+      assert.deepEqual(uris.filter(uri => uri.startsWith("skill://")).sort(), SKILL_URIS)
+    } finally { await session.close() }
+  }
+})
+
+test("resources/directory/read lists a skill folder and never leaves the skills folder", async () => {
+  const skills = await loadBundledSkills(() => undefined)
+  const session = await rawSession(createPolarionServer({ skills }))
+  try {
+    const own = await session.rpc("resources/directory/read", { uri: "skill://polarion-query-syntax" })
+    assert.deepEqual(own.result.resources.map((resource: { uri: string }) => resource.uri), ["skill://polarion-query-syntax/SKILL.md"])
+    for (const uri of ["skill://..", "skill://../..", "skill://%2e%2e", "skill://polarion-query-syntax/../..", "skill://polarion-query-syntax/%2e%2e/%2e%2e/src", "file:///etc"]) {
+      const read = await session.rpc("resources/directory/read", { uri })
+      assert.ok(read.error, `resources/directory/read ${uri} must fail`)
+      assert.equal(read.result, undefined)
+    }
+  } finally { await session.close() }
+})
+
 test("without a catalog the server starts unchanged: bare capabilities and no skill URIs", async () => {
   const session = await rawSession(createPolarionServer())
   try {

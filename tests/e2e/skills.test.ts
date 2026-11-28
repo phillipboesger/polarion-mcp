@@ -81,6 +81,7 @@ test("stdio, modern client: SkillsClient lists, gets and verifies the bundled sk
     await c.connect(transport)
     assert.equal(c.getNegotiatedProtocolVersion(), "2026-07-28")
     assert.equal(host.supported, true)
+    assert.deepEqual(c.getServerCapabilities(), EXTENSION)
     const { skills } = await host.list()
     assert.deepEqual(skills.map(skill => skill.uri).sort(), SKILL_URIS)
     const manifest = await host.read(skills.find(skill => skill.uri === SKILL_URIS[0])!)
@@ -142,6 +143,9 @@ test("HTTP: no token and a wrong token get no skill content", async () => {
       const read = await rawRpc(server.base, token, { jsonrpc: "2.0", id: 2, method: "resources/read", params: { uri: SKILL_URIS[0] } })
       assert.equal(read.status, 401, token)
       assert.doesNotMatch(JSON.stringify(read.json), /name: polarion/)
+      const directory = await rawRpc(server.base, token, { jsonrpc: "2.0", id: 3, method: "resources/directory/read", params: { uri: "skill://polarion-query-syntax" } })
+      assert.equal(directory.status, 401, token)
+      assert.doesNotMatch(JSON.stringify(directory.json), /SKILL\.md/)
     }
   } finally { await server.close() }
 })

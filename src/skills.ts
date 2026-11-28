@@ -33,14 +33,23 @@ export function bundledSkillsDir(moduleDir: string = path.dirname(fileURLToPath(
  *   stdio protocol, so callers log warnings to stderr.
  * @param dir - Skills folder to load; tests inject one. Defaults to the
  *   bundled {@link bundledSkillsDir}.
- * @returns The catalog, or `undefined` when the folder is missing or
- *   unreadable (the server then starts without the skills extension).
+ * @returns The catalog, or `undefined` when the folder yields no skill, for
+ *   example because it is missing, empty or every skill in it is broken (the
+ *   server then starts without the skills extension, after one warning line).
  */
 export async function loadBundledSkills(warn: (message: string) => void, dir: string = bundledSkillsDir()): Promise<SkillCatalog | undefined> {
+  const problems: string[] = [];
+  // SDK messages may contain line breaks; every warning stays on one line.
+  const warnLine = (message: string) => warn(message.replace(/\s*[\r\n]+\s*/g, ' '));
   try {
-    return await loadSkills(dir, { onWarning: (warning: SkillWarning) => warn(`Skill warning (${warning.path}): ${warning.message}`) });
+    const catalog = await loadSkills(dir, { onWarning: (warning: SkillWarning) => problems.push(`${warning.path}: ${warning.message}`) });
+    if (catalog.entries.length > 0) {
+      for (const problem of problems) warnLine(`Skill warning (${problem})`);
+      return catalog;
+    }
   } catch (error) {
-    warn(`Bundled skills are not available (${error instanceof Error ? error.message : String(error)}); starting without the skills extension.`);
-    return undefined;
+    problems.push(error instanceof Error ? error.message : String(error));
   }
+  warnLine(`Bundled skills are not available (${problems.join('; ') || `no skills in ${dir}`}); starting without the skills extension.`);
+  return undefined;
 }
