@@ -59,11 +59,11 @@ test('modern confirmation fails closed with elicitation and permits explicit con
       try {
         await c.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }));
         const before = fake.calls('DELETE');
-        const refused = await c.callTool({ name: 'deleteProject', arguments: { projectId: 'demo' } });
-        assert.equal(refused.isError, true);
+        if (canElicit) await assert.rejects(c.callTool({ name: 'deleteProject', arguments: { projectId: 'demo' } }), /no handler is registered/);
+        else assert.equal((await c.callTool({ name: 'deleteProject', arguments: { projectId: 'demo' } })).isError, true);
         assert.equal(fake.calls('DELETE'), before);
-        const confirmed = await c.callTool({ name: 'deleteProject', arguments: { projectId: 'demo', confirm: true } });
-        assert.equal(Boolean(confirmed.isError), canElicit, JSON.stringify(confirmed));
+        if (canElicit) await assert.rejects(c.callTool({ name: 'deleteProject', arguments: { projectId: 'demo', confirm: true } }), /no handler is registered/);
+        else assert.equal(Boolean((await c.callTool({ name: 'deleteProject', arguments: { projectId: 'demo', confirm: true } })).isError), false);
         assert.equal(fake.calls('DELETE') - before, canElicit ? 0 : 1);
       } finally { await c.close(); }
     }
@@ -251,7 +251,7 @@ test('modern scripts fail closed for every elicitation capability shape', async 
       const before = fake.calls('DELETE') + fake.calls('POST') + fake.calls('PATCH');
       const response = await rawRpc(server.base, PAT, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'execute', arguments: { code: "await polarion.deleteProject({projectId:'demo',confirm:true}); return 'ok';" }, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { elicitation }, 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' } } } }, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': 'execute' });
       assert.equal(response.status, 200, JSON.stringify(response.json));
-      assert.match(JSON.stringify(response.json?.result), /not yet available for modern clients/);
+      assert.match(JSON.stringify(response.json?.result), 'url' in elicitation ? /requires confirmation/ : /"resultType":"input_required"/);
       assert.equal(fake.calls('DELETE') + fake.calls('POST') + fake.calls('PATCH'), before);
     }
     // Positive control: without elicitation a confirmed script runs, and its destructive call is still refused.
