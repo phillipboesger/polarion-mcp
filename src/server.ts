@@ -65,7 +65,9 @@ function toolsForClient(tools: ReadonlyMap<string, import('./types.js').McpToolD
 
 interface InnerConfirmationRun {
   outerArgs: Record<string, unknown>;
-  grant?: { tool: string; args: string };
+  /** The outer execute call's owner; the state signed at a pause belongs to it. */
+  outerCaller: string;
+  grant?: { principal: string; tool: string; args: string };
   grantUsed: boolean;
   forwarded: boolean;
   paused: boolean;
@@ -161,6 +163,10 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
   })();
     let beforeMutatingSend: (() => void) | undefined;
     let modernExecuteConfirmation = false;
+    // Resolved once per call, so an approval is checked against the same instance the call is sent to.
+    let instance: Promise<{ apiBaseUrl: string }> | undefined;
+    const resolveInstance = () => instance ??= Promise.resolve(options.extensions.instanceResolver.resolve(principal));
+    const confirmationCaller = async () => confirmationPrincipal(principal.id, userScope ?? '', (await resolveInstance()).apiBaseUrl);
     const execute = async (): Promise<void> => {
       if (options.innerRun?.paused) {
         result = { content: [{ type: 'text', text: 'Call not sent: execute is paused for confirmation.' }], isError: true };
@@ -168,9 +174,9 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
         return;
       }
       if (virtual) {
-        const resolved = await options.extensions.instanceResolver.resolve(principal);
+        const resolved = await resolveInstance();
         const innerRun: InnerConfirmationRun | undefined = modernExecuteConfirmation && options.codeMode && options.modernElicitation === true && options.modernConfirmation
-          ? { outerArgs: args, grant: options.modernConfirmation.state?.pending, grantUsed: false, forwarded: false, paused: false, queue: Promise.resolve() }
+          ? { outerArgs: args, outerCaller: await confirmationCaller(), grant: options.modernConfirmation.state?.pending, grantUsed: false, forwarded: false, paused: false, queue: Promise.resolve() }
           : undefined;
         result = await virtual.handler(callArgs, {
           callTool: options.codeMode ? async (name, innerArgs, confirmationDeadline) => {
@@ -216,7 +222,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
         }
         outcome = result.isError ? 'error' : 'success';
       } else if (generated) {
-        const resolved = await options.extensions.instanceResolver.resolve(principal);
+        const resolved = await resolveInstance();
         result = await executeToolWithPagination(toolName, generated, callArgs, securitySchemes, executeApiTool, {
           apiBaseUrl: resolved.apiBaseUrl, maxResponseChars: options.maxResponseChars, signal: options.signal, beforeMutatingSend, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits,
           beforeNextPage: () => {
@@ -245,7 +251,6 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       destructive,
     });
     modernExecuteConfirmation = decision.action === 'requireConfirmation';
-    const confirmationCaller = async () => confirmationPrincipal(principal.id, userScope ?? '', (await options.extensions.instanceResolver.resolve(principal)).apiBaseUrl);
     const suppliedState = options.modernConfirmation?.state;
     if (suppliedState) {
       const binding = confirmationBinding(await confirmationCaller(), toolName, args);
@@ -302,8 +307,8 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
         if (expired?.aborted) confirmation = 'cancelled';
         else if (options.modernElicitation === true && options.modernConfirmation?.inner && options.innerRun) {
           const run = options.innerRun;
-          const pending = { tool: toolName, args: confirmationBinding(userScope, toolName, args).args };
-          if (!run.forwarded && !run.grantUsed && run.grant?.tool === pending.tool && run.grant.args === pending.args) {
+          const pending = confirmationBinding(await confirmationCaller(), toolName, args);
+          if (!run.forwarded && !run.grantUsed && run.grant?.tool === pending.tool && run.grant.args === pending.args && run.grant.principal === pending.principal) {
             run.grantUsed = true;
             confirmation = 'accepted';
           } else if (run.forwarded) {
@@ -314,7 +319,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             run.paused = true;
             outcome = 'confirmation-required';
             try {
-              const requestState = await options.modernConfirmation.store.mint(await confirmationCaller(), 'execute', run.outerArgs, pending);
+              const requestState = await options.modernConfirmation.store.mint(run.outerCaller, 'execute', run.outerArgs, pending);
               // The run stays paused: a write queued behind this call must not go out while it is undecided.
               if (expired?.aborted) {
                 result = { content: [{ type: 'text', text: SCRIPT_ENDED }], isError: true };
@@ -334,8 +339,9 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
           const { state, responses, store } = options.modernConfirmation;
           if (!state) {
             outcome = 'confirmation-required';
+            const owner = await confirmationCaller();
             let requestState: string;
-            try { requestState = await store.mint(await confirmationCaller(), toolName, args); }
+            try { requestState = await store.mint(owner, toolName, args); }
             catch { return { content: [{ type: 'text', text: 'Confirmation capacity exhausted.' }], isError: true }; }
             return inputRequired({ requestState, inputRequests: { confirm: inputRequired.elicit({
               message: `Confirm this Polarion action: ${actionSummary(toolName, args)}`,

@@ -14,8 +14,8 @@ const { createMcpHttpApp } = await import('../../src/mcp-http-server.js');
 
 const caller = () => confirmationPrincipal(tokenScope(PAT)!, tokenScope(PAT)!, fake.base);
 
-async function app(secret = SECRET, confirmationState?: ConfirmationState, apiBaseUrl = fake.base) {
-  const instance = createMcpHttpApp({ validateToken: async token => token === PAT || token === PAT_B, tokenSecret: secret, apiBaseUrl, confirmDestructive: true, confirmationState });
+async function app(secret = SECRET, confirmationState?: ConfirmationState, apiBaseUrl = fake.base, extensions?: NonNullable<Parameters<typeof createMcpHttpApp>[0]>['extensions']) {
+  const instance = createMcpHttpApp({ extensions, validateToken: async token => token === PAT || token === PAT_B, tokenSecret: secret, apiBaseUrl, confirmDestructive: true, confirmationState });
   const server = createServer(instance.app);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -336,7 +336,7 @@ test('a pending grant for different arguments prompts again without a write', as
   const before = fake.calls('DELETE');
   try {
     const store = new ConfirmationState(SECRET);
-    const state = await store.mint(caller(), 'execute', args, { tool: 'deleteProject', args: confirmationBinding(caller(), 'deleteProject', { projectId: 'other' }).args });
+    const state = await store.mint(caller(), 'execute', args, confirmationBinding(caller(), 'deleteProject', { projectId: 'other' }));
     const result = await call(server.base, 'execute', args, state, { action: 'accept', content: { confirm: true } });
     assert.ok((result.json?.result as { requestState?: string }).requestState, JSON.stringify(result));
     assert.equal(fake.calls('DELETE'), before);
@@ -392,7 +392,7 @@ test('inner confirmation capacity exhaustion sends no writes', async () => {
 });
 
 const accept = { action: 'accept', content: { confirm: true } };
-const pendingDelete = (code: string) => new ConfirmationState(SECRET).mint(caller(), 'execute', { code }, { tool: 'deleteProject', args: confirmationBinding(caller(), 'deleteProject', { projectId: 'demo' }).args });
+const pendingDelete = (code: string) => new ConfirmationState(SECRET).mint(caller(), 'execute', { code }, confirmationBinding(caller(), 'deleteProject', { projectId: 'demo' }));
 const createScript = "await polarion.createProject({requestBody:{projectId:'x',templateId:'t',params:{}}});";
 
 test('an approved delete is not sent after an earlier write', async () => {
@@ -475,6 +475,62 @@ test('a script that ends while the pause is being signed cannot release a queued
     assert.equal(fake.calls('DELETE'), beforeDelete);
     assert.equal(fake.calls('POST'), beforePost);
   } finally { await server.close(); delete process.env.MCP_MODE; }
+});
+
+test('a state is never usable from the moment its payload expires', async () => {
+  const originalNow = Date.now;
+  let now = Math.floor(originalNow() / 1000) * 1000 + 500;
+  Date.now = () => now;
+  try {
+    const store = new ConfirmationState(SECRET);
+    const state = await store.mint('user', 'tool', {});
+    now += 120_000;
+    assert.equal(await store.verify(state, {} as never).then(value => value.usable, () => false), false);
+  } finally { Date.now = originalNow; }
+});
+
+const otherName = () => fake.base.replace('127.0.0.1', 'localhost');
+
+test('each call resolves its instance once, and an inner approval stays on the approved instance', async () => {
+  let resolved = 0;
+  let answers: string[] = [];
+  const extensions = { instanceResolver: { resolve: () => { resolved += 1; return { apiBaseUrl: answers.shift() ?? fake.base }; } } };
+  const args = { projectId: 'demo' };
+  process.env.MCP_MODE = 'full';
+  const direct = await app(SECRET, undefined, fake.base, extensions);
+  process.env.MCP_MODE = 'code';
+  const scripted = await app(SECRET, undefined, fake.base, extensions);
+  try {
+    process.env.MCP_MODE = 'full';
+    const initial = await call(direct.base, 'deleteProject', args);
+    resolved = 0;
+    const sent = fake.calls('DELETE');
+    await call(direct.base, 'deleteProject', args, (initial.json?.result as { requestState: string }).requestState, accept);
+    assert.equal(resolved, 1);
+    assert.equal(fake.calls('DELETE') - sent, 1);
+
+    process.env.MCP_MODE = 'code';
+    const code = { code: "await polarion.deleteProject({projectId:'demo'});" };
+    const first = await call(scripted.base, 'execute', code);
+    const second = await call(scripted.base, 'execute', code, (first.json?.result as { requestState: string }).requestState, accept);
+    const before = fake.calls('DELETE');
+    answers = [fake.base, otherName()];
+    const moved = await call(scripted.base, 'execute', code, (second.json?.result as { requestState: string }).requestState, accept);
+    assert.ok((moved.json?.result as { requestState?: string }).requestState, JSON.stringify(moved));
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { delete process.env.MCP_MODE; await direct.close(); await scripted.close(); }
+});
+
+test('a failing instance resolver is reported as itself and sends nothing', async () => {
+  process.env.MCP_MODE = 'full';
+  const server = await app(SECRET, undefined, fake.base, { instanceResolver: { resolve: () => { throw new Error('resolver backend down'); } } });
+  const before = fake.calls('DELETE');
+  try {
+    const result = await call(server.base, 'deleteProject', { projectId: 'demo' });
+    assert.match(JSON.stringify(result.json), /resolver backend down/);
+    assert.doesNotMatch(JSON.stringify(result.json), /capacity/);
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { delete process.env.MCP_MODE; await server.close(); }
 });
 
 test.after(async () => { await fake.close(); });

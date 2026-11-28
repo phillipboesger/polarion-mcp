@@ -7,7 +7,7 @@ interface ConfirmationPayload {
   args: string;
   nonce: string;
   expires: number;
-  pending?: { tool: string; args: string };
+  pending?: { principal: string; tool: string; args: string };
 }
 
 export interface VerifiedConfirmation extends ConfirmationPayload {
@@ -54,10 +54,9 @@ export class ConfirmationState {
     this.codec = createRequestStateCodec<ConfirmationPayload>({ key, ttlSeconds: this.ttlSeconds });
   }
 
-  private purge(): void {
-    const now = Date.now();
+  private purge(now = Date.now()): void {
     for (const [nonce, entry] of this.used) if (entry.until <= now) this.used.delete(nonce);
-    for (const [principal, mark] of this.refusedByCaller) if (mark + 1000 <= now) this.refusedByCaller.delete(principal);
+    for (const [principal, mark] of this.refusedByCaller) if (mark <= now) this.refusedByCaller.delete(principal);
   }
 
   private callerFull(principal: string): boolean {
@@ -66,7 +65,7 @@ export class ConfirmationState {
     return count >= this.callerCapacity;
   }
 
-  async mint(principal: string, tool: string, args: Record<string, unknown>, pending?: { tool: string; args: string }): Promise<string> {
+  async mint(principal: string, tool: string, args: Record<string, unknown>, pending?: ConfirmationPayload['pending']): Promise<string> {
     this.purge();
     const binding = confirmationBinding(principal, tool, args);
     if (this.used.size >= this.capacity || this.callerFull(binding.principal)) throw new Error('Confirmation capacity exhausted');
@@ -76,8 +75,10 @@ export class ConfirmationState {
   async verify(state: string, context: ServerContext): Promise<VerifiedConfirmation> {
     const value = await this.codec.verify(state, context);
     if (!value || typeof value !== 'object' || typeof value.tool !== 'string' || typeof value.principal !== 'string' || typeof value.args !== 'string' || typeof value.nonce !== 'string' || typeof value.expires !== 'number' || !/^[a-f0-9]{64}$/.test(value.principal) || !/^[a-f0-9]{64}$/.test(value.args) || !/^[a-f0-9]{64}$/.test(value.nonce)) throw new Error('malformed');
-    this.purge();
-    if (this.used.has(value.nonce) || value.expires <= this.refusedForAll || value.expires <= (this.refusedByCaller.get(value.principal) ?? 0)) return { ...value, usable: false };
+    // One clock reading for both steps: whatever the purge forgets has expired by this reading and is refused here.
+    const now = Date.now();
+    this.purge(now);
+    if (value.expires <= now || this.used.has(value.nonce) || value.expires <= this.refusedForAll || value.expires <= (this.refusedByCaller.get(value.principal) ?? 0)) return { ...value, usable: false };
     if (this.used.size >= this.capacity) {
       this.refusedForAll = Math.max(this.refusedForAll, value.expires);
       return { ...value, usable: false };
