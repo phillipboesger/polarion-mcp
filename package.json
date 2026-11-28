@@ -32,7 +32,8 @@
   "files": [
     "build",
     "src",
-    "plugin"
+    "plugin/skills",
+    "!plugin/skills/**/.env*"
   ],
   "scripts": {
     "start": "node build/index.js",

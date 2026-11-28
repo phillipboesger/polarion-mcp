@@ -39,6 +39,7 @@ try {
   // The bundled plugin skills ship with the package and the server advertises them.
   const skillNames = readdirSync(path.join(root, 'plugin', 'skills'))
     .filter((name) => !name.startsWith('.'));
+  assert.ok(skillNames.length > 0, 'plugin/skills must contain at least one skill');
   for (const skill of skillNames) {
     assert.ok(
       readFileSync(path.join(installedPackagePath, 'plugin', 'skills', skill, 'SKILL.md'), 'utf8').startsWith('---\n'),

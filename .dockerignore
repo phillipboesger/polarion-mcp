@@ -2,7 +2,10 @@ node_modules/
 build/
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
+**/*.log
 *.log
 .DS_Store
 .vscode/
