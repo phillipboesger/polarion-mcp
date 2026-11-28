@@ -24,6 +24,7 @@ import { parseProfile } from './profile.js';
 import { toolFilterWarnings } from './tool-filter.js';
 import { registerCompositeTools } from './composite-search.js';
 import { listVirtualTools } from './virtual-tools.js';
+import { loadBundledSkills } from './skills.js';
 
 class GuardedStdioTransport extends StdioServerTransport {
   constructor(private readonly legacyOnly: boolean) { super(); }
@@ -64,7 +65,9 @@ async function main(): Promise<void> {
     for (const warning of toolFilterWarnings(listVirtualTools())) console.error(`[WARN] ${warning}`);
     const maxResponseChars = parseMaxResponseChars(process.env.MCP_MAX_RESPONSE_CHARS);
     const protocolEra = parseProtocolEra(process.env.MCP_PROTOCOL_ERA);
-    const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined) } as const;
+    // Loaded once per process; stdout carries the protocol, so warnings go to stderr.
+    const skills = await loadBundledSkills(message => console.error(`[WARN] ${message}`));
+    const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined), skills } as const;
     if (protocolEra === 'legacy') {
       await createPolarionServer(serverOptions).connect(new GuardedStdioTransport(true));
     } else {

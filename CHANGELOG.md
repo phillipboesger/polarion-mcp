@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The server serves its three bundled plugin skills (`polarion-query-syntax`, `requirement-authoring`, `traceability-audit`) through the Skills over MCP extension (SEP-2640): clients that support it get `skills/list`, `skills/get` and the `skill://` resources on every transport, with no new configuration. Servers without the `plugin/skills` folder start unchanged, without the extension.
+
 - Modern form-capable clients can confirm one destructive Code Mode call before it is sent; the script reruns after approval.
 
 - Serve MCP 2026-07-28 alongside the existing 2024/2025 versions over stdio and Streamable HTTP. Set `MCP_PROTOCOL_ERA=legacy` to disable the modern era.
