@@ -553,11 +553,6 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
       requestState: { verify: (state, context) => confirmationState.verify(state, context) },
       supportedProtocolVersions: [...(options.protocolEra === 'modern' ? ['2026-07-28'] : []), '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'],
       instructions: mode === 'code' ? `${pruneDisabledTools(CODE_MODE_INSTRUCTIONS, guidanceNames)}\n\n${serverInstructions(guidanceNames)}` : serverInstructions(guidanceNames),
-      // The four lists come from a catalog fixed for the process lifetime, so a
-      // 2026-07-28 client may cache them for five minutes. They stay private
-      // because they differ by caller (tool filter, X-MCP-Readonly header,
-      // client capabilities). `resources/read` and `server/discover` return
-      // live data and get no hint, so the SDK marks them uncacheable.
       cacheHints: LIST_CACHE_HINTS,
     },
   );
