@@ -16,18 +16,14 @@ import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import type { SkillCatalog, SkillWarning } from '@modelcontextprotocol/server/ext/skills';
 
 /**
- * Resolves the bundled skills folder relative to this compiled module — never
- * relative to the working directory. The folder ships next to `build/`, while
- * test builds live in sibling folders, so walk up until `plugin/skills` turns
- * up (bounded; also finds it inside an installed `node_modules` package).
+ * The skills folder of the package this module belongs to, never of the working
+ * directory. The search stops at the nearest `package.json`, so a package that
+ * lacks the folder cannot pick up another project's skills from further up.
  */
-export function bundledSkillsDir(): string {
-  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-  let dir = moduleDir;
-  for (let up = 0; up < 6 && dir !== path.dirname(dir); up++, dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, 'plugin', 'skills'))) return path.join(dir, 'plugin', 'skills');
-  }
-  return path.join(moduleDir, '..', 'plugin', 'skills');
+export function bundledSkillsDir(moduleDir: string = path.dirname(fileURLToPath(import.meta.url))): string {
+  let root = moduleDir;
+  while (!existsSync(path.join(root, 'package.json')) && root !== path.dirname(root)) root = path.dirname(root);
+  return path.join(root, 'plugin', 'skills');
 }
 
 /**

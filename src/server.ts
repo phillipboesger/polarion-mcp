@@ -13,7 +13,7 @@
  * expose exactly the same tools, resources, and prompts.
  */
 
-import { Server, McpServer, ResourceTemplate, inputRequired, inputResponse } from "@modelcontextprotocol/server";
+import { Server, McpServer, ResourceTemplate, UriTemplate, inputRequired, inputResponse } from "@modelcontextprotocol/server";
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { ConfirmationState, confirmationBinding, confirmationPrincipal, type VerifiedConfirmation } from './confirmation-state.js';
 
@@ -559,9 +559,9 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
    * {@link readProjectResource}.
    */
   const readProject = (uri: URL) => readProjectResource(uri.href, { clientTools, virtualTools, extensions, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, logger, rateLimiter, markUntrusted: options.markUntrusted ?? false, telemetry: options.telemetry ?? NOOP_TELEMETRY, transport: options.transport ?? 'http', server: mcp.server });
-  if (clientTools.has('getWorkItem')) mcp.registerResource('Polarion Work Item', new ResourceTemplate('polarion://project/{projectId}/workitem/{workItemId}', { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
-  if (clientTools.has('getDocument')) mcp.registerResource('Polarion Document', new ResourceTemplate('polarion://project/{projectId}/document/{spaceId}/{documentName}', { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
-  if (clientTools.has('getProject')) mcp.registerResource('Polarion project', new ResourceTemplate('polarion://project/{projectId}', { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
+  if (clientTools.has('getWorkItem')) mcp.registerResource('Polarion Work Item', new ResourceTemplate(new PathTemplate('polarion://project/{projectId}/workitem/{workItemId}'), { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
+  if (clientTools.has('getDocument')) mcp.registerResource('Polarion Document', new ResourceTemplate(new PathTemplate('polarion://project/{projectId}/document/{spaceId}/{documentName}'), { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
+  if (clientTools.has('getProject')) mcp.registerResource('Polarion project', new ResourceTemplate(new PathTemplate('polarion://project/{projectId}'), { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
 
   const server = mcp.server;
 
@@ -642,6 +642,15 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
 }
 
 const MAX_DYNAMIC_RESOURCE_CHARS = 100_000;
+
+/** The SDK's `{name}` stops at a comma, but Polarion IDs and document names may contain one: match anything up to the next slash. */
+class PathTemplate extends UriTemplate {
+  override match(uri: string): Record<string, string> | null {
+    const literals = this.toString().split(/\{\w+\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // The handlers parse the URI themselves, so no variables are needed.
+    return new RegExp(`^${literals.join('[^/]+')}$`).test(uri) ? {} : null;
+  }
+}
 async function readProjectResource(uri: string, pipelineOptions: ToolCallPipelineOptions) {
   let match = /^polarion:\/\/project\/([^/]+)\/workitem\/([^/]+)$/.exec(uri);
   let name: string; let args: Record<string, unknown>;

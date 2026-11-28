@@ -6,10 +6,13 @@
 
 import test from "node:test"
 import assert from "node:assert/strict"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 
 import { createPolarionServer } from "../src/server.js"
-import { loadBundledSkills } from "../src/skills.js"
+import { bundledSkillsDir, loadBundledSkills } from "../src/skills.js"
 import { listPolarionResources } from "../src/polarion.js"
 
 const SKILL_URIS = ["skill://polarion-query-syntax/SKILL.md", "skill://requirement-authoring/SKILL.md", "skill://traceability-audit/SKILL.md"]
@@ -132,5 +135,30 @@ test("unknown skill URIs and path traversal attempts are errors, never file cont
     // The real skill content is still served, so the assertions above mean something.
     const read = await session.rpc("resources/read", { uri: SKILL_URIS[0] })
     assert.equal(read.error, undefined)
+  } finally { await session.close() }
+})
+
+test("the skills folder never comes from outside the server's own package", () => {
+  const outer = mkdtempSync(path.join(os.tmpdir(), "polarion-skills-"))
+  try {
+    mkdirSync(path.join(outer, "plugin", "skills"), { recursive: true })
+    writeFileSync(path.join(outer, "package.json"), "{}")
+    const own = path.join(outer, "node_modules", "polarion-mcp")
+    mkdirSync(path.join(own, "build"), { recursive: true })
+    writeFileSync(path.join(own, "package.json"), "{}")
+    assert.equal(bundledSkillsDir(path.join(own, "build")), path.join(own, "plugin", "skills"))
+  } finally { rmSync(outer, { recursive: true, force: true }) }
+})
+
+test("project resource URIs with commas still match their template", async () => {
+  const session = await rawSession(createPolarionServer({ apiBaseUrl: "http://127.0.0.1:9/polarion/rest/v1" }))
+  try {
+    for (const uri of ["polarion://project/a,b", "polarion://project/P/workitem/P-1,P-2", "polarion://project/P/document/Sp,ace/Reqs, v2"]) {
+      const read = await session.rpc("resources/read", { uri })
+      // Nothing listens on that port: any outcome but "not found" means the handler took the URI.
+      assert.doesNotMatch(JSON.stringify(read), /Resource not found/, uri)
+    }
+    const nested = await session.rpc("resources/read", { uri: "polarion://project/P/other/x" })
+    assert.match(nested.error?.message ?? "", /Resource not found/)
   } finally { await session.close() }
 })
