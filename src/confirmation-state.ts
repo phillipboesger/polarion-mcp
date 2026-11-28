@@ -6,6 +6,7 @@ interface ConfirmationPayload {
   tool: string;
   args: string;
   nonce: string;
+  expires: number;
   pending?: { tool: string; args: string };
 }
 
@@ -17,7 +18,12 @@ function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-export function confirmationBinding(principal: string, tool: string, args: Record<string, unknown>): Omit<ConfirmationPayload, 'nonce'> {
+/** Who a state belongs to: the authenticated user, the credential and the Polarion instance. */
+export function confirmationPrincipal(id: string, userScope: string, apiBaseUrl: string): string {
+  return JSON.stringify([id, userScope, apiBaseUrl]);
+}
+
+export function confirmationBinding(principal: string, tool: string, args: Record<string, unknown>): Pick<ConfirmationPayload, 'principal' | 'tool' | 'args'> {
   const withoutConfirm = { ...args };
   delete withoutConfirm.confirm;
   const canonical = JSON.stringify(withoutConfirm, (_key, value: unknown) => {
@@ -30,42 +36,57 @@ export function confirmationBinding(principal: string, tool: string, args: Recor
 }
 
 export class ConfirmationState {
-  private readonly used = new Map<string, number>();
+  private readonly used = new Map<string, { until: number; principal: string }>();
+  // A state refused for lack of room must never succeed later. Everything expiring up to its expiry stays
+  // refused (for that caller, or for all when the whole store is full); states minted afterwards are unaffected.
+  private readonly refusedByCaller = new Map<string, number>();
+  private refusedForAll = 0;
   private readonly codec;
   private readonly ttlSeconds: number;
   private readonly capacity: number;
-  private saturatedUntil = 0;
+  private readonly callerCapacity: number;
 
-  constructor(secret?: string, options: { ttlSeconds?: number; capacity?: number } = {}) {
+  constructor(secret?: string, options: { ttlSeconds?: number; capacity?: number; callerCapacity?: number } = {}) {
     const key = secret ? createHmac('sha256', secret).update('polarion-mcp.confirmation-state.v1').digest() : randomBytes(32);
     this.ttlSeconds = options.ttlSeconds ?? 120;
     this.capacity = options.capacity ?? 10_000;
+    this.callerCapacity = options.callerCapacity ?? Math.min(200, this.capacity);
     this.codec = createRequestStateCodec<ConfirmationPayload>({ key, ttlSeconds: this.ttlSeconds });
   }
 
   private purge(): void {
     const now = Date.now();
-    for (const [nonce, expiry] of this.used) if (expiry <= now) this.used.delete(nonce);
+    for (const [nonce, entry] of this.used) if (entry.until <= now) this.used.delete(nonce);
+    for (const [principal, mark] of this.refusedByCaller) if (mark + 1000 <= now) this.refusedByCaller.delete(principal);
+  }
+
+  private callerFull(principal: string): boolean {
+    let count = 0;
+    for (const entry of this.used.values()) if (entry.principal === principal) count += 1;
+    return count >= this.callerCapacity;
   }
 
   async mint(principal: string, tool: string, args: Record<string, unknown>, pending?: { tool: string; args: string }): Promise<string> {
     this.purge();
-    if (this.used.size >= this.capacity || Date.now() < this.saturatedUntil) throw new Error('Confirmation capacity exhausted');
-    return this.codec.mint({ ...confirmationBinding(principal, tool, args), nonce: randomBytes(32).toString('hex'), ...(pending ? { pending } : {}) });
+    const binding = confirmationBinding(principal, tool, args);
+    if (this.used.size >= this.capacity || this.callerFull(binding.principal)) throw new Error('Confirmation capacity exhausted');
+    return this.codec.mint({ ...binding, nonce: randomBytes(32).toString('hex'), expires: Date.now() + this.ttlSeconds * 1000, ...(pending ? { pending } : {}) });
   }
 
   async verify(state: string, context: ServerContext): Promise<VerifiedConfirmation> {
     const value = await this.codec.verify(state, context);
-    if (!value || typeof value !== 'object' || typeof value.tool !== 'string' || typeof value.principal !== 'string' || typeof value.args !== 'string' || typeof value.nonce !== 'string' || !/^[a-f0-9]{64}$/.test(value.principal) || !/^[a-f0-9]{64}$/.test(value.args) || !/^[a-f0-9]{64}$/.test(value.nonce)) throw new Error('malformed');
+    if (!value || typeof value !== 'object' || typeof value.tool !== 'string' || typeof value.principal !== 'string' || typeof value.args !== 'string' || typeof value.nonce !== 'string' || typeof value.expires !== 'number' || !/^[a-f0-9]{64}$/.test(value.principal) || !/^[a-f0-9]{64}$/.test(value.args) || !/^[a-f0-9]{64}$/.test(value.nonce)) throw new Error('malformed');
     this.purge();
-    const alreadyUsed = this.used.has(value.nonce);
-    const now = Date.now();
-    if (!alreadyUsed && (this.used.size >= this.capacity || now < this.saturatedUntil)) {
-      this.saturatedUntil = Math.max(this.saturatedUntil, now + (this.ttlSeconds + 1) * 1000);
+    if (this.used.has(value.nonce) || value.expires <= this.refusedForAll || value.expires <= (this.refusedByCaller.get(value.principal) ?? 0)) return { ...value, usable: false };
+    if (this.used.size >= this.capacity) {
+      this.refusedForAll = Math.max(this.refusedForAll, value.expires);
       return { ...value, usable: false };
     }
-    const usable = !alreadyUsed;
-    if (usable) this.used.set(value.nonce, Date.now() + (this.ttlSeconds + 1) * 1000);
-    return { ...value, usable };
+    if (this.callerFull(value.principal)) {
+      this.refusedByCaller.set(value.principal, Math.max(this.refusedByCaller.get(value.principal) ?? 0, value.expires));
+      return { ...value, usable: false };
+    }
+    this.used.set(value.nonce, { until: Date.now() + (this.ttlSeconds + 1) * 1000, principal: value.principal });
+    return { ...value, usable: true };
   }
 }

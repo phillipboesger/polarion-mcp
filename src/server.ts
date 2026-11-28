@@ -14,7 +14,7 @@
  */
 
 import { Server, inputRequired, inputResponse } from "@modelcontextprotocol/server";
-import { ConfirmationState, confirmationBinding, type VerifiedConfirmation } from './confirmation-state.js';
+import { ConfirmationState, confirmationBinding, confirmationPrincipal, type VerifiedConfirmation } from './confirmation-state.js';
 
 import { SERVER_NAME, SERVER_VERSION } from './config.js';
 import { compileZodSchema, normalizeDryRun, sanitizeInputSchema } from './utils.js';
@@ -245,9 +245,10 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       destructive,
     });
     modernExecuteConfirmation = decision.action === 'requireConfirmation';
+    const confirmationCaller = async () => confirmationPrincipal(principal.id, userScope ?? '', (await options.extensions.instanceResolver.resolve(principal)).apiBaseUrl);
     const suppliedState = options.modernConfirmation?.state;
     if (suppliedState) {
-      const binding = confirmationBinding(userScope, toolName, args);
+      const binding = confirmationBinding(await confirmationCaller(), toolName, args);
       if (!suppliedState.usable || suppliedState.principal !== binding.principal || suppliedState.tool !== binding.tool || suppliedState.args !== binding.args) {
         outcome = 'confirmation-required';
         result = { content: [{ type: 'text', text: 'Invalid or already used confirmation.' }], isError: true };
@@ -313,9 +314,9 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             run.paused = true;
             outcome = 'confirmation-required';
             try {
-              const requestState = await options.modernConfirmation.store.mint(userScope, 'execute', run.outerArgs, pending);
+              const requestState = await options.modernConfirmation.store.mint(await confirmationCaller(), 'execute', run.outerArgs, pending);
+              // The run stays paused: a write queued behind this call must not go out while it is undecided.
               if (expired?.aborted) {
-                run.paused = false;
                 result = { content: [{ type: 'text', text: SCRIPT_ENDED }], isError: true };
                 return result;
               }
@@ -334,7 +335,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
           if (!state) {
             outcome = 'confirmation-required';
             let requestState: string;
-            try { requestState = await store.mint(userScope, toolName, args); }
+            try { requestState = await store.mint(await confirmationCaller(), toolName, args); }
             catch { return { content: [{ type: 'text', text: 'Confirmation capacity exhausted.' }], isError: true }; }
             return inputRequired({ requestState, inputRequests: { confirm: inputRequired.elicit({
               message: `Confirm this Polarion action: ${actionSummary(toolName, args)}`,

@@ -5,15 +5,17 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { ConfirmationState, confirmationBinding } from '../../src/confirmation-state.js';
+import { ConfirmationState, confirmationBinding, confirmationPrincipal } from '../../src/confirmation-state.js';
 import { tokenScope } from '../../src/config.js';
 import { createFakePolarion, PAT, PAT_B, SECRET, rawRpc, stdioEnv, trackElicitations, connectStdio } from './compat-helpers.js';
 
 const fake = await createFakePolarion();
 const { createMcpHttpApp } = await import('../../src/mcp-http-server.js');
 
-async function app(secret = SECRET, confirmationState?: ConfirmationState) {
-  const instance = createMcpHttpApp({ validateToken: async token => token === PAT || token === PAT_B, tokenSecret: secret, apiBaseUrl: fake.base, confirmDestructive: true, confirmationState });
+const caller = () => confirmationPrincipal(tokenScope(PAT)!, tokenScope(PAT)!, fake.base);
+
+async function app(secret = SECRET, confirmationState?: ConfirmationState, apiBaseUrl = fake.base) {
+  const instance = createMcpHttpApp({ validateToken: async token => token === PAT || token === PAT_B, tokenSecret: secret, apiBaseUrl, confirmDestructive: true, confirmationState });
   const server = createServer(instance.app);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -73,7 +75,7 @@ test('signed confirmations bind arguments and reject replay and negative respons
       assert.equal(fake.calls('DELETE'), before);
     }
     const expired = new ConfirmationState(SECRET, { ttlSeconds: -1 });
-    const expiredState = await expired.mint(tokenScope(PAT), 'deleteProject', args);
+    const expiredState = await expired.mint(caller(), 'deleteProject', args);
     const expiredResult = await call(server.base, 'deleteProject', args, expiredState, { action: 'accept', content: { confirm: true } });
     assert.equal(expiredResult.json?.error?.code, -32602);
     assert.equal(fake.calls('DELETE'), before);
@@ -334,7 +336,7 @@ test('a pending grant for different arguments prompts again without a write', as
   const before = fake.calls('DELETE');
   try {
     const store = new ConfirmationState(SECRET);
-    const state = await store.mint(tokenScope(PAT), 'execute', args, { tool: 'deleteProject', args: confirmationBinding(tokenScope(PAT), 'deleteProject', { projectId: 'other' }).args });
+    const state = await store.mint(caller(), 'execute', args, { tool: 'deleteProject', args: confirmationBinding(caller(), 'deleteProject', { projectId: 'other' }).args });
     const result = await call(server.base, 'execute', args, state, { action: 'accept', content: { confirm: true } });
     assert.ok((result.json?.result as { requestState?: string }).requestState, JSON.stringify(result));
     assert.equal(fake.calls('DELETE'), before);
@@ -384,6 +386,92 @@ test('inner confirmation capacity exhaustion sends no writes', async () => {
     const result = await call(server.base, 'execute', args, (first.json?.result as { requestState: string }).requestState, { action: 'accept', content: { confirm: true } });
     assert.equal((result.json?.result as { isError?: boolean }).isError, true);
     assert.match(JSON.stringify(result.json?.result), /capacity exhausted/);
+    assert.equal(fake.calls('DELETE'), beforeDelete);
+    assert.equal(fake.calls('POST'), beforePost);
+  } finally { await server.close(); delete process.env.MCP_MODE; }
+});
+
+const accept = { action: 'accept', content: { confirm: true } };
+const pendingDelete = (code: string) => new ConfirmationState(SECRET).mint(caller(), 'execute', { code }, { tool: 'deleteProject', args: confirmationBinding(caller(), 'deleteProject', { projectId: 'demo' }).args });
+const createScript = "await polarion.createProject({requestBody:{projectId:'x',templateId:'t',params:{}}});";
+
+test('an approved delete is not sent after an earlier write', async () => {
+  process.env.MCP_MODE = 'code';
+  const server = await app();
+  const code = `${createScript} await polarion.deleteProject({projectId:'demo'});`;
+  const before = fake.calls('DELETE');
+  try {
+    const result = await call(server.base, 'execute', { code }, await pendingDelete(code), accept);
+    assert.match(JSON.stringify(result.json?.result), /not_sent_calls/);
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { await server.close(); delete process.env.MCP_MODE; }
+});
+
+test('an approval for one inner tool does not cover another with identical arguments', async () => {
+  process.env.MCP_MODE = 'code';
+  const server = await app();
+  const code = "await polarion.deleteAllWorkItems({projectId:'demo'});";
+  const before = fake.calls('DELETE');
+  try {
+    const result = await call(server.base, 'execute', { code }, await pendingDelete(code), accept);
+    assert.ok((result.json?.result as { requestState?: string }).requestState, JSON.stringify(result));
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { await server.close(); delete process.env.MCP_MODE; }
+});
+
+test('a direct state does not cover another destructive tool or another Polarion instance', async () => {
+  process.env.MCP_MODE = 'full';
+  const server = await app();
+  const other = await app(SECRET, undefined, `${fake.base}?other-instance`);
+  const args = { projectId: 'demo' };
+  const before = fake.calls('DELETE');
+  try {
+    for (const [base, tool] of [[server.base, 'deleteAllWorkItems'], [other.base, 'deleteProject']] as const) {
+      const initial = await call(server.base, 'deleteProject', args);
+      const state = (initial.json?.result as { requestState: string }).requestState;
+      const result = await call(base, tool, args, state, accept);
+      assert.match(JSON.stringify(result.json?.result), /Invalid or already used confirmation/);
+      assert.equal(fake.calls('DELETE'), before);
+    }
+  } finally { await server.close(); await other.close(); delete process.env.MCP_MODE; }
+});
+
+test('a caller at its quota blocks neither other callers nor its own later states', async () => {
+  const originalNow = Date.now;
+  let now = originalNow();
+  Date.now = () => now;
+  try {
+    const store = new ConfirmationState(SECRET, { capacity: 10, callerCapacity: 1 });
+    const mintedElsewhere = () => new ConfirmationState(SECRET).mint('greedy', 'tool', {});
+    await store.verify(await store.mint('greedy', 'tool', {}), {} as never);
+    await assert.rejects(store.mint('greedy', 'tool', {}), /capacity/);
+    const bystander = await store.mint('bystander', 'tool', {});
+    now += 60_000;
+    const refused = await mintedElsewhere();
+    assert.equal((await store.verify(refused, {} as never)).usable, false);
+    assert.equal((await store.verify(bystander, {} as never)).usable, true);
+    now += 62_000;
+    assert.equal((await store.verify(refused, {} as never)).usable, false);
+    assert.equal((await store.verify(await store.mint('greedy', 'tool', {}), {} as never)).usable, true);
+  } finally { Date.now = originalNow; }
+});
+
+test('a script that ends while the pause is being signed cannot release a queued write', async () => {
+  process.env.MCP_MODE = 'code';
+  class SlowPause extends ConfirmationState {
+    override async mint(...input: Parameters<ConfirmationState['mint']>): Promise<string> {
+      if (input[3]) await new Promise(resolve => setTimeout(resolve, 500));
+      return super.mint(...input);
+    }
+  }
+  const server = await app(SECRET, new SlowPause(SECRET));
+  const code = `polarion.deleteProject({projectId:'demo'}); ${createScript.replace('await ', '')} try { await polarion.getProjects({}); } catch (e) {} return 'done';`;
+  const beforeDelete = fake.calls('DELETE');
+  const beforePost = fake.calls('POST');
+  try {
+    const first = await call(server.base, 'execute', { code });
+    const result = await call(server.base, 'execute', { code }, (first.json?.result as { requestState: string }).requestState, accept);
+    assert.match(JSON.stringify(result.json?.result), /not_sent_calls/);
     assert.equal(fake.calls('DELETE'), beforeDelete);
     assert.equal(fake.calls('POST'), beforePost);
   } finally { await server.close(); delete process.env.MCP_MODE; }
