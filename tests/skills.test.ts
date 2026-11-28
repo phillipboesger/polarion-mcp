@@ -115,10 +115,17 @@ test("resources/directory/read lists a skill folder and never leaves the skills 
   try {
     const own = await session.rpc("resources/directory/read", { uri: "skill://polarion-query-syntax" })
     assert.deepEqual(own.result.resources.map((resource: { uri: string }) => resource.uri), ["skill://polarion-query-syntax/SKILL.md"])
-    for (const uri of ["skill://..", "skill://../..", "skill://%2e%2e", "skill://polarion-query-syntax/../..", "skill://polarion-query-syntax/%2e%2e/%2e%2e/src", "file:///etc"]) {
+    for (const uri of ["skill://..", "skill://../..", "skill://%2e%2e", "skill://polarion-query-syntax/%2e%2e/%2e%2e/src", "skill://polarion-query-syntax/../../package.json", "file:///etc"]) {
       const read = await session.rpc("resources/directory/read", { uri })
       assert.ok(read.error, `resources/directory/read ${uri} must fail`)
       assert.equal(read.result, undefined)
+    }
+    // Node versions normalise trailing dot segments differently (22: the skill
+    // folder itself, 26: not found). Neither may ever climb above the skill.
+    for (const uri of ["skill://polarion-query-syntax/..", "skill://polarion-query-syntax/../.."]) {
+      const read = await session.rpc("resources/directory/read", { uri })
+      if (read.error) continue
+      assert.deepEqual(read.result.resources.map((resource: { uri: string }) => resource.uri), ["skill://polarion-query-syntax/SKILL.md"], uri)
     }
   } finally { await session.close() }
 })
