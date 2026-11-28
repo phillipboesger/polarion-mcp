@@ -36,6 +36,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 COPY --from=builder /app/build ./build
+COPY plugin ./plugin
 
 USER node
 

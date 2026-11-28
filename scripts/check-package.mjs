@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +36,16 @@ try {
   const source = readFileSync(entryPoint, 'utf8');
   assert.match(source, /^#!\/usr\/bin\/env node\r?\n/, 'published entry point must have a Node shebang');
 
+  // The bundled plugin skills ship with the package and the server advertises them.
+  const skillNames = readdirSync(path.join(root, 'plugin', 'skills'))
+    .filter((name) => !name.startsWith('.'));
+  for (const skill of skillNames) {
+    assert.ok(
+      readFileSync(path.join(installedPackagePath, 'plugin', 'skills', skill, 'SKILL.md'), 'utf8').startsWith('---\n'),
+      `installed package must ship plugin/skills/${skill}/SKILL.md`,
+    );
+  }
+
   const executable = path.join(installDir, 'node_modules', '.bin', 'polarion-mcp');
   const initialize = {
     jsonrpc: '2.0',
@@ -67,7 +77,12 @@ try {
     .map((line) => JSON.parse(line))
     .find((message) => message.id === initialize.id);
   assert.ok(response?.result?.serverInfo, `missing initialize response; stdout: ${result.stdout}`);
-  console.log(`npm pack smoke test passed: ${pkg.name}@${pkg.version}, MCP initialize succeeded.`);
+  const advertised = response.result.capabilities ?? {};
+  assert.ok(
+    advertised.extensions?.['io.modelcontextprotocol/skills'],
+    `installed server must advertise the skills extension; capabilities: ${JSON.stringify(advertised)}`,
+  );
+  console.log(`npm pack smoke test passed: ${pkg.name}@${pkg.version}, MCP initialize succeeded with ${skillNames.length} bundled skills.`);
 } finally {
   rmSync(tempRoot, { recursive: true, force: true });
 }

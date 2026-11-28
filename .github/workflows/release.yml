@@ -58,7 +58,7 @@ jobs:
           NAME="polarion-mcp"
           ZIP="${NAME}-${GITHUB_REF_NAME}.zip"
           rm -rf dist-stage && mkdir -p "dist-stage/${NAME}"
-          cp -r build package.json package-lock.json sdk README.md LICENSE .env.example "dist-stage/${NAME}/"
+          cp -r build package.json package-lock.json sdk README.md LICENSE .env.example plugin "dist-stage/${NAME}/"
           ( cd dist-stage && zip -qr "../${ZIP}" "${NAME}" )
           echo "zip=${ZIP}" >> "$GITHUB_OUTPUT"
 
@@ -117,6 +117,7 @@ jobs:
           mkdir -p "${STAGE}"
           npm prune --omit=dev
           cp -r build node_modules package.json "${STAGE}/"
+          cp -r plugin "${STAGE}/plugin"
           cp mcpb/manifest.json "${STAGE}/manifest.json"
           npx --yes @anthropic-ai/mcpb pack "${STAGE}" "${BUNDLE}"
           echo "bundle=${BUNDLE}" >> "$GITHUB_OUTPUT"
