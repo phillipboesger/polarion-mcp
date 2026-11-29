@@ -12,7 +12,7 @@
 
 - Modern form-capable clients can confirm one destructive Code Mode call before it is sent; the script reruns after approval.
 
-- Serve MCP 2026-07-28 alongside the existing 2024/2025 versions over stdio and Streamable HTTP. Set `MCP_PROTOCOL_ERA=legacy` to disable the modern era.
+- Serve MCP 2026-07-28 alongside the existing 2024/2025 versions over stdio and Streamable HTTP.
 
 - Streamable HTTP shutdown no longer waits forever: other open requests, such as Custom GPT writes, get up to 8 seconds to finish before their connections are closed.
 
