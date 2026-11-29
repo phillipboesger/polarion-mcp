@@ -46,10 +46,13 @@ export class ConfirmationState {
   private readonly ttlSeconds: number;
   private readonly capacity: number;
   private readonly callerCapacity: number;
+  readonly pauseTimeoutMs: number;
+  closing = false;
 
-  constructor(secret?: string, options: { ttlSeconds?: number; capacity?: number; callerCapacity?: number } = {}) {
+  constructor(secret?: string, options: { ttlSeconds?: number; capacity?: number; callerCapacity?: number; pauseTimeoutMs?: number } = {}) {
     const key = secret ? createHmac('sha256', secret).update('polarion-mcp.confirmation-state.v1').digest() : randomBytes(32);
     this.ttlSeconds = options.ttlSeconds ?? 120;
+    this.pauseTimeoutMs = options.pauseTimeoutMs ?? 120_000;
     this.capacity = options.capacity ?? 10_000;
     this.callerCapacity = options.callerCapacity ?? Math.min(200, this.capacity);
     this.codec = createRequestStateCodec<ConfirmationPayload>({ key, ttlSeconds: this.ttlSeconds });

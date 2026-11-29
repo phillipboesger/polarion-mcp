@@ -15,7 +15,7 @@
 import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings, flagOn } from './config.js';
-import { createPolarionServer } from './server.js';
+import { createPolarionServer, disposePausedRuns } from './server.js';
 import { ConfirmationState } from './confirmation-state.js';
 import { parseMaxResponseChars } from './executor.js';
 import { writeLimitsFromEnv } from './write-verification.js';
@@ -52,6 +52,7 @@ function parseToolRateLimit(value: string | undefined): number {
  *
  * @returns A promise that resolves once the transport is connected.
  */
+let stdioConfirmationState: ConfirmationState | undefined;
 async function main(): Promise<void> {
   try {
     parseProfile(process.env);
@@ -61,6 +62,8 @@ async function main(): Promise<void> {
     // Loaded once per process; stdout carries the protocol, so warnings go to stderr.
     const skills = await loadBundledSkills(message => console.error(`[WARN] ${message}`));
     const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined), skills } as const;
+    stdioConfirmationState = serverOptions.confirmationState;
+    process.stdin.once('end', () => { void disposePausedRuns(serverOptions.confirmationState); });
     serveStdio(context => createPolarionServer({ ...serverOptions, protocolEra: context.era }), { transport: new GuardedStdioTransport() });
 
     // Info messages go to stderr in MCP (stdout is reserved for protocol)
@@ -80,7 +83,7 @@ async function main(): Promise<void> {
  */
 function cleanup(): void {
   console.error("[INFO] Shutting down MCP server...");
-  process.exit(0);
+  void (stdioConfirmationState ? disposePausedRuns(stdioConfirmationState) : Promise.resolve()).finally(() => process.exit(0));
 }
 
 process.on('SIGINT', cleanup);

@@ -595,32 +595,39 @@ test('a failing instance resolver is reported as itself and sends nothing', asyn
 
 test('paused run rejects caller, arguments, instance, replay and another server', async () => {
   process.env.MCP_MODE = 'code';
-  const server = await app();
   const replica = await app();
   const other = await app(SECRET, undefined, `${fake.base}?other-instance`);
   const args = { code: "await polarion.deleteProject({projectId:'demo'});" };
   const before = fake.calls('DELETE');
-  const pause = async () => {
-    const first = await call(server.base, 'execute', args);
-    const second = await call(server.base, 'execute', args, (first.json?.result as { requestState: string }).requestState, accept);
-    return (second.json?.result as { requestState: string }).requestState;
+  const pause = async (base: string) => {
+    const first = await call(base, 'execute', args);
+    const second = await call(base, 'execute', args, (first.json?.result as { requestState: string }).requestState, accept);
+    const state = (second.json?.result as { requestState?: string }).requestState;
+    assert.ok(state, JSON.stringify(second));
+    return state;
   };
   try {
     for (const variant of ['credential', 'arguments', 'tool', 'instance', 'replica'] as const) {
-      const state = await pause();
-      const response = await call(variant === 'replica' ? replica.base : variant === 'instance' ? other.base : server.base, variant === 'tool' ? 'search' : 'execute', variant === 'arguments' ? { code: args.code + ' ' } : variant === 'tool' ? { query: 'project' } : args, state, accept, variant === 'credential' ? PAT_B : PAT);
-      assert.ok(response.json?.error || (response.json?.result as { isError?: boolean }).isError, JSON.stringify(response));
-      if (variant === 'replica') assert.match(JSON.stringify(response.json), /earlier.*already have been sent/);
-      assert.equal(fake.calls('DELETE'), before);
+      const server = await app();
+      try {
+        const state = await pause(server.base);
+        const response = await call(variant === 'replica' ? replica.base : variant === 'instance' ? other.base : server.base, variant === 'tool' ? 'search' : 'execute', variant === 'arguments' ? { code: args.code + ' ' } : variant === 'tool' ? { query: 'project' } : args, state, accept, variant === 'credential' ? PAT_B : PAT);
+        assert.ok(response.json?.error || (response.json?.result as { isError?: boolean }).isError, JSON.stringify(response));
+        if (variant === 'replica') assert.match(JSON.stringify(response.json), /earlier.*already have been sent/);
+        assert.equal(fake.calls('DELETE'), before);
+      } finally { await server.close(); }
     }
-    const state = await pause();
-    const result = await call(server.base, 'execute', args, state, accept);
-    assert.equal((result.json?.result as { isError?: boolean }).isError, undefined, JSON.stringify(result));
-    assert.equal(fake.calls('DELETE') - before, 1);
-    const replay = await call(server.base, 'execute', args, state, accept);
-    assert.equal((replay.json?.result as { isError?: boolean }).isError, true);
-    assert.equal(fake.calls('DELETE') - before, 1);
-  } finally { await server.close(); await replica.close(); await other.close(); delete process.env.MCP_MODE; }
+    const server = await app();
+    try {
+      const state = await pause(server.base);
+      const result = await call(server.base, 'execute', args, state, accept);
+      assert.equal((result.json?.result as { isError?: boolean }).isError, undefined, JSON.stringify(result));
+      assert.equal(fake.calls('DELETE') - before, 1);
+      const replay = await call(server.base, 'execute', args, state, accept);
+      assert.equal((replay.json?.result as { isError?: boolean }).isError, true);
+      assert.equal(fake.calls('DELETE') - before, 1);
+    } finally { await server.close(); }
+  } finally { await replica.close(); await other.close(); delete process.env.MCP_MODE; }
 });
 
 test('a policy denial on retry cannot resume a destructive call', async () => {

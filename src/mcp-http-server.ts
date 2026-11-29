@@ -42,7 +42,7 @@ import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelconte
 import { OAuthError, ServerError, InvalidRequestError } from '@modelcontextprotocol/server-legacy/auth';
 
 import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings, requestBearerToken, getPolarionBaseUrl, callerCacheScope, tokenScope, flagOn } from './config.js';
-import { createPolarionServer, createToolCaller } from './server.js';
+import { createPolarionServer, createToolCaller, disposePausedRuns } from './server.js';
 import { loadBundledSkills } from './skills.js';
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { ConfirmationState } from './confirmation-state.js';
@@ -883,6 +883,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
     clearInterval(sweep);
     closing = true;
     const drain = Promise.all([
+      disposePausedRuns(confirmationState),
       ...[...modernHandlers].map(handler => handler.close().catch(() => undefined)),
       ...[...inFlightModern].map(p => p.catch(() => undefined)),
       ...[...sessions.values()].map(s => s.transport.close().catch(() => undefined)),
