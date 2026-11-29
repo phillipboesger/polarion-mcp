@@ -27,18 +27,12 @@ import { listVirtualTools } from './virtual-tools.js';
 import { loadBundledSkills } from './skills.js';
 
 class GuardedStdioTransport extends StdioServerTransport {
-  constructor(private readonly legacyOnly: boolean) { super(); }
-
   override async start(): Promise<void> {
     const dispatch = this.onmessage;
     this.onmessage = message => {
-      if ('method' in message && 'id' in message) {
-        const meta = 'params' in message && message.params && typeof message.params === 'object' ? message.params._meta : undefined;
-        const modern = meta && typeof meta === 'object' && 'io.modelcontextprotocol/protocolVersion' in meta;
-        if (message.method === 'subscriptions/listen' || (this.legacyOnly && modern)) {
-          void this.send({ jsonrpc: '2.0', id: message.id, error: { code: message.method === 'subscriptions/listen' ? -32601 : -32600, message: message.method === 'subscriptions/listen' ? 'Method not found' : 'Unsupported protocol version' } });
-          return;
-        }
+      if ('method' in message && 'id' in message && message.method === 'subscriptions/listen') {
+        void this.send({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Method not found' } });
+        return;
       }
       dispatch?.(message);
     };
@@ -67,7 +61,7 @@ async function main(): Promise<void> {
     // Loaded once per process; stdout carries the protocol, so warnings go to stderr.
     const skills = await loadBundledSkills(message => console.error(`[WARN] ${message}`));
     const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined), skills } as const;
-    serveStdio(context => createPolarionServer({ ...serverOptions, protocolEra: context.era }), { transport: new GuardedStdioTransport(false) });
+    serveStdio(context => createPolarionServer({ ...serverOptions, protocolEra: context.era }), { transport: new GuardedStdioTransport() });
 
     // Info messages go to stderr in MCP (stdout is reserved for protocol)
     console.error(`[INFO] ${SERVER_NAME} MCP Server ${SERVER_VERSION} running on stdio${API_BASE_URL ? `, proxying API at ${API_BASE_URL}` : ''}`);
