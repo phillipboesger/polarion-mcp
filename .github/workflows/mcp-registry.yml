@@ -9,10 +9,10 @@ on:
 permissions:
   contents: read
 
-# Publishing the same version twice is harmless but pointless: serialize runs
-# per ref and let a later run of the same ref queue behind an earlier one.
+# One run at a time across tags and main, so two runs cannot race to publish
+# the same version.
 concurrency:
-  group: mcp-registry-${{ github.ref }}
+  group: mcp-registry
   cancel-in-progress: false
 
 jobs:
@@ -94,17 +94,16 @@ jobs:
           set -euo pipefail
           ENCODED_NAME="$(jq -rn --arg v "${NAME}" '$v | @uri')"
           URL="https://registry.modelcontextprotocol.io/v0.1/servers/${ENCODED_NAME}/versions/${VERSION}"
-          if curl -sf -o /dev/null "${URL}"; then
-            echo "Already published: ${URL}"
-            echo "SKIP=true" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4; do
+            code="$(curl -s --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${URL}" || true)"
+            if [ "${code}" = "200" ]; then
+              echo "Already published: ${URL}"
+              echo "SKIP=true" >> "$GITHUB_ENV"
+              exit 0
+            fi
             [ "${code}" = "404" ] && break
-            echo "::warning::registry check returned ${code} (attempt ${attempt}/3)"
-            sleep 10
-            code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
+            echo "::warning::registry check returned ${code} (attempt ${attempt}/4)"
+            [ "${attempt}" -lt 4 ] && sleep 10
           done
           if [ "${code}" != "404" ]; then
             echo "::error::registry version check failed with ${code}: ${URL}"
@@ -124,33 +123,33 @@ jobs:
           INTERVAL=30
           npm_ok=0
           image_ok=0
-          elapsed=0
-          while [ "${elapsed}" -lt "${MAX_SECONDS}" ]; do
+          image_error=""
+          SECONDS=0
+          while true; do
             if [ "${npm_ok}" -eq 0 ]; then
-              code="$(curl -s -o /dev/null -w '%{http_code}' "${NPM_URL}")"
+              code="$(curl -s --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${NPM_URL}" || true)"
               if [ "${code}" = "200" ]; then
                 npm_ok=1
                 echo "npm version present: ${NPM_URL}"
               fi
             fi
             if [ "${image_ok}" -eq 0 ]; then
-              if docker buildx imagetools inspect "${IMAGE}" >/dev/null 2>&1; then
+              if image_error="$(timeout 60 docker buildx imagetools inspect "${IMAGE}" 2>&1 >/dev/null)"; then
                 image_ok=1
                 echo "image present: ${IMAGE}"
               fi
             fi
             [ "${npm_ok}" -eq 1 ] && [ "${image_ok}" -eq 1 ] && break
-            if [ $(( elapsed + INTERVAL )) -ge "${MAX_SECONDS}" ]; then
+            if [ $(( SECONDS + INTERVAL )) -ge "${MAX_SECONDS}" ]; then
               break
             fi
             sleep "${INTERVAL}"
-            elapsed=$(( elapsed + INTERVAL ))
           done
           if [ "${npm_ok}" -ne 1 ]; then
             echo "::error::timed out after 40 minutes: npm package polarion-mcp@${VERSION} is missing from ${NPM_URL}"
           fi
           if [ "${image_ok}" -ne 1 ]; then
-            echo "::error::timed out after 40 minutes: container image ${IMAGE} is missing (docker buildx imagetools inspect failed)"
+            echo "::error::timed out after 40 minutes: container image ${IMAGE} is missing (docker buildx imagetools inspect failed: ${image_error//$'\n'/ })"
           fi
           [ "${npm_ok}" -eq 1 ] && [ "${image_ok}" -eq 1 ]
 
@@ -161,7 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://github.com/modelcontextprotocol/registry/releases/download/v1.8.21"
-          curl -fsSL -o "${RUNNER_TEMP}/mcp-publisher_linux_amd64.tar.gz" \
+          curl -fsSL --retry 3 --connect-timeout 10 --max-time 120 -o "${RUNNER_TEMP}/mcp-publisher_linux_amd64.tar.gz" \
             "${BASE}/mcp-publisher_linux_amd64.tar.gz"
           cd "${RUNNER_TEMP}"
           echo "ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59  mcp-publisher_linux_amd64.tar.gz" | sha256sum -c -
@@ -184,12 +183,12 @@ jobs:
           set -euo pipefail
           ENCODED_NAME="$(jq -rn --arg v "${NAME}" '$v | @uri')"
           URL="https://registry.modelcontextprotocol.io/v0.1/servers/${ENCODED_NAME}/versions/${VERSION}"
-          code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
+          code="$(curl -s --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${URL}" || true)"
           for attempt in 1 2 3 4 5; do
             [ "${code}" = "200" ] && break
             echo "registry returned ${code} (attempt ${attempt}/5), retrying"
             sleep 15
-            code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
+            code="$(curl -s --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' "${URL}" || true)"
           done
           if [ "${code}" != "200" ]; then
             echo "::error::published version not visible at ${URL} (last status ${code})"
