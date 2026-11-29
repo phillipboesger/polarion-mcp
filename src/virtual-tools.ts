@@ -1,6 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolFilter } from './tool-filter.js';
 import type { ToolsetName } from './toolsets.js';
+import type { SandboxPause } from './code-sandbox.js';
 
 export interface VirtualToolContext {
   callPolarionTool(name: string, args: Record<string, unknown>): Promise<CallToolResult>;
@@ -12,6 +13,7 @@ export interface VirtualToolContext {
   transport?: 'stdio' | 'http';
   logger: Pick<Console, 'debug' | 'info' | 'warn' | 'error'>;
   signal: AbortSignal;
+  sandboxPause?: SandboxPause;
   reportProgress(progress: { progress: number; total?: number; message?: string }): Promise<void>;
 }
 

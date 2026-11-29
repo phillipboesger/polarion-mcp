@@ -173,7 +173,7 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
     inputSchema: { type: 'object', properties: { code: { type: 'string', description: 'Body of an async function, e.g. const r = await polarion.getProjects({}); return r.data.length;' }, dry_run: { type: 'boolean', description: 'Preview all writes without performing them.' } }, required: ['code'] },
     annotations: { readOnlyHint: !config.writes, destructiveHint: config.writes, openWorldHint: true },
     handler: (args, ctx) => ctx.callTool
-      ? runExecute(args, ops, config, (name, callArgs, deadline) => ctx.callTool!(name, callArgs, deadline), ctx.signal)
+      ? runExecute(args, ops, config, (name, callArgs, deadline) => ctx.callTool!(name, callArgs, deadline), ctx.signal, ctx.sandboxPause)
       : { content: [{ type: 'text' as const, text: 'Error: execute needs the server pipeline' }], isError: true },
   };
   return [search, execute];
@@ -198,6 +198,7 @@ export async function runExecute(
   config: CodeModeConfig,
   callTool: (name: string, args: Record<string, unknown>, confirmationDeadline?: AbortSignal) => Promise<CallToolResult>,
   signal?: AbortSignal,
+  pause?: import('./code-sandbox.js').SandboxPause,
 ): Promise<CallToolResult> {
   const code = typeof args.code === 'string' ? args.code : '';
   if (!code.trim()) return { content: [{ type: 'text', text: 'Error: code is required' }], isError: true };
@@ -235,7 +236,7 @@ export async function runExecute(
       return unwrap(result);
     };
   }
-  const outcome = await runInSandbox(code, host, { limits: config.limits, signal }).finally(() => confirmationWindow.abort());
+  const outcome = await runInSandbox(code, host, { limits: config.limits, signal, pause }).finally(() => confirmationWindow.abort());
   // Calls the script started but did not await keep running in the pipeline; wait for them so the counts and the result are final.
   if (inFlight.size > 0) {
     let timer: NodeJS.Timeout | undefined;

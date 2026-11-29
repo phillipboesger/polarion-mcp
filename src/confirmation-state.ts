@@ -7,7 +7,7 @@ interface ConfirmationPayload {
   args: string;
   nonce: string;
   expires: number;
-  pending?: { principal: string; tool: string; args: string };
+  pending?: { principal: string; tool: string; args: string; runId?: string };
 }
 
 export interface VerifiedConfirmation extends ConfirmationPayload {
@@ -42,6 +42,7 @@ export class ConfirmationState {
   private readonly refusedByCaller = new Map<string, number>();
   private refusedForAll = 0;
   private readonly codec;
+  private readonly runCodec;
   private readonly ttlSeconds: number;
   private readonly capacity: number;
   private readonly callerCapacity: number;
@@ -52,6 +53,8 @@ export class ConfirmationState {
     this.capacity = options.capacity ?? 10_000;
     this.callerCapacity = options.callerCapacity ?? Math.min(200, this.capacity);
     this.codec = createRequestStateCodec<ConfirmationPayload>({ key, ttlSeconds: this.ttlSeconds });
+    // Keep authenticated run states decodable after the run expires, so callers get the partial-write warning.
+    this.runCodec = createRequestStateCodec<ConfirmationPayload>({ key, ttlSeconds: 2 ** 40 });
   }
 
   private purge(now = Date.now()): void {
@@ -69,7 +72,7 @@ export class ConfirmationState {
     this.purge();
     const binding = confirmationBinding(principal, tool, args);
     if (this.used.size >= this.capacity || this.callerFull(binding.principal)) throw new Error('Confirmation capacity exhausted');
-    return this.codec.mint({ ...binding, nonce: randomBytes(32).toString('hex'), expires: Date.now() + this.ttlSeconds * 1000, ...(pending ? { pending } : {}) });
+    return (pending?.runId ? this.runCodec : this.codec).mint({ ...binding, nonce: randomBytes(32).toString('hex'), expires: Date.now() + this.ttlSeconds * 1000, ...(pending ? { pending } : {}) });
   }
 
   async verify(state: string, context: ServerContext): Promise<VerifiedConfirmation> {

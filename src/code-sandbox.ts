@@ -1,4 +1,14 @@
-import { newQuickJSWASMModule, shouldInterruptAfterDeadline, type QuickJSContext, type QuickJSHandle, type QuickJSWASMModule } from 'quickjs-emscripten';
+import { newQuickJSWASMModule, type QuickJSContext, type QuickJSHandle, type QuickJSWASMModule } from 'quickjs-emscripten';
+
+export class SandboxPause {
+  private started?: number;
+  private wake?: () => void;
+  private waiting?: Promise<void>;
+  elapsed = 0;
+  pause(): void { this.started = Date.now(); this.waiting = new Promise(resolve => { this.wake = resolve; }); }
+  resume(): void { if (this.started !== undefined) this.elapsed += Date.now() - this.started; this.started = undefined; this.wake?.(); this.wake = undefined; this.waiting = undefined; }
+  async wait(): Promise<void> { if (this.waiting) await this.waiting; }
+}
 
 export interface SandboxLimits {
   timeoutMs: number;
@@ -73,7 +83,7 @@ const bootstrap = (names: string[]): string => `
 export async function runInSandbox(
   code: string,
   hostFunctions: Record<string, HostFunction>,
-  opts: { limits?: Partial<SandboxLimits>; signal?: AbortSignal } = {},
+  opts: { limits?: Partial<SandboxLimits>; signal?: AbortSignal; pause?: SandboxPause } = {},
 ): Promise<SandboxResult> {
   const limits: SandboxLimits = { ...DEFAULT_SANDBOX_LIMITS, ...opts.limits };
   const quickjs = await loadModule();
@@ -88,7 +98,7 @@ export async function runInSandbox(
   try {
     runtime.setMemoryLimit(limits.memoryBytes);
     runtime.setMaxStackSize(limits.maxStackBytes);
-    runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
+    runtime.setInterruptHandler(() => Date.now() > deadline + (opts.pause?.elapsed ?? 0));
 
     const logFn = vm.newFunction('__log', textHandle => {
       const text = String(vm.getString(textHandle));
@@ -159,8 +169,9 @@ export async function runInSandbox(
     });
     promiseHandle.dispose();
 
-    const abortError = (): string | undefined => opts.signal?.aborted ? 'Execution aborted' : Date.now() > deadline ? 'Execution timed out' : undefined;
+    const abortError = (): string | undefined => opts.signal?.aborted ? 'Execution aborted' : Date.now() > deadline + (opts.pause?.elapsed ?? 0) ? 'Execution timed out' : undefined;
     while (!settled) {
+      await opts.pause?.wait();
       const stop = abortError();
       if (stop) { settled = { error: stop }; break; }
       const jobs = runtime.executePendingJobs();
@@ -168,7 +179,7 @@ export async function runInSandbox(
       if (!settled) await new Promise(resolve => setImmediate(resolve));
     }
 
-    if (settled.error === undefined && Date.now() > deadline) settled = { error: 'Execution timed out' };
+    if (settled.error === undefined && Date.now() > deadline + (opts.pause?.elapsed ?? 0)) settled = { error: 'Execution timed out' };
     if (settled.error !== undefined) {
       result.error = { message: /interrupted/i.test(settled.error) ? 'Execution timed out' : settled.error };
     } else {
