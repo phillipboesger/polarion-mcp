@@ -12,7 +12,7 @@
 
 - `resources/read` now goes through the MCP SDK's resource registry, which normalises URIs as web URLs before matching them: spaces and non-ASCII characters come back percent-encoded, an uppercase `POLARION://` is accepted, `.` and `..` segments are resolved, and tabs, line breaks and surrounding spaces are removed. Send percent-encoded URIs. Unknown or malformed resource URIs now return error `-32602` instead of `-32603`. Tool policy still applies to the resolved URI.
 
-- Modern form-capable clients can confirm one destructive Code Mode call before it is sent; the script reruns after approval.
+- MCP 2026-07-28 clients with form elicitation can approve destructive calls inside Code Mode: the script pauses and resumes without rerunning, and approval waits do not count against its time limit. Previously sent writes may remain applied if a later approval fails.
 
 - Serve MCP 2026-07-28 alongside the existing 2024/2025 versions over stdio and Streamable HTTP.
 

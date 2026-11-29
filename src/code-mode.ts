@@ -139,6 +139,7 @@ export const CODE_MODE_INSTRUCTIONS = [
   'Code Mode: this server exposes two tools. `search` finds Polarion operations and returns TypeScript declarations; `execute` runs JavaScript that calls them.',
   'Inside `execute`, call `await polarion.<operation>({...})` (the declarations from `search`), use plain JavaScript to loop, filter and join, `return` a small JSON value, and use console.log sparingly.',
   'Search first (pass `detail` with operation names when a summary is not enough), then write one script that does the whole task. Writes honour dry_run, read-only mode, validation and read-back verification exactly as direct tool calls do; run with dry_run: true first.',
+  'When destructive confirmation is enabled, 2026-07-28 clients with form elicitation pause at each destructive call and resume the same script after approval. Approval waits do not count toward the script time limit. Up to 9 inner approvals are allowed per execute; calls over the limit are not sent. Previously sent writes may have succeeded even if a later approval is declined or expires.',
 ].join(' ');
 
 /** The two tools shown to the client in code mode. `execute` is dispatched by the pipeline (it needs the full call pipeline), so its handler only guards direct misuse. */
