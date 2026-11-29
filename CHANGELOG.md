@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- With Client ID Metadata Documents enabled (`MCP_CIMD_ENABLED`), clients such as Claude Code and VS Code can now sign in: `http:` loopback callbacks from their metadata document are accepted on any port (RFC 8252 section 7.3), and a document that also lists callbacks outside the redirect allowlist no longer gets the whole client rejected; only its allowlisted callbacks stay usable.
+
 - Confirmation prompts show the complete redacted tool arguments instead of cutting the action summary at 800 characters, so a bulk delete or a Code Mode script can be reviewed in full before approval. Clients may shorten long text on screen.
 
 - MCP 2026-07-28 clients get a 5-minute private cache hint on the tool, prompt, resource and resource-template lists. Resource reads are not cacheable: they return live Polarion data. Older clients see no change.

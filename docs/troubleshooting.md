@@ -174,7 +174,7 @@ The PAT is not printed or placed in command arguments. An authenticated metadata
 ## redirect_uri Rejected
 
 - Add the callback as an exact URI or trailing-slash prefix in `MCP_ALLOWED_REDIRECT_PREFIXES`, or enable a matching `MCP_ALLOWED_REDIRECT_PRESETS` name. Presets: `claude`, `chatgpt`, `vscode`, `cursor`, `copilot-studio`, `gemini`, `loopback`. Some presets intentionally contain no fixed callback; configure a verified exact callback for those clients.
-- Check server logs for rejected registration URIs. CIMD clients must exactly match the redirect URI in their metadata document and use a loopback callback.
+- Check server logs for rejected registration URIs. CIMD clients may use any port on an `http:` loopback callback from their metadata document; other callbacks must match it exactly, and every callback must also pass the allowlist. Clients such as Claude Code or VS Code need the `loopback` preset in `MCP_ALLOWED_REDIRECT_PRESETS`.
 
 ## Login Loops After Upgrade
 

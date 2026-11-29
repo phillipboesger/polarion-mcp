@@ -54,7 +54,7 @@ import { registerCompositeTools } from './composite-search.js';
 import { listVirtualTools } from './virtual-tools.js';
 import type { McpToolDefinition } from './types.js';
 import { DEFAULT_MAX_RESPONSE_CHARS, parseMaxResponseChars } from './executor.js';
-import { PolarionOAuthProvider, probePolarionToken, normalizeTokenProbeResult, formatTokenDiagnostic, renderLoginPage, parseRedirectAllowlist, isCimdClientIdentifier, REDIRECT_PRESET_URIS, setLoginPageHeaders, withCimdClientMemo, LOGIN_PATH, POLARION_SCOPE, type TokenCheckFunction, type TokenValidator } from './oauth.js';
+import { PolarionOAuthProvider, probePolarionToken, normalizeTokenProbeResult, formatTokenDiagnostic, renderLoginPage, parseRedirectAllowlist, isRedirectAllowed, isRedirectListed, isCimdClientIdentifier, REDIRECT_PRESET_URIS, setLoginPageHeaders, withCimdClientMemo, LOGIN_PATH, POLARION_SCOPE, type TokenCheckFunction, type TokenValidator } from './oauth.js';
 import { fetchClientMetadata, type CimdMetadataFetcher } from './cimd.js';
 import { Sealer, isSealed, safeEqual } from './sealed.js';
 import { createRestToolsRouter } from './rest-api.js';
@@ -464,10 +464,13 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
       next();
     });
     if (cimdEnabled) {
-      // CIMD uses exact redirect string matching. The SDK permits alternate
-      // loopback ports for native registrations, so enforce the document's
-      // literal URI before its router applies the broader RFC 8252 rule. Keep
-      // metadata fetching behind a limit because this check precedes the SDK's.
+      // A CIMD loopback callback may use any port (RFC 8252 section 7.3), so
+      // the requested URI need not equal the document's literal string. The
+      // SDK matches it with the same port flexibility, but would also admit
+      // userinfo and fragments on loopback URIs; this strict precheck does
+      // not. Every callback, loopback or not, must also pass the redirect
+      // allowlist. Keep metadata fetching behind a limit because this check
+      // precedes the SDK's.
       const cimdAuthorizeLimit = rateLimit({
         windowMs: 15 * 60 * 1000,
         limit: 100,
@@ -492,8 +495,9 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
           res.status(400).json({ error: 'invalid_client', error_description: 'Invalid client_id' });
           return;
         }
-        if (!client.redirect_uris.includes(redirectUri)) {
-          res.status(400).json({ error: 'invalid_request', error_description: 'redirect_uri must exactly match the CIMD document' });
+        const listed = client.redirect_uris.some(uri => isRedirectListed(redirectUri, String(uri)));
+        if (!listed || !isRedirectAllowed(redirectUri, effectiveAllowedRedirectUris)) {
+          res.status(400).json({ error: 'invalid_request', error_description: 'redirect_uri must be listed in the CIMD document and allowed by the redirect allowlist' });
           return;
         }
         withCimdClientMemo(client, next);
