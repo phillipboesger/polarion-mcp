@@ -34,3 +34,13 @@ test(".env.example does not switch off TLS verification for whoever copies it", 
   const active = readFileSync(".env.example", "utf8").split(/\r?\n/).filter(line => !line.trim().startsWith("#"))
   assert.equal(active.some(line => line.startsWith("NODE_TLS_REJECT_UNAUTHORIZED")), false)
 })
+
+test("the MCP Registry workflow publishes via GitHub OIDC with a pinned publisher", () => {
+  const workflow = readFileSync(".github/workflows/mcp-registry.yml", "utf8")
+  assert.match(workflow, /id-token: write/)
+  assert.match(workflow, /login github-oidc/)
+  // Pinned tool release with a checksum; never releases/latest.
+  assert.match(workflow, /registry\/releases\/download\/v1\.8\.21/)
+  assert.match(workflow, /ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59/)
+  assert.doesNotMatch(workflow, /secrets\./)
+})
