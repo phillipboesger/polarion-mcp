@@ -489,6 +489,49 @@ test('a state is never usable from the moment its payload expires', async () => 
   } finally { Date.now = originalNow; }
 });
 
+const elicitMessage = (result: unknown): string => {
+  const confirm = (result as { inputRequests?: Record<string, { params?: { message?: string }; message?: string }> }).inputRequests?.confirm;
+  return confirm?.params?.message ?? confirm?.message ?? '';
+};
+
+test('modern execute prompts with the complete script arguments and declining runs nothing', async () => {
+  process.env.MCP_MODE = 'code';
+  const server = await app();
+  const marker = 'SCRIPT_TAIL_MARKER_e2e9f';
+  const code = `${'// padding line\n'.repeat(150)}await polarion.deleteProject({projectId:'demo'}); return '${marker}';`;
+  try {
+    const before = fake.calls('DELETE');
+    const initial = await call(server.base, 'execute', { code });
+    const result = initial.json?.result as { requestState?: string };
+    const message = elicitMessage(result);
+    assert.ok(result.requestState);
+    assert.ok(message.length > 2000, message);
+    assert.ok(message.includes(marker), message);
+    const declined = await call(server.base, 'execute', { code }, result.requestState, { action: 'decline' });
+    assert.equal((declined.json?.result as { isError?: boolean }).isError, true);
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { await server.close(); delete process.env.MCP_MODE; }
+});
+
+test('modern inner prompt shows all work item ids of a batch delete', async () => {
+  process.env.MCP_MODE = 'code';
+  const server = await app();
+  try {
+    const data = Array.from({ length: 60 }, (_, index) => ({ type: 'workitems', id: `WI-${String(index + 1).padStart(3, '0')}` }));
+    const code = `await polarion.deleteWorkItems({projectId:'demo', requestBody:{data:${JSON.stringify(data)}}});`;
+    const before = fake.calls('DELETE');
+    const first = await call(server.base, 'execute', { code });
+    const second = await call(server.base, 'execute', { code }, (first.json?.result as { requestState: string }).requestState, accept);
+    const message = elicitMessage(second.json?.result);
+    assert.match(message, /deleteWorkItems/);
+    assert.match(message, /"WI-001"/);
+    assert.match(message, /"WI-060"/);
+    const declined = await call(server.base, 'execute', { code }, (second.json?.result as { requestState?: string }).requestState, { action: 'decline' });
+    assert.equal((declined.json?.result as { isError?: boolean }).isError, true);
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { await server.close(); delete process.env.MCP_MODE; }
+});
+
 const otherName = () => fake.base.replace('127.0.0.1', 'localhost');
 
 test('each call resolves its instance once, and an inner approval stays on the approved instance', async () => {
