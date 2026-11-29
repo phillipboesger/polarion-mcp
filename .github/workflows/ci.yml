@@ -61,7 +61,7 @@ jobs:
         run: npm run build
 
       - name: Check release packages (ZIP and .mcpb)
-        # Rebuilds the ZIP and .mcpb with the exact run blocks of release.yml's
+        # Packs the ZIP and .mcpb with the exact run blocks of release.yml's
         # pack/mcpb steps and verifies both artifacts (install, MCP initialize
         # over stdio and HTTP with a caller token, 401 without token, session
         # header, stdio bin runs directly, bundled skills readable).

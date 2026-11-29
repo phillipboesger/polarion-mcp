@@ -1,7 +1,8 @@
 /**
- * Release packaging gate: rebuilds the ZIP and the .mcpb exactly the way
- * .github/workflows/release.yml builds them on a `v*.*.*` tag — without
- * creating a tag — and proves both artifacts run.
+ * Release packaging gate: packs the ZIP and the .mcpb from the current build/
+ * exactly the way .github/workflows/release.yml does on a `v*.*.*` tag —
+ * without creating a tag — and proves both artifacts run. Run `npm run build`
+ * first.
  *
  * Drift protection: instead of re-describing packaging here, the `run:` blocks
  * of the release steps with `id: pack` and `id: mcpb` are extracted from
@@ -94,11 +95,11 @@ function runStep(stepId, block, cwd, env) {
 
 /** Raw JSON-RPC over stdio: one request at a time, each with its own timeout. */
 class StdioServer {
-  constructor(serverEntry, cwd) {
-    this.child = spawn(process.execPath, [serverEntry], {
+  constructor({ args, env }, cwd) {
+    this.child = spawn(process.execPath, args, {
       cwd,
       // Only listed names pass through so nothing leaks in from this process.
-      env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', API_BASE_URL: 'https://polarion.example.com/polarion/rest/v1', BEARER_TOKEN: 'x' },
+      env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.buffer = '';
@@ -116,27 +117,32 @@ class StdioServer {
         let message;
         try { message = JSON.parse(line); } catch { continue; }
         if (typeof message.id === 'number') {
-          const resolve = this.pending.get(message.id);
-          if (resolve) { this.pending.delete(message.id); resolve(message); }
+          const waiter = this.pending.get(message.id);
+          if (waiter) { this.pending.delete(message.id); waiter.resolve(message); }
         }
       }
     });
     this.child.stderr.setEncoding('utf8');
     this.child.stderr.on('data', chunk => this.stderr.push(chunk));
+    // A server that dies must fail the pending request with its stderr.
+    this.failure = undefined;
+    const fail = reason => {
+      this.failure = reason;
+      for (const waiter of this.pending.values()) waiter.reject(new Error(`${reason}; stderr: ${this.stderr.join('').slice(-2000)}`));
+    };
+    this.child.on('error', error => fail(`server failed to start: ${error.message}`));
+    this.child.on('close', code => fail(`server exited with ${code}`));
+    this.child.stdin.on('error', () => { /* reported through 'close' */ });
   }
 
   request(id, method, params) {
-    const response = new Promise(resolve => {
-      this.pending.set(id, resolve);
+    let timer;
+    return new Promise((resolve, reject) => {
+      if (this.failure) { reject(new Error(`${method}: ${this.failure}; stderr: ${this.stderr.join('').slice(-2000)}`)); return; }
+      this.pending.set(id, { resolve, reject });
+      timer = setTimeout(() => reject(new Error(`${method}: no response within 30 s; stderr: ${this.stderr.join('').slice(-2000)}`)), 30_000);
       this.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })}\n`);
-    });
-    const guard = new Promise((_, reject) => {
-      const timer = setTimeout(() => {
-        reject(new Error(`${method}: no response within 30 s; stderr: ${this.stderr.join('').slice(-2000)}`));
-      }, 30_000);
-      timer.unref();
-    });
-    return Promise.race([response, guard]).finally(() => this.pending.delete(id));
+    }).finally(() => { clearTimeout(timer); this.pending.delete(id); });
   }
 
   notify(method) {
@@ -156,9 +162,12 @@ class StdioServer {
  * with the server never contacting Polarion (API_BASE_URL is unreachable by
  * design), so this fails only when the package itself is broken.
  */
-export async function checkPackageOverStdio(serverDir, scratchDir, skills) {
+export async function checkPackageOverStdio(serverDir, scratchDir, skills, { launch, expectProjects } = {}) {
   assert.ok(existsSync(path.join(serverDir, ENTRY_POINT)), `${serverDir}/${ENTRY_POINT} is missing`);
-  const server = new StdioServer(path.join(serverDir, ENTRY_POINT), scratchDir);
+  const server = new StdioServer(launch ?? {
+    args: [path.join(serverDir, ENTRY_POINT)],
+    env: { API_BASE_URL: 'https://polarion.example.com/polarion/rest/v1', BEARER_TOKEN: 'x' },
+  }, scratchDir);
   try {
     const initialized = await server.request(1, 'initialize', {
       protocolVersion: '2025-06-18',
@@ -182,9 +191,33 @@ export async function checkPackageOverStdio(serverDir, scratchDir, skills) {
       const text = (read.result?.contents ?? []).map(content => content.text ?? '').join('\n').trim();
       assert.ok(text.length >= 100, `resources/read ${uri} returned only ${text.length} chars of text`);
     }
+
+    // A read through Polarion proves the URL and the token reached the server.
+    if (expectProjects) {
+      const call = await server.request(100, 'tools/call', { name: 'execute', arguments: { code: 'const p = await polarion.getProjects({}); return p.data.map(x => x.id);' } });
+      assert.ok(call.result && !call.result.isError, `tool call failed: ${JSON.stringify(call)}`);
+      assert.deepEqual(JSON.parse(call.result.content[0].text).result, expectProjects);
+    }
   } finally {
     await server.close();
   }
+}
+
+/** How Claude Desktop launches the bundle: manifest.json's mcp_config with its placeholders filled in. */
+function manifestLaunch(manifest, packageDir, userConfig) {
+  const config = manifest.server?.mcp_config;
+  assert.equal(config?.command, 'node', '.mcpb manifest server.mcp_config.command must be "node"');
+  const fill = value => value
+    .replaceAll('${__dirname}', packageDir)
+    .replace(/\$\{user_config\.([^}]+)\}/g, (_, key) => {
+      assert.ok(manifest.user_config?.[key], `.mcpb manifest uses undeclared user_config.${key}`);
+      assert.ok(key in userConfig, `no test value for user_config.${key}; update scripts/check-release-packages.mjs`);
+      return userConfig[key];
+    });
+  return {
+    args: (config.args ?? []).map(fill),
+    env: Object.fromEntries(Object.entries(config.env ?? {}).map(([name, value]) => [name, fill(value)])),
+  };
 }
 
 /** Fake Polarion REST API for the HTTP check: accepts exactly the given PAT, answers /metadata and collections. */
@@ -373,7 +406,16 @@ async function main() {
     assert.ok(entryPoint, '.mcpb manifest has no server.entry_point');
     assert.ok(existsSync(path.join(mcpbPackage, entryPoint)), `.mcpb bundle is missing its entry point ${entryPoint}`);
     assertShippedSkills(mcpbPackage, expectedSkills, 'the .mcpb bundle');
-    await checkPackageOverStdio(mcpbPackage, tempRoot, expectedSkills);
+    const mcpbToken = 'mcpb-check-pat';
+    const mcpbPolarion = await startFakePolarion(mcpbToken);
+    try {
+      await checkPackageOverStdio(mcpbPackage, tempRoot, expectedSkills, {
+        launch: manifestLaunch(manifest, mcpbPackage, { api_base_url: mcpbPolarion.base, bearer_token: mcpbToken }),
+        expectProjects: ['demo'],
+      });
+    } finally {
+      await mcpbPolarion.close();
+    }
 
     // ── Negative check (run with --prove-negative): without plugin/skills the
     // stdio check must fail, proving it actually detects missing skills. ─────

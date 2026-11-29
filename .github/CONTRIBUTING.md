@@ -30,7 +30,7 @@ npm run check:docs
 
 Additional gates are `npm run test:coverage`, `npm run test:mutation`, `npm run test:e2e`, and `npm run check:package`. See [docs/quality/e2e.md](../docs/quality/e2e.md), [docs/quality/static-analysis.md](../docs/quality/static-analysis.md), and [docs/quality/distribution.md](../docs/quality/distribution.md).
 
-Two release-related gates run without a tag: `npm run check:release-packages` rebuilds the ZIP and .mcpb with the exact release.yml steps and proves both artifacts run, and `npm run check:client-compat` connects old (2025-era) and new (2026-07-28) MCP clients over stdio and HTTP to the local build — add `-- --image <tag>` to test a Docker image instead.
+Two release-related gates run without a tag: `npm run check:release-packages` packs the ZIP and .mcpb from the current `build/` (run `npm run build` first) with the exact release.yml steps and proves both artifacts run, and `npm run check:client-compat` connects old (2025-era) and new (2026-07-28) MCP clients over stdio and HTTP to the local build — add `-- --image <tag>` to test a Docker image instead.
 
 For a real Polarion integration run, see [docs/live-tests.md](../docs/live-tests.md). Do not run it against production data.
 

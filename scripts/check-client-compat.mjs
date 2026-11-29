@@ -50,6 +50,12 @@ function fail(message) {
 }
 
 const children = new Set();
+let container = false;
+function removeContainer() {
+  if (!container) return;
+  container = false;
+  spawnSync('docker', ['rm', '-f', CONTAINER_NAME], { timeout: 30_000, stdio: 'ignore' });
+}
 function track(child) {
   children.add(child);
   child.on('exit', () => children.delete(child));
@@ -74,8 +80,10 @@ async function stopChild(child) {
   if (child) await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 5000).unref())]);
 }
 
-process.on('exit', () => { for (const child of children) child.kill(); });
+// process.exit skips finally blocks, so the exit handler cleans up too.
+process.on('exit', () => { for (const child of children) child.kill(); removeContainer(); });
 process.on('SIGINT', () => { process.exit(130); });
+process.on('SIGTERM', () => { process.exit(143); });
 
 /** A stub of the Polarion REST API that records every request; accepts exactly PAT. */
 async function createFakePolarion() {
@@ -190,7 +198,6 @@ async function main() {
   const tempRoot = mkdtempSync(path.join(os.tmpdir(), 'polarion-mcp-client-compat-'));
   let fake;
   let httpServer;
-  let container = false;
   try {
     fake = await createFakePolarion();
     let httpBase;
@@ -208,7 +215,7 @@ async function main() {
       await checkModern('stdio', modernStdio, fake);
 
       console.log('Starting the image (default command, HTTP) ...');
-      const started = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER_NAME, '--network', 'host', '-e', `API_BASE_URL=${fake.base}`, image], { encoding: 'utf8' });
+      const started = spawnSync('docker', ['run', '-d', '--name', CONTAINER_NAME, '--network', 'host', '-e', `API_BASE_URL=${fake.base}`, image], { encoding: 'utf8' });
       assert.equal(started.status, 0, `docker run failed: ${started.stderr}`);
       container = true;
       httpBase = 'http://127.0.0.1:3000';
@@ -256,9 +263,12 @@ async function main() {
 
     assert.ok(fake.received().length > 0, 'no request ever reached the fake Polarion');
     console.log(`Client compatibility check passed: legacy (${LEGACY_PROTOCOL_VERSION}) and modern (${MODERN_PROTOCOL_VERSION}) clients over stdio and HTTP${image ? ` against ${image}` : ' (local mode)'}.`);
+  } catch (error) {
+    if (container) spawnSync('docker', ['logs', CONTAINER_NAME], { timeout: 30_000, stdio: 'inherit' });
+    throw error;
   } finally {
     await stopChild(httpServer);
-    if (container) spawnSync('docker', ['rm', '-f', CONTAINER_NAME], { timeout: 30_000, stdio: 'ignore' });
+    removeContainer();
     // An open fake Polarion keeps the process alive after a passed run.
     await fake?.close();
     rmSync(tempRoot, { recursive: true, force: true });
