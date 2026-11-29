@@ -22,6 +22,7 @@ async function withDeadlineSession(
   respond: (message: string) => Promise<'accept' | 'decline'>,
   run: (client: Client, seen: Seen[]) => Promise<void>,
   getDelayMs = 0,
+  timeoutMs = TIMEOUT_MS,
 ): Promise<void> {
   const seen: Seen[] = []
   const upstream = createHttpServer((req, res) => {
@@ -38,7 +39,7 @@ async function withDeadlineSession(
   const server = createPolarionServer({
     apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`,
     confirmDestructive: true,
-    codeModeLimits: { timeoutMs: TIMEOUT_MS },
+    codeModeLimits: { timeoutMs },
   })
   const client = new Client({ name: 'deadline-test', version: '1' }, { capabilities: { elicitation: { form: {} } } })
   client.setRequestHandler(ElicitRequestSchema, async request => {
@@ -129,3 +130,24 @@ test('an un-awaited call that is held back makes execute report an error', async
     assert.equal(writes(seen), 0)
   })
 })
+
+test('2025 clock advance during confirmation times out after the write is sent', async () => {
+  const originalNow = Date.now
+  let innerPrompts = 0
+  try {
+    await withDeadlineSession(async message => {
+      if (message.includes('action: deleteWorkItems')) {
+        innerPrompts++
+        Date.now = () => originalNow() + 35_000
+      }
+      return 'accept'
+    }, async (client, seen) => {
+      const result = await client.callTool({ name: 'execute', arguments: { code: DELETE_SCRIPT } })
+      assert.equal(result.isError, true, text(result))
+      assert.match(text(result), /timed out|nothing was sent/i)
+      assert.equal(innerPrompts, 1)
+      assert.equal(deletes(seen), 1)
+    }, 0, 30_000)
+  } finally { Date.now = originalNow }
+})
+

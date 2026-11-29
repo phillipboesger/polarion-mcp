@@ -83,7 +83,9 @@ async function main(): Promise<void> {
  */
 function cleanup(): void {
   console.error("[INFO] Shutting down MCP server...");
-  void (stdioConfirmationState ? disposePausedRuns(stdioConfirmationState) : Promise.resolve()).finally(() => process.exit(0));
+  const timer = setTimeout(() => process.exit(0), 2_000);
+  timer.unref();
+  void (stdioConfirmationState ? disposePausedRuns(stdioConfirmationState) : Promise.resolve()).finally(() => { clearTimeout(timer); process.exit(0); });
 }
 
 process.on('SIGINT', cleanup);

@@ -330,7 +330,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             disposeRun(run);
             await run.done;
             const sent = run.sentWrites;
-            result = { content: [{ type: 'text', text: sent ? `The destructive tool call was declined or cancelled. ${sent} write call(s) were already sent, remain applied, and should be verified.` : 'The destructive tool call was declined or cancelled. No write calls were sent.' }], isError: true };
+            result = { content: [{ type: 'text', text: sent ? `The destructive tool call was declined or cancelled. ${sent} write call(s) were already sent to Polarion; any that succeeded remain applied and should be verified.` : 'The destructive tool call was declined or cancelled. No write calls were sent.' }], isError: true };
             outcome = 'confirmation-required';
           } else {
             resetEvent(run);
