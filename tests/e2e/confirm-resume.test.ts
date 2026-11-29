@@ -8,21 +8,21 @@ import type { AddressInfo } from 'node:net';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createFakePolarion, PAT, PAT_B, SECRET, rawRpc, stdioEnv } from './compat-helpers.js';
-import { createMcpHttpApp } from '../../src/mcp-http-server.js';
+import { createMcpHttpApp, type McpHttpAppOptions } from '../../src/mcp-http-server.js';
 import { ConfirmationState } from '../../src/confirmation-state.js';
 
 const fake = await createFakePolarion();
 const script = `const all = []; all.push(await polarion.createProject({requestBody:{projectId:'created',templateId:'t',params:{}}})); for (const id of ['one','two','three']) all.push(await polarion.deleteProject({projectId:id})); return all;`;
 const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { elicitation: { form: {} } }, 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' } };
 const headers = { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': 'execute' };
-async function app(confirmationState?: ConfirmationState) {
+async function app(confirmationState?: ConfirmationState, overrides: Partial<McpHttpAppOptions> = {}) {
   process.env.MCP_MODE = 'code';
-  const instance = createMcpHttpApp({ validateToken: async token => token === PAT || token === PAT_B, tokenSecret: SECRET, apiBaseUrl: fake.base, confirmDestructive: true, verifyWrites: false, confirmationState });
+  const instance = createMcpHttpApp({ validateToken: async token => token === PAT || token === PAT_B, tokenSecret: SECRET, apiBaseUrl: fake.base, confirmDestructive: true, verifyWrites: false, confirmationState, ...overrides });
   const server = createServer(instance.app); server.listen(0, '127.0.0.1'); await once(server, 'listening');
   return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: async () => { await instance.closeAllSessions(); await new Promise<void>(resolve => server.close(() => resolve())); delete process.env.MCP_MODE; } };
 }
-async function rpc(base: string, token: string, state?: string) {
-  return rawRpc(base, token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'execute', arguments: { code: script }, _meta: meta, ...(state ? { requestState: state, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } } } : {}) } }, headers);
+async function rpc(base: string, token: string, state?: string, code = script) {
+  return rawRpc(base, token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'execute', arguments: { code }, _meta: meta, ...(state ? { requestState: state, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } } } : {}) } }, headers);
 }
 for (const kind of ['http', 'stdio'] as const) {
   test(`${kind}: execute resumes after three confirmations without repeating writes`, async () => {
@@ -56,6 +56,160 @@ test('a different credential cannot resume a paused run', async () => {
   const server = await app(); const start = fake.requests.length;
   try { const first = await rpc(server.base, PAT); const second = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState); const state = (second.json?.result as { requestState?: string }).requestState; assert.ok(state, JSON.stringify(second)); const before = fake.requests.length; const rejected = await rpc(server.base, PAT_B, state); assert.ok(rejected.json?.error || (rejected.json?.result as { isError?: boolean })?.isError); assert.equal(fake.requests.length, before); assert.equal(fake.requests.slice(start).filter(r => r.method === 'DELETE').length, 0);
   } finally { await server.close(); }
+});
+test('changed tool restrictions stop a paused run without sending the write', async () => {
+  const server = await app();
+  try {
+    const first = await rpc(server.base, PAT);
+    const paused = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState);
+    const state = (paused.json?.result as { requestState: string }).requestState;
+    const before = fake.calls('DELETE');
+    const rejected = await rawRpc(server.base, PAT, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'execute', arguments: { code: script }, _meta: meta, requestState: state, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } } } }, { ...headers, 'x-mcp-readonly': 'true' });
+    assert.match(JSON.stringify(rejected.json), /tool restrictions differ/i);
+    assert.match(JSON.stringify(rejected.json), /paused script was stopped/i);
+    assert.match(JSON.stringify(rejected.json), /1 write call\(s\).*already sent.*verified/i);
+    assert.equal(fake.calls('DELETE'), before);
+    for (let index = 0; index < 2; index++) {
+      const firstReplacement = await rpc(server.base, PAT);
+      const replacement = await rpc(server.base, PAT, (firstReplacement.json?.result as { requestState: string }).requestState);
+      assert.ok((replacement.json?.result as { requestState?: string }).requestState, JSON.stringify(replacement));
+    }
+  } finally { await server.close(); }
+});
+
+for (const failure of ['changed arguments', 'policy denial', 'instance resolver error'] as const) {
+  test(`${failure} on resume stops the current approval`, async () => {
+    let fail = false;
+    const server = await app(undefined, { extensions: {
+      policyHook: { beforeCall: ({ destructive }) => fail && failure === 'policy denial' ? { action: 'deny', reason: 'policy denied' } : destructive ? { action: 'requireConfirmation' } : { action: 'allow' } },
+      instanceResolver: { resolve: () => { if (fail && failure === 'instance resolver error') throw new Error('instance failed'); return { apiBaseUrl: fake.base }; } },
+    } });
+    const code = "await polarion.deleteProject({projectId:'demo'});";
+    const before = fake.calls('DELETE');
+    try {
+      const first = await rpc(server.base, PAT, undefined, code);
+      const paused = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState, code);
+      fail = true;
+      const result = await rpc(server.base, PAT, (paused.json?.result as { requestState: string }).requestState, failure === 'changed arguments' ? `${code} return 1;` : code);
+      assert.match(JSON.stringify(result.json), /paused script was stopped.*No write calls were sent/i);
+      assert.equal(fake.calls('DELETE'), before);
+    } finally { await server.close(); }
+  });
+}
+
+test('changed tool on resume stops the current approval', async () => {
+  const server = await app();
+  const code = "await polarion.deleteProject({projectId:'demo'});";
+  const before = fake.calls('DELETE');
+  try {
+    const first = await rpc(server.base, PAT, undefined, code);
+    const paused = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState, code);
+    const result = await rawRpc(server.base, PAT, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search', arguments: { query: 'project' }, _meta: meta, requestState: (paused.json?.result as { requestState: string }).requestState, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } } } }, { ...headers, 'mcp-name': 'search' });
+    assert.match(JSON.stringify(result.json), /paused script was stopped.*No write calls were sent/i);
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { await server.close(); }
+});
+
+test('another token cannot consume or stop the current approval', async () => {
+  const server = await app();
+  const code = "await polarion.deleteProject({projectId:'demo'});";
+  try {
+    const first = await rpc(server.base, PAT, undefined, code);
+    const paused = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState, code);
+    const state = (paused.json?.result as { requestState: string }).requestState;
+    const rejected = await rpc(server.base, PAT_B, state, code);
+    assert.match(JSON.stringify(rejected.json), /invalid or already used/i);
+    const accepted = await rpc(server.base, PAT, state, code);
+    assert.equal((accepted.json?.result as { isError?: boolean }).isError, undefined, JSON.stringify(accepted));
+  } finally { await server.close(); }
+});
+
+test('confirmation capacity failure after a write reports the write count', async () => {
+  const server = await app(new ConfirmationState(SECRET, { callerCapacity: 2 }));
+  try {
+    const first = await rpc(server.base, PAT);
+    const paused = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState);
+    const failed = await rpc(server.base, PAT, (paused.json?.result as { requestState: string }).requestState);
+    assert.match(JSON.stringify(failed.json), /Call not sent: Confirmation capacity exhausted/);
+    assert.match(JSON.stringify(failed.json), /2 write call\(s\).*already sent/);
+  } finally { await server.close(); }
+});
+
+test('replaying an earlier approval does not stop the current pause', async () => {
+  const server = await app();
+  try {
+    const initial = await rpc(server.base, PAT);
+    const first = await rpc(server.base, PAT, (initial.json?.result as { requestState: string }).requestState);
+    const state1 = (first.json?.result as { requestState: string }).requestState;
+    const second = await rpc(server.base, PAT, state1);
+    const state2 = (second.json?.result as { requestState: string }).requestState;
+    assert.ok(state2);
+    const replay = await rpc(server.base, PAT, state1);
+    assert.match(JSON.stringify(replay.json), /invalid or already used/i);
+    const next = await rpc(server.base, PAT, state2);
+    assert.ok((next.json?.result as { requestState?: string }).requestState, JSON.stringify(next));
+  } finally { await server.close(); }
+});
+
+for (const failure of ['auth', 'rate'] as const) {
+  test(`${failure} failure on resume stops the run and releases its slot`, async () => {
+    let rejectAuth = false;
+    const originalNow = Date.now; let offset = 0;
+    if (failure === 'rate') Date.now = () => originalNow() + offset;
+    const server = await app(undefined, failure === 'auth' ? { extensions: { authProvider: { validateRequest: ({ userScope }) => { if (rejectAuth) throw new Error('auth failure'); return { id: userScope ?? 'anonymous' }; } } } } : { rateLimitTools: 3 });
+    const code = "await polarion.deleteProject({projectId:'demo'});";
+    const send = (state?: string) => rpc(server.base, PAT, state, code);
+    const before = fake.calls('DELETE');
+    try {
+      const initial = await send();
+      const paused = await send((initial.json?.result as { requestState: string }).requestState);
+      const state = (paused.json?.result as { requestState: string }).requestState;
+      assert.ok(state, JSON.stringify(paused));
+      rejectAuth = true;
+      const failed = await send(state);
+      assert.match(JSON.stringify(failed.json), failure === 'auth' ? /auth failure/i : /rate limit/i);
+      assert.match(JSON.stringify(failed.json), /paused script was stopped.*No write calls were sent/i);
+      assert.equal(fake.calls('DELETE'), before);
+      rejectAuth = false;
+      for (let index = 0; index < 2; index++) {
+        if (failure === 'rate') offset += 61_000;
+        const replacement = await send();
+        const next = await send((replacement.json?.result as { requestState: string }).requestState);
+        assert.ok((next.json?.result as { requestState?: string }).requestState, JSON.stringify(next));
+      }
+    } finally { Date.now = originalNow; await server.close(); }
+  });
+}
+
+test('HTTP close does not abort a resumed upstream write', async () => {
+  let entered!: () => void; let release!: () => void;
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let aborted = false; let completed = false;
+  const upstream = createServer((req, res) => {
+    if (req.method === 'DELETE') {
+      res.on('close', () => { if (!res.writableEnded) aborted = true; });
+      entered(); void gate.then(() => { completed = true; res.writeHead(204).end(); });
+    } else { res.writeHead(200, { 'content-type': 'application/json' }).end('{"data":[]}'); }
+  });
+  upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening');
+  process.env.MCP_MODE = 'code';
+  const instance = createMcpHttpApp({ validateToken: async () => true, tokenSecret: SECRET, apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}/polarion/rest/v1`, confirmDestructive: true, verifyWrites: false });
+  const listener = createServer(instance.app); listener.listen(0, '127.0.0.1'); await once(listener, 'listening');
+  const base = `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
+  const args = { code: "await polarion.deleteProject({projectId:'slow'});" };
+  const send = (state?: string) => rawRpc(base, PAT, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'execute', arguments: args, _meta: meta, ...(state ? { requestState: state, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } } } : {}) } }, headers);
+  try {
+    const initial = await send();
+    const paused = await send((initial.json?.result as { requestState: string }).requestState);
+    const pending = send((paused.json?.result as { requestState: string }).requestState).catch(() => undefined);
+    await started;
+    const closing = instance.closeAllSessions();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    release(); await closing; await pending;
+    assert.equal(completed, true);
+    assert.equal(aborted, false);
+  } finally { release(); await instance.closeAllSessions(); listener.closeAllConnections(); await new Promise<void>(resolve => listener.close(() => resolve())); upstream.closeAllConnections(); await new Promise<void>(resolve => upstream.close(() => resolve())); delete process.env.MCP_MODE; }
 });
 for (const kind of ['http', 'stdio'] as const) {
   for (const sent of [0, 1]) for (const action of ['decline', 'cancel'] as const) {

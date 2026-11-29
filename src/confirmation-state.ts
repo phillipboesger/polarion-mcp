@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { createRequestStateCodec, type ServerContext } from '@modelcontextprotocol/server';
+import { getBearerToken, tokenScope } from './config.js';
 
 interface ConfirmationPayload {
   principal: string;
@@ -7,7 +8,7 @@ interface ConfirmationPayload {
   args: string;
   nonce: string;
   expires: number;
-  pending?: { principal: string; tool: string; args: string; runId?: string };
+  pending?: { principal: string; tool: string; args: string; runId?: string; approvalId?: string; tokenScope?: string };
 }
 
 export interface VerifiedConfirmation extends ConfirmationPayload {
@@ -81,6 +82,7 @@ export class ConfirmationState {
   async verify(state: string, context: ServerContext): Promise<VerifiedConfirmation> {
     const value = await this.codec.verify(state, context);
     if (!value || typeof value !== 'object' || typeof value.tool !== 'string' || typeof value.principal !== 'string' || typeof value.args !== 'string' || typeof value.nonce !== 'string' || typeof value.expires !== 'number' || !/^[a-f0-9]{64}$/.test(value.principal) || !/^[a-f0-9]{64}$/.test(value.args) || !/^[a-f0-9]{64}$/.test(value.nonce)) throw new Error('malformed');
+    if (value.pending?.runId && value.pending.tokenScope !== undefined && value.pending.tokenScope !== tokenScope(getBearerToken())) return { ...value, usable: false };
     // One clock reading for both steps: whatever the purge forgets has expired by this reading and is refused here.
     const now = Date.now();
     this.purge(now);
