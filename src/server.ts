@@ -103,7 +103,8 @@ function disposeRun(run: InnerConfirmationRun): void {
 export async function disposePausedRuns(store: ConfirmationState): Promise<void> {
   store.closing = true;
   const active = [...runs(store).values()];
-  for (const run of active) if (run.paused) disposeRun(run);
+  // Running scripts are cancelled too: after a disconnect or shutdown, no further writes may be sent.
+  for (const run of active) disposeRun(run);
   await Promise.allSettled(active.flatMap(run => run.done ? [run.done] : []));
 }
 function runs(store: ConfirmationState): Map<string, InnerConfirmationRun> {
@@ -118,7 +119,7 @@ function attachRequest(run: InnerConfirmationRun, options: ToolCallPipelineOptio
   run.detach?.();
   run.progress = options.reportProgress;
   const signal = options.signal;
-  const abort = () => { if (options.modernConfirmation?.store.closing && !run.paused) return; run.controller.abort(); run.pause.resume(); };
+  const abort = () => { run.controller.abort(); run.pause.resume(); };
   if (signal?.aborted) abort();
   else signal?.addEventListener('abort', abort, { once: true });
   run.detach = () => signal?.removeEventListener('abort', abort);
@@ -166,6 +167,13 @@ function matchingPendingRun(store: ConfirmationState | undefined, state: Verifie
   return run;
 }
 
+/** A current approval that cannot be used ends its run, so the run neither waits for expiry nor keeps its slot. */
+async function stopPendingRun(run: InnerConfirmationRun, result: CallToolResult | undefined): Promise<void> {
+  disposeRun(run);
+  await run.done;
+  result?.content.push({ type: 'text', text: `The paused script was stopped; do not retry this approval. ${sentWritesWarning(run)}` });
+}
+
 function actionSummary(toolName: string, args: Record<string, unknown>): string {
   const safe = JSON.stringify(args, (key, value) => /^(?:pat|token|secret|password|authorization)$/i.test(key) || /(?:token|secret)$/i.test(key) ? '[REDACTED]' : value);
   return `${toolName} ${safe ?? '{}'}`;
@@ -204,7 +212,10 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     }
   }
   if (options.codeMode && !options.virtualTools.some(tool => tool.name === toolName)) {
-    return { content: [{ type: 'text', text: `Error: Unknown tool requested: ${toolName}. Code Mode exposes only search and execute.` }], isError: true };
+    const unknown: CallToolResult = { content: [{ type: 'text', text: `Error: Unknown tool requested: ${toolName}. Code Mode exposes only search and execute.` }], isError: true };
+    const stranded = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, tokenScope(getBearerToken()));
+    if (stranded) await stopPendingRun(stranded, unknown);
+    return unknown;
   }
   const started = Date.now();
   const correlationId = options.correlationId ?? randomUUID();
@@ -306,9 +317,13 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     };
   try {
     const pendingRun = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, userScope);
-    if (pendingRun && pendingRun.catalogKey !== options.catalogKey) {
-      result = { content: [{ type: 'text', text: 'The tool restrictions differ from those used to start the paused script.' }], isError: true };
-      return result;
+    if (pendingRun) {
+      const refusal = pendingRun.catalogKey !== options.catalogKey ? 'The tool restrictions differ from those used to start the paused script.'
+        : options.modernElicitation !== true ? 'The retry does not declare form elicitation support.' : undefined;
+      if (refusal) {
+        result = { content: [{ type: 'text', text: refusal }], isError: true };
+        return result;
+      }
     }
     principal = await options.extensions.authProvider.validateRequest({ bearerToken, userScope });
     const retryAfter = options.rateLimiter.check(principal.id);
@@ -508,11 +523,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     outcome = 'error';
   } finally {
     const run = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, userScope);
-    if (!resumed && run) {
-      disposeRun(run);
-      await run.done;
-      if (result) result.content.push({ type: 'text', text: `The paused script was stopped; do not retry this approval. ${sentWritesWarning(run)}` });
-    }
+    if (!resumed && run) await stopPendingRun(run, result);
     const durationMs = Math.max(0, Date.now() - started);
     await options.extensions.auditSink.record({
       timestamp: new Date().toISOString(), correlationId, tool: toolName,

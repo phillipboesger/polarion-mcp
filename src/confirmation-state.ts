@@ -82,7 +82,8 @@ export class ConfirmationState {
   async verify(state: string, context: ServerContext): Promise<VerifiedConfirmation> {
     const value = await this.codec.verify(state, context);
     if (!value || typeof value !== 'object' || typeof value.tool !== 'string' || typeof value.principal !== 'string' || typeof value.args !== 'string' || typeof value.nonce !== 'string' || typeof value.expires !== 'number' || !/^[a-f0-9]{64}$/.test(value.principal) || !/^[a-f0-9]{64}$/.test(value.args) || !/^[a-f0-9]{64}$/.test(value.nonce)) throw new Error('malformed');
-    if (value.pending?.runId && value.pending.tokenScope !== undefined && value.pending.tokenScope !== tokenScope(getBearerToken())) return { ...value, usable: false };
+    // A paused run's approval is used up only by a tool call with the token that started the run.
+    if (value.pending?.runId && ((context.mcpReq?.method ?? 'tools/call') !== 'tools/call' || (value.pending.tokenScope !== undefined && value.pending.tokenScope !== tokenScope(getBearerToken())))) return { ...value, usable: false };
     // One clock reading for both steps: whatever the purge forgets has expired by this reading and is refused here.
     const now = Date.now();
     this.purge(now);

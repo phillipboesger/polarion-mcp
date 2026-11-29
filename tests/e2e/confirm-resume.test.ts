@@ -181,35 +181,99 @@ for (const failure of ['auth', 'rate'] as const) {
   });
 }
 
-test('HTTP close does not abort a resumed upstream write', async () => {
-  let entered!: () => void; let release!: () => void;
-  const started = new Promise<void>(resolve => { entered = resolve; });
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  let aborted = false; let completed = false;
-  const upstream = createServer((req, res) => {
-    if (req.method === 'DELETE') {
-      res.on('close', () => { if (!res.writableEnded) aborted = true; });
-      entered(); void gate.then(() => { completed = true; res.writeHead(204).end(); });
-    } else { res.writeHead(200, { 'content-type': 'application/json' }).end('{"data":[]}'); }
+for (const kind of ['http', 'stdio'] as const) {
+  test(`${kind}: closing during a resumed script sends no further writes`, { timeout: 20_000 }, async () => {
+    let entered!: () => void; let release!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const writes: string[] = [];
+    const upstream = createServer((req, res) => {
+      if (req.method === 'DELETE') { writes.push('DELETE'); entered(); void gate.then(() => { res.writeHead(204).end(); }); return; }
+      if (req.method === 'POST') writes.push('POST');
+      res.writeHead(200, { 'content-type': 'application/json' }).end('{"data":[]}');
+    });
+    upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening');
+    const upstreamBase = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}/polarion/rest/v1`;
+    const args = { code: "await polarion.deleteProject({projectId:'slow'}); for (let i=0;i<3;i++) await polarion.createProject({requestBody:{projectId:'later'+i,templateId:'t',params:{}}});" };
+    const request = (id: number, state?: string) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'execute', arguments: args, _meta: meta, ...(state ? { requestState: state, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } } } : {}) } });
+    let close: () => Promise<void>;
+    let cleanup: () => Promise<void>;
+    try {
+      if (kind === 'http') {
+        process.env.MCP_MODE = 'code';
+        const instance = createMcpHttpApp({ validateToken: async () => true, tokenSecret: SECRET, apiBaseUrl: upstreamBase, confirmDestructive: true, verifyWrites: false });
+        const listener = createServer(instance.app); listener.listen(0, '127.0.0.1'); await once(listener, 'listening');
+        const base = `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
+        const initial = await rawRpc(base, PAT, request(1), headers);
+        const paused = await rawRpc(base, PAT, request(2, (initial.json?.result as { requestState: string }).requestState), headers);
+        const pending = rawRpc(base, PAT, request(3, (paused.json?.result as { requestState: string }).requestState), headers).catch(() => undefined);
+        close = async () => { await instance.closeAllSessions(); };
+        cleanup = async () => { await instance.closeAllSessions(); listener.closeAllConnections(); await new Promise<void>(resolve => listener.close(() => resolve())); await pending; delete process.env.MCP_MODE; };
+      } else {
+        const child = spawn(process.execPath, ['build/index.js'], { env: stdioEnv(upstreamBase, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_VERIFY_WRITES: 'false', MCP_TOKEN_SECRET: SECRET, API_BASE_URL: upstreamBase }), stdio: ['pipe', 'pipe', 'ignore'] });
+        const lines = createInterface({ input: child.stdout });
+        const send = async (id: number, state?: string) => {
+          const response = once(lines, 'line');
+          child.stdin.write(`${JSON.stringify(request(id, state))}\n`);
+          return JSON.parse(String((await response)[0])) as { result: { requestState: string } };
+        };
+        const initial = await send(1);
+        const paused = await send(2, initial.result.requestState);
+        child.stdin.write(`${JSON.stringify(request(3, paused.result.requestState))}\n`);
+        const exited = once(child, 'exit');
+        // A cancelled script lets the process exit; waiting for that covers any write it would still send.
+        close = async () => { child.stdin.end(); await exited; };
+        cleanup = async () => { lines.close(); child.kill('SIGKILL'); await exited; };
+      }
+      try {
+        await started;
+        const closing = close();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        release(); await closing;
+        await new Promise(resolve => setTimeout(resolve, 3_000));
+        assert.deepEqual(writes, ['DELETE']);
+      } finally { release(); await cleanup(); }
+    } finally { release(); upstream.closeAllConnections(); await new Promise<void>(resolve => upstream.close(() => resolve())); }
   });
-  upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening');
-  process.env.MCP_MODE = 'code';
-  const instance = createMcpHttpApp({ validateToken: async () => true, tokenSecret: SECRET, apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}/polarion/rest/v1`, confirmDestructive: true, verifyWrites: false });
-  const listener = createServer(instance.app); listener.listen(0, '127.0.0.1'); await once(listener, 'listening');
-  const base = `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
-  const args = { code: "await polarion.deleteProject({projectId:'slow'});" };
-  const send = (state?: string) => rawRpc(base, PAT, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'execute', arguments: args, _meta: meta, ...(state ? { requestState: state, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } } } : {}) } }, headers);
+}
+
+for (const [name, params, extraHeaders, message] of [
+  ['an unknown tool', { name: 'nope', arguments: {} }, { 'mcp-name': 'nope' }, /Unknown tool requested[\s\S]*paused script was stopped.*No write calls were sent/i],
+  ['no form elicitation capability', { _meta: { ...meta, 'io.modelcontextprotocol/clientCapabilities': {} } }, {}, /does not declare form elicitation[\s\S]*paused script was stopped.*No write calls were sent/i],
+] as const) {
+  test(`a retry with ${name} stops the run and releases its slot`, async () => {
+    const server = await app();
+    const code = "await polarion.deleteProject({projectId:'demo'});";
+    const before = fake.calls('DELETE');
+    const pause = async () => {
+      const first = await rpc(server.base, PAT, undefined, code);
+      const paused = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState, code);
+      return (paused.json?.result as { requestState?: string }).requestState;
+    };
+    try {
+      const requestState = await pause();
+      assert.ok(requestState);
+      const failed = await rawRpc(server.base, PAT, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'execute', arguments: { code }, _meta: meta, requestState, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } }, ...(params as Record<string, unknown>) } }, { ...headers, ...extraHeaders });
+      assert.match(JSON.stringify(failed.json), message);
+      assert.equal(fake.calls('DELETE'), before);
+      for (let index = 0; index < 2; index++) assert.ok(await pause());
+    } finally { await server.close(); }
+  });
+}
+
+test('another method cannot consume the current approval', async () => {
+  const server = await app();
+  const code = "await polarion.deleteProject({projectId:'demo'});";
+  const before = fake.calls('DELETE');
   try {
-    const initial = await send();
-    const paused = await send((initial.json?.result as { requestState: string }).requestState);
-    const pending = send((paused.json?.result as { requestState: string }).requestState).catch(() => undefined);
-    await started;
-    const closing = instance.closeAllSessions();
-    await new Promise(resolve => setTimeout(resolve, 100));
-    release(); await closing; await pending;
-    assert.equal(completed, true);
-    assert.equal(aborted, false);
-  } finally { release(); await instance.closeAllSessions(); listener.closeAllConnections(); await new Promise<void>(resolve => listener.close(() => resolve())); upstream.closeAllConnections(); await new Promise<void>(resolve => upstream.close(() => resolve())); delete process.env.MCP_MODE; }
+    const first = await rpc(server.base, PAT, undefined, code);
+    const paused = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState, code);
+    const state = (paused.json?.result as { requestState: string }).requestState;
+    await rawRpc(server.base, PAT, { jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: 'nope', _meta: meta, requestState: state, inputResponses: { confirm: { action: 'accept', content: { confirm: true } } } } }, { ...headers, 'mcp-method': 'prompts/get', 'mcp-name': 'nope' });
+    const accepted = await rpc(server.base, PAT, state, code);
+    assert.equal((accepted.json?.result as { isError?: boolean }).isError, undefined, JSON.stringify(accepted));
+    assert.equal(fake.calls('DELETE'), before + 1);
+  } finally { await server.close(); }
 });
 for (const kind of ['http', 'stdio'] as const) {
   for (const sent of [0, 1]) for (const action of ['decline', 'cancel'] as const) {
