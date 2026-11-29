@@ -99,7 +99,10 @@ async function createFakePolarion() {
   return {
     base: `http://127.0.0.1:${(server.address()).port}/polarion/rest/v1`,
     received: () => requests.slice(),
-    close: () => new Promise(resolve => server.close(() => resolve())),
+    close: () => new Promise(resolve => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    }),
   };
 }
 
@@ -255,9 +258,9 @@ async function main() {
     console.log(`Client compatibility check passed: legacy (${LEGACY_PROTOCOL_VERSION}) and modern (${MODERN_PROTOCOL_VERSION}) clients over stdio and HTTP${image ? ` against ${image}` : ' (local mode)'}.`);
   } finally {
     await stopChild(httpServer);
+    if (container) spawnSync('docker', ['rm', '-f', CONTAINER_NAME], { timeout: 30_000, stdio: 'ignore' });
     // An open fake Polarion keeps the process alive after a passed run.
     await fake?.close();
-    if (container) spawnSync('docker', ['rm', '-f', CONTAINER_NAME], { timeout: 30_000, stdio: 'ignore' });
     rmSync(tempRoot, { recursive: true, force: true });
   }
 }
