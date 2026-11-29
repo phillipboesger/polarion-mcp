@@ -1,0 +1,198 @@
+name: MCP Registry
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Publishing the same version twice is harmless but pointless: serialize runs
+# per ref and let a later run of the same ref queue behind an earlier one.
+concurrency:
+  group: mcp-registry-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Publishes the version in server.json of the checked-out ref. On a tag
+      # push that version must match the tag; on a main dispatch it must match
+      # package.json and the npm/OCI package entries.
+      - name: Verify release metadata consistency
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r '.version' server.json)"
+          NAME="$(jq -r '.name' server.json)"
+          if [ -z "${VERSION}" ] || [ "${VERSION}" = "null" ]; then
+            echo "::error::server.json has no version"
+            exit 1
+          fi
+          if [ -z "${NAME}" ] || [ "${NAME}" = "null" ]; then
+            echo "::error::server.json has no name"
+            exit 1
+          fi
+          if [[ "${GITHUB_REF}" = refs/tags/* ]]; then
+            if [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+              echo "::error::tag ${GITHUB_REF_NAME} does not match server.json version v${VERSION}"
+              exit 1
+            fi
+          elif [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::unsupported ref ${GITHUB_REF}; run on a v*.*.* tag or refs/heads/main"
+            exit 1
+          fi
+          PKG_VERSION="$(jq -r '.version' package.json)"
+          if [ "${PKG_VERSION}" != "${VERSION}" ]; then
+            echo "::error::package.json version ${PKG_VERSION} does not match server.json version ${VERSION}"
+            exit 1
+          fi
+          for p in $(seq 0 $(( $(jq '.packages | length' server.json) - 1 ))); do
+            TYPE="$(jq -r ".packages[$p].registryType" server.json)"
+            if [ "${TYPE}" = "npm" ]; then
+              P_VERSION="$(jq -r ".packages[$p].version" server.json)"
+              P_ID="$(jq -r ".packages[$p].identifier" server.json)"
+              if [ "${P_VERSION}" != "${VERSION}" ]; then
+                echo "::error::npm package ${P_ID} version ${P_VERSION} does not match server.json version ${VERSION}"
+                exit 1
+              fi
+            elif [ "${TYPE}" = "oci" ]; then
+              P_ID="$(jq -r ".packages[$p].identifier" server.json)"
+              OCI_TAG="${P_ID##*:}"
+              if [ "${OCI_TAG}" = "${P_ID}" ]; then
+                echo "::error::OCI identifier ${P_ID} has no tag"
+                exit 1
+              fi
+              if [ "${OCI_TAG}" != "${VERSION}" ]; then
+                echo "::error::OCI identifier tag ${OCI_TAG} does not match server.json version ${VERSION}"
+                exit 1
+              fi
+            else
+              echo "::error::unexpected registryType ${TYPE} in server.json"
+              exit 1
+            fi
+          done
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "NAME=${NAME}" >> "$GITHUB_ENV"
+          echo "Verified release metadata for ${NAME} ${VERSION} on ${GITHUB_REF}."
+
+      # If this version is already in the registry, nothing left to do. 404
+      # means not published; anything else is treated as a transient registry
+      # error and retried.
+      - name: Check if version is already published
+        run: |
+          set -euo pipefail
+          ENCODED_NAME="$(jq -rn --arg v "${NAME}" '$v | @uri')"
+          URL="https://registry.modelcontextprotocol.io/v0.1/servers/${ENCODED_NAME}/versions/${VERSION}"
+          if curl -sf -o /dev/null "${URL}"; then
+            echo "Already published: ${URL}"
+            echo "SKIP=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
+          for attempt in 1 2 3; do
+            [ "${code}" = "404" ] && break
+            echo "::warning::registry check returned ${code} (attempt ${attempt}/3)"
+            sleep 10
+            code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
+          done
+          if [ "${code}" != "404" ]; then
+            echo "::error::registry version check failed with ${code}: ${URL}"
+            exit 1
+          fi
+          echo "Not yet published: ${URL}"
+
+      # release.yml (npm publish) and docker-publish.yml (multi-arch image) run
+      # in parallel on the same tag. Wait for both before publishing.
+      - name: Wait for release artifacts
+        if: env.SKIP != 'true'
+        run: |
+          set -euo pipefail
+          NPM_URL="https://registry.npmjs.org/polarion-mcp/${VERSION}"
+          IMAGE="ghcr.io/phillipboesger/polarion-mcp:${VERSION}"
+          MAX_SECONDS=2400
+          INTERVAL=30
+          npm_ok=0
+          image_ok=0
+          elapsed=0
+          while [ "${elapsed}" -lt "${MAX_SECONDS}" ]; do
+            if [ "${npm_ok}" -eq 0 ]; then
+              code="$(curl -s -o /dev/null -w '%{http_code}' "${NPM_URL}")"
+              if [ "${code}" = "200" ]; then
+                npm_ok=1
+                echo "npm version present: ${NPM_URL}"
+              fi
+            fi
+            if [ "${image_ok}" -eq 0 ]; then
+              if docker buildx imagetools inspect "${IMAGE}" >/dev/null 2>&1; then
+                image_ok=1
+                echo "image present: ${IMAGE}"
+              fi
+            fi
+            [ "${npm_ok}" -eq 1 ] && [ "${image_ok}" -eq 1 ] && break
+            if [ $(( elapsed + INTERVAL )) -ge "${MAX_SECONDS}" ]; then
+              break
+            fi
+            sleep "${INTERVAL}"
+            elapsed=$(( elapsed + INTERVAL ))
+          done
+          if [ "${npm_ok}" -ne 1 ]; then
+            echo "::error::timed out after 40 minutes: npm package polarion-mcp@${VERSION} is missing from ${NPM_URL}"
+          fi
+          if [ "${image_ok}" -ne 1 ]; then
+            echo "::error::timed out after 40 minutes: container image ${IMAGE} is missing (docker buildx imagetools inspect failed)"
+          fi
+          [ "${npm_ok}" -eq 1 ] && [ "${image_ok}" -eq 1 ]
+
+      # Pinned tool download from a fixed release, verified by checksum. Never
+      # resolved through releases/latest.
+      - name: Download mcp-publisher
+        if: env.SKIP != 'true'
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/modelcontextprotocol/registry/releases/download/v1.8.21"
+          curl -fsSL -o "${RUNNER_TEMP}/mcp-publisher_linux_amd64.tar.gz" \
+            "${BASE}/mcp-publisher_linux_amd64.tar.gz"
+          cd "${RUNNER_TEMP}"
+          echo "ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59  mcp-publisher_linux_amd64.tar.gz" | sha256sum -c -
+          tar -xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
+          rm mcp-publisher_linux_amd64.tar.gz
+
+      - name: Validate and publish server.json
+        if: env.SKIP != 'true'
+        run: |
+          set -euo pipefail
+          "${RUNNER_TEMP}/mcp-publisher" validate server.json
+          "${RUNNER_TEMP}/mcp-publisher" login github-oidc
+          "${RUNNER_TEMP}/mcp-publisher" publish server.json
+
+      # The publish step reported success; still confirm the registry serves
+      # the version before declaring the workflow green.
+      - name: Verify publication
+        if: env.SKIP != 'true'
+        run: |
+          set -euo pipefail
+          ENCODED_NAME="$(jq -rn --arg v "${NAME}" '$v | @uri')"
+          URL="https://registry.modelcontextprotocol.io/v0.1/servers/${ENCODED_NAME}/versions/${VERSION}"
+          code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
+          for attempt in 1 2 3 4 5; do
+            [ "${code}" = "200" ] && break
+            echo "registry returned ${code} (attempt ${attempt}/5), retrying"
+            sleep 15
+            code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
+          done
+          if [ "${code}" != "200" ]; then
+            echo "::error::published version not visible at ${URL} (last status ${code})"
+            exit 1
+          fi
+          echo "Published: ${URL}"

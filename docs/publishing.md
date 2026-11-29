@@ -24,11 +24,10 @@ Configure a [PyPI Trusted Publisher](https://docs.pypi.org/trusted-publishers/cr
 
 ## Official MCP Registry
 
-Version 1.7.0 is published. After publishing a new npm release and container image, use the [official publisher](https://github.com/modelcontextprotocol/registry):
+Publishing to the [official registry](https://github.com/modelcontextprotocol/registry) is automatic: the `MCP Registry` workflow (`.github/workflows/mcp-registry.yml`) runs on every `v*.*.*` release tag, waits for the npm release and the container image, then validates and publishes `server.json`. It authenticates with GitHub OIDC (`mcp-publisher login github-oidc`), so no stored secret is involved. It can also be dispatched on `main`, publishing the `server.json` version of the checked-out ref; to republish a version, run:
 
 ```sh
-mcp-publisher login github
-mcp-publisher publish server.json
+gh workflow run mcp-registry.yml --ref main
 ```
 
 The registry description must be at most 100 characters. OCI package identifiers contain the image tag and have no separate `version` field.
