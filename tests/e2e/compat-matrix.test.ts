@@ -224,16 +224,18 @@ test("MCP_CONFIRM_DESTRUCTIVE: client without elicitation needs confirm:true; a 
     })
 
     // Inside an execute script the code cannot grant its own confirmation:
-    // confirm is stripped and the call is refused (current behaviour: the
-    // script sees the same fallback error; nothing is sent).
+    // confirm: true lets the script start, but the destructive call inside it
+    // is not sent, and the refusal does not advise rerunning the script.
     await withMode("code", async () => {
       // No elicitation capability: confirm inside the script must grant nothing.
       const pair = await connectHttp(server.base, {}, {})
       try {
         const before = FAKE.calls("DELETE")
-        const result = await pair.client.callTool({ name: "execute", arguments: { code: "await polarion.deleteProject({ projectId: 'demo', confirm: true }); return 'deleted';" } })
+        const result = await pair.client.callTool({ name: "execute", arguments: { code: "await polarion.deleteProject({ projectId: 'demo', confirm: true }); return 'deleted';", confirm: true } })
         assert.equal(result.isError, true, JSON.stringify(result))
-        assert.match((result.content as Array<{ text: string }>)[0]!.text, /requires confirmation|declined|cancelled/)
+        const payload = JSON.parse((result.content as Array<{ text: string }>)[0]!.text) as { error: string; not_sent_calls?: number }
+        assert.equal(payload.error, "Call not sent: this destructive operation requires confirmation, and this client cannot approve it inside a script, even with confirm: true. Do not run the script again: writes it sent earlier may have been applied, so verify them first.")
+        assert.equal(payload.not_sent_calls, 1)
         assert.equal(FAKE.calls("DELETE") - before, 0)
       } finally { await pair.close() }
     })

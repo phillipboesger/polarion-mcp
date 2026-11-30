@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clients without form elicitation that run a destructive operation inside a Code Mode `execute` script now get an accurate refusal: the call was not sent, the script should not be run again (that could repeat earlier writes), and writes it already sent should be verified. What is allowed or sent is unchanged.
+
 - With Client ID Metadata Documents enabled (`MCP_CIMD_ENABLED`), clients such as Claude Code and VS Code can now sign in: `http:` loopback callbacks from their metadata document are accepted on any port (RFC 8252 section 7.3), and a document that also lists callbacks outside the redirect allowlist no longer gets the whole client rejected; only its allowlisted callbacks stay usable.
 
 - Confirmation prompts show the complete redacted tool arguments instead of cutting the action summary at 800 characters, so a bulk delete or a Code Mode script can be reviewed in full before approval. Clients may shorten long text on screen.
