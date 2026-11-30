@@ -41,6 +41,7 @@ import { decodePolarionIdentifier, registerCompositeTools } from './composite-se
 import { executeTool as executeToolWithPagination } from './tool-execution.js';
 import { buildSdk, codeModeTools, CODE_MODE_INSTRUCTIONS, SCRIPT_ENDED, type CodeModeConfig, type SdkOperation } from './code-mode.js';
 import type { SandboxLimits } from './code-sandbox.js';
+import { SandboxPause } from './code-sandbox.js';
 import { toolsetsForDefinition } from './toolsets.js';
 
 /**
@@ -68,12 +69,60 @@ interface InnerConfirmationRun {
   outerArgs: Record<string, unknown>;
   /** The outer execute call's owner; the state signed at a pause belongs to it. */
   outerCaller: string;
-  grant?: { principal: string; tool: string; args: string };
-  grantUsed: boolean;
-  forwarded: boolean;
+  callerId: string;
+  tokenScope: string;
+  catalogKey?: string;
   paused: boolean;
-  pendingResult?: CallToolResult;
   queue: Promise<void>;
+  id: string;
+  pause: SandboxPause;
+  controller: AbortController;
+  publish: (result: CallToolResult) => void;
+  next: Promise<CallToolResult>;
+  decision?: (accepted: boolean) => void;
+  timer?: NodeJS.Timeout;
+  detach?: () => void;
+  progress?: ToolCallPipelineOptions['reportProgress'];
+  done?: Promise<CallToolResult>;
+  pending?: { principal: string; tool: string; args: string; approvalId: string };
+  sentWrites: number;
+  approvals: number;
+}
+
+const pausedRuns = new WeakMap<ConfirmationState, Map<string, InnerConfirmationRun>>();
+const reservedRuns = new Set<InnerConfirmationRun>();
+
+function disposeRun(run: InnerConfirmationRun): void {
+  clearTimeout(run.timer);
+  run.detach?.();
+  run.controller.abort();
+  run.decision?.(false);
+  run.pause.resume();
+}
+
+export async function disposePausedRuns(store: ConfirmationState): Promise<void> {
+  store.closing = true;
+  const active = [...runs(store).values()];
+  // Running scripts are cancelled too: after a disconnect or shutdown, no further writes may be sent.
+  for (const run of active) disposeRun(run);
+  await Promise.allSettled(active.flatMap(run => run.done ? [run.done] : []));
+}
+function runs(store: ConfirmationState): Map<string, InnerConfirmationRun> {
+  let map = pausedRuns.get(store);
+  if (!map) { map = new Map(); pausedRuns.set(store, map); }
+  return map;
+}
+function resetEvent(run: InnerConfirmationRun): void {
+  run.next = new Promise(resolve => { run.publish = resolve; });
+}
+function attachRequest(run: InnerConfirmationRun, options: ToolCallPipelineOptions): void {
+  run.detach?.();
+  run.progress = options.reportProgress;
+  const signal = options.signal;
+  const abort = () => { run.controller.abort(); run.pause.resume(); };
+  if (signal?.aborted) abort();
+  else signal?.addEventListener('abort', abort, { once: true });
+  run.detach = () => signal?.removeEventListener('abort', abort);
 }
 
 interface ToolCallPipelineOptions {
@@ -96,6 +145,7 @@ interface ToolCallPipelineOptions {
   modernElicitation?: boolean;
   modernConfirmation?: { state?: VerifiedConfirmation; responses?: Record<string, unknown>; store: ConfirmationState; inner?: boolean };
   innerRun?: InnerConfirmationRun;
+  catalogKey?: string;
   reportProgress?: (progress: { progress: number; total?: number; message?: string }) => Promise<void>;
   /** Set in code mode: the SDK behind `execute`. Inner calls run with these composites and without this field. */
   codeMode?: { ops: readonly SdkOperation[]; config: CodeModeConfig; composites: readonly VirtualTool[] };
@@ -104,6 +154,24 @@ interface ToolCallPipelineOptions {
 function requiresConfirmation(toolName: string, annotations: import('./types.js').McpToolAnnotations | undefined): boolean {
   if (annotations?.readOnlyHint === true) return false;
   return annotations?.destructiveHint === true || /^(?:delete|patchAll)/i.test(toolName) || /bulk/i.test(toolName);
+}
+
+function sentWritesWarning(run: InnerConfirmationRun): string {
+  return run.sentWrites ? `${run.sentWrites} write call(s) were already sent to Polarion; any that succeeded remain applied and should be verified.` : 'No write calls were sent.';
+}
+
+function matchingPendingRun(store: ConfirmationState | undefined, state: VerifiedConfirmation | undefined, scope: string): InnerConfirmationRun | undefined {
+  if (!store || !state?.usable || !state.pending?.runId) return undefined;
+  const run = runs(store).get(state.pending.runId);
+  if (!run?.paused || run.tokenScope !== scope || !run.pending || run.pending.approvalId !== state.pending.approvalId || run.pending.principal !== state.pending.principal || run.pending.tool !== state.pending.tool || run.pending.args !== state.pending.args) return undefined;
+  return run;
+}
+
+/** A current approval that cannot be used ends its run, so the run neither waits for expiry nor keeps its slot. */
+async function stopPendingRun(run: InnerConfirmationRun, result: CallToolResult | undefined): Promise<void> {
+  disposeRun(run);
+  await run.done;
+  result?.content.push({ type: 'text', text: `The paused script was stopped; do not retry this approval. ${sentWritesWarning(run)}` });
 }
 
 function actionSummary(toolName: string, args: Record<string, unknown>): string {
@@ -144,7 +212,10 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     }
   }
   if (options.codeMode && !options.virtualTools.some(tool => tool.name === toolName)) {
-    return { content: [{ type: 'text', text: `Error: Unknown tool requested: ${toolName}. Code Mode exposes only search and execute.` }], isError: true };
+    const unknown: CallToolResult = { content: [{ type: 'text', text: `Error: Unknown tool requested: ${toolName}. Code Mode exposes only search and execute.` }], isError: true };
+    const stranded = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, tokenScope(getBearerToken()));
+    if (stranded) await stopPendingRun(stranded, unknown);
+    return unknown;
   }
   const started = Date.now();
   const correlationId = options.correlationId ?? randomUUID();
@@ -159,6 +230,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
   let principal = { id: userScope ?? 'anonymous' } as Awaited<ReturnType<PolarionExtensions['authProvider']['validateRequest']>>;
   let outcome = 'error' as 'success' | 'error' | 'denied' | 'confirmation-required';
   let result: CallToolResult | undefined;
+  let resumed = false;
   const span = (() => {
     try { return options.telemetry.onSpanStart({ name: 'polarion.tools.call', correlationId, tool: toolName }); } catch { return undefined; }
   })();
@@ -177,14 +249,15 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       if (virtual) {
         const resolved = await resolveInstance();
         const innerRun: InnerConfirmationRun | undefined = modernExecuteConfirmation && options.codeMode && options.modernElicitation === true && options.modernConfirmation
-          ? { outerArgs: args, outerCaller: await confirmationCaller(), grant: options.modernConfirmation.state?.pending, grantUsed: false, forwarded: false, paused: false, queue: Promise.resolve() }
+          ? { outerArgs: args, outerCaller: await confirmationCaller(), callerId: principal.id, tokenScope: userScope, catalogKey: options.catalogKey, paused: false, sentWrites: 0, approvals: 0, queue: Promise.resolve(), id: randomUUID(), pause: new SandboxPause(), controller: new AbortController(), publish: () => undefined, next: Promise.resolve({ content: [] }) }
           : undefined;
-        result = await virtual.handler(callArgs, {
+        if (innerRun) { resetEvent(innerRun); attachRequest(innerRun, options); }
+        const virtualResult = Promise.resolve(virtual.handler(callArgs, {
           callTool: options.codeMode ? async (name, innerArgs, confirmationDeadline) => {
             const call = async (): Promise<CallToolResult> => {
               if (innerRun?.paused) return { content: [{ type: 'text', text: 'Call not sent: execute is paused for confirmation.' }], isError: true };
               return callToolPipeline(name, innerArgs, {
-                ...options, confirmationDeadline, virtualTools: options.codeMode!.composites, codeMode: undefined, correlationId: undefined, innerRun,
+                ...options, signal: innerRun?.controller.signal ?? options.signal, reportProgress: innerRun ? progress => innerRun.progress?.(progress) ?? Promise.resolve() : options.reportProgress, confirmationDeadline, virtualTools: options.codeMode!.composites, codeMode: undefined, correlationId: undefined, innerRun,
                 modernConfirmation: options.modernConfirmation ? { store: options.modernConfirmation.store, inner: true } : undefined,
               });
             };
@@ -213,11 +286,15 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
           apiBaseUrl: resolved.apiBaseUrl,
           transport: options.transport,
           logger: options.logger,
-          signal: options.signal ?? new AbortController().signal,
-          reportProgress: options.reportProgress ?? (async () => undefined),
-        });
-        if (innerRun?.pendingResult) {
-          result = innerRun.pendingResult;
+          signal: innerRun?.controller.signal ?? options.signal ?? new AbortController().signal,
+          sandboxPause: innerRun?.pause,
+          reportProgress: innerRun ? progress => innerRun.progress?.(progress) ?? Promise.resolve() : options.reportProgress ?? (async () => undefined),
+        }));
+        if (innerRun) {
+          innerRun.done = virtualResult.finally(() => { innerRun.detach?.(); clearTimeout(innerRun.timer); runs(options.modernConfirmation!.store).delete(innerRun.id); reservedRuns.delete(innerRun); });
+          result = await Promise.race([innerRun.done, innerRun.next]);
+        } else result = await virtualResult;
+        if (innerRun?.paused) {
           outcome = 'confirmation-required';
           return;
         }
@@ -239,6 +316,15 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       }
     };
   try {
+    const pendingRun = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, userScope);
+    if (pendingRun) {
+      const refusal = pendingRun.catalogKey !== options.catalogKey ? 'The tool restrictions differ from those used to start the paused script.'
+        : options.modernElicitation !== true ? 'The retry does not declare form elicitation support.' : undefined;
+      if (refusal) {
+        result = { content: [{ type: 'text', text: refusal }], isError: true };
+        return result;
+      }
+    }
     principal = await options.extensions.authProvider.validateRequest({ bearerToken, userScope });
     const retryAfter = options.rateLimiter.check(principal.id);
     if (retryAfter !== undefined) {
@@ -253,22 +339,54 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     });
     modernExecuteConfirmation = decision.action === 'requireConfirmation';
     const suppliedState = options.modernConfirmation?.state;
-    if (suppliedState) {
+    if (suppliedState && decision.action !== 'deny') {
       const binding = confirmationBinding(await confirmationCaller(), toolName, args);
       if (!suppliedState.usable || suppliedState.principal !== binding.principal || suppliedState.tool !== binding.tool || suppliedState.args !== binding.args) {
         outcome = 'confirmation-required';
-        result = { content: [{ type: 'text', text: 'Invalid or already used confirmation.' }], isError: true };
+        result = { content: [{ type: 'text', text: suppliedState.pending ? 'Invalid or already used confirmation. Calls approved earlier in this script may already have been sent; verify them before retrying.' : 'Invalid or already used confirmation.' }], isError: true };
         return result;
       }
       const response = inputResponse(options.modernConfirmation?.responses, 'confirm');
-      if (response.kind !== 'elicit' || response.action !== 'accept' || response.content?.confirm !== true) {
+      const runId = suppliedState.pending?.runId;
+      if (suppliedState.pending && !runId) {
+        result = { content: [{ type: 'text', text: 'Unknown or expired execute run. Calls approved earlier in this script may already have been sent; verify them before retrying.' }], isError: true };
+        resumed = true;
+      } else if (runId) {
+        const store = options.modernConfirmation!.store;
+        const run = runs(store).get(runId);
+        if (!run || !run.paused || !run.decision || !run.pending || run.pending.principal !== binding.principal || run.pending.principal !== suppliedState.pending?.principal || run.pending.tool !== suppliedState.pending?.tool || run.pending.args !== suppliedState.pending?.args || run.pending.approvalId !== suppliedState.pending?.approvalId) {
+          result = { content: [{ type: 'text', text: 'Unknown or expired execute run. Calls approved earlier in this script may already have been sent; verify them before retrying.' }], isError: true };
+          resumed = true;
+        } else {
+          clearTimeout(run.timer);
+          const accepted = response.kind === 'elicit' && response.action === 'accept' && response.content?.confirm === true;
+          if (!accepted) {
+            disposeRun(run);
+            await run.done;
+            result = { content: [{ type: 'text', text: `The destructive tool call was declined or cancelled. ${sentWritesWarning(run)}` }], isError: true };
+            outcome = 'confirmation-required';
+          } else {
+            resetEvent(run);
+            attachRequest(run, options);
+            run.paused = false;
+            run.decision(true);
+            run.pause.resume();
+            result = await Promise.race([run.done!, run.next]);
+            outcome = run.paused ? 'confirmation-required' : result.isError ? 'error' : 'success';
+          }
+          resumed = true;
+        }
+      }
+      if (!resumed && (response.kind !== 'elicit' || response.action !== 'accept' || response.content?.confirm !== true)) {
         outcome = 'confirmation-required';
         const cancelled = response.kind !== 'elicit' || response.action === 'cancel';
         result = { content: [{ type: 'text', text: cancelled ? 'The destructive tool call was cancelled.' : 'The destructive tool call was declined.' }], isError: true };
         return result;
       }
     }
-    if (decision.action === 'deny') {
+    if (resumed) {
+      // The continuation uses the same result processing below as a direct call.
+    } else if (decision.action === 'deny') {
       outcome = 'denied';
       result = { content: [{ type: 'text', text: decision.reason }], isError: true };
     } else {
@@ -300,6 +418,11 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
         if (dryRun !== undefined) callArgs.dry_run = dryRun;
       }
       const safePreview = dryRun === true && (generated?.inputSchema?.properties?.dry_run !== undefined || virtual?.dryRunSafe === true);
+      let countedSend = false;
+      if (options.innerRun && annotations?.readOnlyHint !== true && !safePreview) beforeMutatingSend = () => {
+        if (options.confirmationDeadline?.aborted || options.signal?.aborted) throw new Error(SCRIPT_ENDED);
+        if (!countedSend) { countedSend = true; options.innerRun!.sentWrites += 1; }
+      };
       // An unknown or filtered tool cannot run, so there is nothing to confirm.
       if (decision.action === 'requireConfirmation' && !safePreview && (virtual || generated)) {
         const expired = options.confirmationDeadline;
@@ -308,33 +431,52 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
         if (expired?.aborted) confirmation = 'cancelled';
         else if (options.modernElicitation === true && options.modernConfirmation?.inner && options.innerRun) {
           const run = options.innerRun;
-          const pending = confirmationBinding(await confirmationCaller(), toolName, args);
-          if (!run.forwarded && !run.grantUsed && run.grant?.tool === pending.tool && run.grant.args === pending.args && run.grant.principal === pending.principal) {
-            run.grantUsed = true;
-            confirmation = 'accepted';
-          } else if (run.forwarded) {
-            outcome = 'confirmation-required';
-            result = { content: [{ type: 'text', text: 'Call not sent: run risky calls in a separate execute before other writes.' }], isError: true };
-            return result;
-          } else {
+          const pending = { ...confirmationBinding(await confirmationCaller(), toolName, args), approvalId: randomUUID() };
+          {
+            if (options.modernConfirmation.store.closing) {
+              result = { content: [{ type: 'text', text: 'Call not sent: server is shutting down.' }], isError: true };
+              return result;
+            }
+            if (run.approvals >= 9) {
+              result = { content: [{ type: 'text', text: 'Call not sent: the limit of 9 inner approvals per execute was reached.' }], isError: true };
+              return result;
+            }
+            if (!reservedRuns.has(run)) {
+              const callerCount = [...reservedRuns].filter(item => item.callerId === run.callerId).length;
+              const reason = reservedRuns.size >= 8 ? 'process limit of 8 paused runs' : callerCount >= 2 ? 'caller limit of 2 paused runs' : undefined;
+              if (reason) { result = { content: [{ type: 'text', text: `Call not sent: ${reason} reached.` }], isError: true }; return result; }
+              reservedRuns.add(run);
+              runs(options.modernConfirmation.store).set(run.id, run);
+            }
             run.paused = true;
             outcome = 'confirmation-required';
             try {
-              const requestState = await options.modernConfirmation.store.mint(run.outerCaller, 'execute', run.outerArgs, pending);
+              const requestState = await options.modernConfirmation.store.mint(run.outerCaller, 'execute', run.outerArgs, { ...pending, runId: run.id, tokenScope: run.tokenScope });
               // The run stays paused: a write queued behind this call must not go out while it is undecided.
-              if (expired?.aborted) {
+              if (expired?.aborted || run.controller.signal.aborted) {
                 result = { content: [{ type: 'text', text: SCRIPT_ENDED }], isError: true };
                 return result;
               }
-              run.pendingResult = inputRequired({ requestState, inputRequests: { confirm: inputRequired.elicit({
+              run.pause.pause();
+              const pendingResult = inputRequired({ requestState, inputRequests: { confirm: inputRequired.elicit({
                 message: `Confirm this Polarion action: ${actionSummary(toolName, args)}`,
                 requestedSchema: { type: 'object', properties: { confirm: { type: 'boolean', title: 'Confirm action', description: 'Allow this Polarion tool call to proceed.' } }, required: ['confirm'] },
               }) } }) as unknown as CallToolResult;
+              run.pending = pending;
+              run.approvals += 1;
+              const decision = new Promise<boolean>(resolve => { run.decision = resolve; });
+              runs(options.modernConfirmation.store).set(run.id, run);
+              run.timer = setTimeout(() => { disposeRun(run); }, options.modernConfirmation.store.pauseTimeoutMs);
+              run.timer.unref();
+              run.detach?.();
+              run.publish(pendingResult);
+              confirmation = await decision ? 'accepted' : 'declined';
             } catch {
-              run.pendingResult = { content: [{ type: 'text', text: 'Confirmation capacity exhausted.' }], isError: true };
+              run.controller.abort();
+              run.pause.resume();
+              run.publish({ content: [{ type: 'text', text: `Call not sent: Confirmation capacity exhausted. ${sentWritesWarning(run)}` }], isError: true });
+              confirmation = 'unavailable';
             }
-            result = { content: [{ type: 'text', text: 'Call not sent: execute is paused for confirmation.' }], isError: true };
-            return result;
           }
         } else if (options.modernElicitation === true && options.modernConfirmation && !options.modernConfirmation.inner) {
           const { state, responses, store } = options.modernConfirmation;
@@ -365,13 +507,14 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
         } else {
           // Checks before the send (guards, pacing) take time, so the window is checked again at the send itself.
           let heldBack = false;
-          if (expired) beforeMutatingSend = () => { if (expired.aborted) { heldBack = true; throw new Error(SCRIPT_ENDED); } };
-          if (options.innerRun && annotations?.readOnlyHint !== true && !safePreview) options.innerRun.forwarded = true;
+          if (expired) {
+            const previous = beforeMutatingSend;
+            beforeMutatingSend = () => { if (expired.aborted) { heldBack = true; throw new Error(SCRIPT_ENDED); } previous?.(); };
+          }
           await execute();
           if (heldBack) outcome = 'confirmation-required';
         }
       } else {
-        if (options.innerRun && annotations?.readOnlyHint !== true && !safePreview) options.innerRun.forwarded = true;
         await execute();
       }
     }
@@ -379,6 +522,8 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     result = { content: [{ type: 'text', text: error instanceof Error ? error.message : 'Tool call failed' }], isError: true };
     outcome = 'error';
   } finally {
+    const run = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, userScope);
+    if (!resumed && run) await stopPendingRun(run, result);
     const durationMs = Math.max(0, Date.now() - started);
     await options.extensions.auditSink.record({
       timestamp: new Date().toISOString(), correlationId, tool: toolName,
@@ -619,7 +764,7 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
       request.params.name,
       (request.params.arguments ?? {}) as Record<string, unknown>,
       {
-        clientTools, virtualTools, codeMode, extensions,
+        clientTools, virtualTools, codeMode, extensions, catalogKey,
         maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS,
         logger, signal: extra.mcpReq.signal, rateLimiter, markUntrusted: options.markUntrusted ?? false,
         telemetry: options.telemetry ?? NOOP_TELEMETRY,

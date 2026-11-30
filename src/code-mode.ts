@@ -139,6 +139,7 @@ export const CODE_MODE_INSTRUCTIONS = [
   'Code Mode: this server exposes two tools. `search` finds Polarion operations and returns TypeScript declarations; `execute` runs JavaScript that calls them.',
   'Inside `execute`, call `await polarion.<operation>({...})` (the declarations from `search`), use plain JavaScript to loop, filter and join, `return` a small JSON value, and use console.log sparingly.',
   'Search first (pass `detail` with operation names when a summary is not enough), then write one script that does the whole task. Writes honour dry_run, read-only mode, validation and read-back verification exactly as direct tool calls do; run with dry_run: true first.',
+  'When destructive confirmation is enabled, 2026-07-28 clients with form elicitation pause at each destructive call and resume the same script after approval. Approval waits do not count toward the script time limit. Up to 9 inner approvals are allowed per execute; calls over the limit are not sent. Previously sent writes may have succeeded even if a later approval is declined or expires.',
 ].join(' ');
 
 /** The two tools shown to the client in code mode. `execute` is dispatched by the pipeline (it needs the full call pipeline), so its handler only guards direct misuse. */
@@ -173,7 +174,7 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
     inputSchema: { type: 'object', properties: { code: { type: 'string', description: 'Body of an async function, e.g. const r = await polarion.getProjects({}); return r.data.length;' }, dry_run: { type: 'boolean', description: 'Preview all writes without performing them.' } }, required: ['code'] },
     annotations: { readOnlyHint: !config.writes, destructiveHint: config.writes, openWorldHint: true },
     handler: (args, ctx) => ctx.callTool
-      ? runExecute(args, ops, config, (name, callArgs, deadline) => ctx.callTool!(name, callArgs, deadline), ctx.signal)
+      ? runExecute(args, ops, config, (name, callArgs, deadline) => ctx.callTool!(name, callArgs, deadline), ctx.signal, ctx.sandboxPause)
       : { content: [{ type: 'text' as const, text: 'Error: execute needs the server pipeline' }], isError: true },
   };
   return [search, execute];
@@ -198,6 +199,7 @@ export async function runExecute(
   config: CodeModeConfig,
   callTool: (name: string, args: Record<string, unknown>, confirmationDeadline?: AbortSignal) => Promise<CallToolResult>,
   signal?: AbortSignal,
+  pause?: import('./code-sandbox.js').SandboxPause,
 ): Promise<CallToolResult> {
   const code = typeof args.code === 'string' ? args.code : '';
   if (!code.trim()) return { content: [{ type: 'text', text: 'Error: code is required' }], isError: true };
@@ -235,7 +237,7 @@ export async function runExecute(
       return unwrap(result);
     };
   }
-  const outcome = await runInSandbox(code, host, { limits: config.limits, signal }).finally(() => confirmationWindow.abort());
+  const outcome = await runInSandbox(code, host, { limits: config.limits, signal, pause }).finally(() => confirmationWindow.abort());
   // Calls the script started but did not await keep running in the pipeline; wait for them so the counts and the result are final.
   if (inFlight.size > 0) {
     let timer: NodeJS.Timeout | undefined;

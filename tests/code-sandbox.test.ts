@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runInSandbox, type SandboxLimits } from '../src/code-sandbox.js';
+import { runInSandbox, SandboxPause, type SandboxLimits } from '../src/code-sandbox.js';
 
 const fast: Partial<SandboxLimits> = { timeoutMs: 1500, memoryBytes: 16 * 1024 * 1024 };
 const run = (code: string, host: Record<string, (a: unknown) => Promise<unknown>> = {}, limits: Partial<SandboxLimits> = {}, signal?: AbortSignal) =>
@@ -29,6 +29,20 @@ test('infinite loop times out and the next run still works', async () => {
   assert.equal(result.ok, false);
   assert.match(result.error!.message, /timed out/i);
   assert.equal((await run('return 7;')).value, 7);
+});
+
+test('execution still times out after an approval pause', async () => {
+  const pause = new SandboxPause();
+  const result = await runInSandbox('await polarion.wait({}); while (true) {}', {
+    wait: async () => {
+      pause.pause();
+      await new Promise(resolve => setTimeout(resolve, 25));
+      pause.resume();
+      return null;
+    },
+  }, { limits: { ...fast, timeoutMs: 150 }, pause });
+  assert.equal(result.ok, false);
+  assert.match(result.error!.message, /timed out/i);
 });
 
 test('memory bomb and deep recursion fail cleanly', async () => {
