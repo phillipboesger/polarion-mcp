@@ -43,6 +43,7 @@ import { OAuthError, ServerError, InvalidRequestError } from '@modelcontextproto
 
 import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings, requestBearerToken, getPolarionBaseUrl, callerCacheScope, tokenScope, flagOn, parseProtocolEra } from './config.js';
 import { createPolarionServer, createToolCaller } from './server.js';
+import { ConfirmationState } from './confirmation-state.js';
 import { writeLimitsFromEnv, type WriteLimits } from './write-verification.js';
 import { parseFlag, type ToolFilter } from './tool-filter.js';
 import { enabledTools, toolFilterWarnings } from './tool-filter.js';
@@ -164,6 +165,7 @@ export interface McpHttpAppOptions {
   telemetry?: TelemetryHooks;
   /** Enable the default confirmation policy for calls classified as destructive. */
   confirmDestructive?: boolean;
+  confirmationState?: ConfirmationState;
   /** Injected policy, audit, authentication, and instance seams. */
   extensions?: Partial<PolarionExtensions>;
   /** Polarion REST API base URL captured by the entry point. */
@@ -246,6 +248,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
   closeAllSessions: () => Promise<void>;
 } {
   const { allowedHosts, publicUrl, validateToken, gptClient, trustProxy, allowedRedirectUris, maxResponseChars } = options;
+  const confirmationState = options.confirmationState ?? new ConfirmationState(options.tokenSecret);
   const allowedPresets = parseRedirectAllowlist(undefined, options.allowedRedirectPresets);
   const effectiveAllowedRedirectUris = [...(allowedRedirectUris ?? []), ...allowedPresets];
   const cimdEnabled = options.cimdEnabled ?? false;
@@ -814,7 +817,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         return;
       }
       modernRequests++;
-      const modernHandler = createMcpHandler(() => createPolarionServer({ transport: 'http', protocolEra: 'modern', filter: res.locals.toolFilter as ToolFilter, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits, rateLimitTools: options.rateLimitTools, rateLimiter, markUntrusted: options.markUntrusted, logFormat: options.logFormat, logLevel: options.logLevel, telemetry: options.telemetry, confirmDestructive: options.confirmDestructive, extensions: options.extensions, apiBaseUrl: options.apiBaseUrl ?? API_BASE_URL, logger: options.logger }), { legacy: 'reject' });
+      const modernHandler = createMcpHandler(() => createPolarionServer({ transport: 'http', protocolEra: 'modern', confirmationState, filter: res.locals.toolFilter as ToolFilter, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits, rateLimitTools: options.rateLimitTools, rateLimiter, markUntrusted: options.markUntrusted, logFormat: options.logFormat, logLevel: options.logLevel, telemetry: options.telemetry, confirmDestructive: options.confirmDestructive, extensions: options.extensions, apiBaseUrl: options.apiBaseUrl ?? API_BASE_URL, logger: options.logger }), { legacy: 'reject' });
       modernHandlers.add(modernHandler);
       const pending = Promise.resolve(toNodeHandler(modernHandler)(req, res, req.body)).then(() => undefined);
       inFlightModern.add(pending);
@@ -847,7 +850,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         }
       };
 
-      const server = createPolarionServer({ transport: 'http', filter: res.locals.toolFilter as ToolFilter, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits, rateLimitTools: options.rateLimitTools, rateLimiter, markUntrusted: options.markUntrusted, logFormat: options.logFormat, logLevel: options.logLevel, telemetry: options.telemetry, confirmDestructive: options.confirmDestructive, extensions: options.extensions, apiBaseUrl: options.apiBaseUrl ?? API_BASE_URL, logger: options.logger });
+      const server = createPolarionServer({ transport: 'http', confirmationState, filter: res.locals.toolFilter as ToolFilter, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits, rateLimitTools: options.rateLimitTools, rateLimiter, markUntrusted: options.markUntrusted, logFormat: options.logFormat, logLevel: options.logLevel, telemetry: options.telemetry, confirmDestructive: options.confirmDestructive, extensions: options.extensions, apiBaseUrl: options.apiBaseUrl ?? API_BASE_URL, logger: options.logger });
       await server.connect(transport);
     } else if (sessionId) {
       sessionNotFound(res);

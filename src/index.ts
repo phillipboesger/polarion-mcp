@@ -16,6 +16,7 @@ import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/s
 
 import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings, flagOn, parseProtocolEra } from './config.js';
 import { createPolarionServer } from './server.js';
+import { ConfirmationState } from './confirmation-state.js';
 import { parseMaxResponseChars } from './executor.js';
 import { writeLimitsFromEnv } from './write-verification.js';
 import { parseLogSetting } from './logger.js';
@@ -63,7 +64,7 @@ async function main(): Promise<void> {
     for (const warning of toolFilterWarnings(listVirtualTools())) console.error(`[WARN] ${warning}`);
     const maxResponseChars = parseMaxResponseChars(process.env.MCP_MAX_RESPONSE_CHARS);
     const protocolEra = parseProtocolEra(process.env.MCP_PROTOCOL_ERA);
-    const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL } as const;
+    const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined) } as const;
     if (protocolEra === 'legacy') {
       await createPolarionServer(serverOptions).connect(new GuardedStdioTransport(true));
     } else {
