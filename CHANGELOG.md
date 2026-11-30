@@ -1,23 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.8.0
 
 - Clients without form elicitation that run a destructive operation inside a Code Mode `execute` script now get an accurate refusal: the call was not sent, the script should not be run again (that could repeat earlier writes), and writes it already sent should be verified. What is allowed or sent is unchanged.
-
 - With Client ID Metadata Documents enabled (`MCP_CIMD_ENABLED`), clients such as Claude Code and VS Code can now sign in: `http:` loopback callbacks from their metadata document are accepted on any port (RFC 8252 section 7.3), and a document that also lists callbacks outside the redirect allowlist no longer gets the whole client rejected; only its allowlisted callbacks stay usable.
-
 - Confirmation prompts show the complete redacted tool arguments instead of cutting the action summary at 800 characters, so a bulk delete or a Code Mode script can be reviewed in full before approval. Clients may shorten long text on screen.
-
 - MCP 2026-07-28 clients get a 5-minute private cache hint on the tool, prompt, resource and resource-template lists. Resource reads are not cacheable: they return live Polarion data. Older clients see no change.
-
 - The server serves its three bundled plugin skills (`polarion-query-syntax`, `requirement-authoring`, `traceability-audit`) through the Skills over MCP extension (SEP-2640): clients that support it get `skills/list`, `skills/get` and the `skill://` resources on every transport, with no new configuration. Servers that find no valid skill in `plugin/skills` log one warning and start unchanged, without the extension.
-
 - `resources/read` now goes through the MCP SDK's resource registry, which normalises URIs as web URLs before matching them: spaces and non-ASCII characters come back percent-encoded, an uppercase `POLARION://` is accepted, `.` and `..` segments are resolved, and tabs, line breaks and surrounding spaces are removed. Send percent-encoded URIs. Unknown or malformed resource URIs now return error `-32602` instead of `-32603`. Tool policy still applies to the resolved URI.
-
 - MCP 2026-07-28 clients with form elicitation can approve destructive calls inside Code Mode: the script pauses and resumes without rerunning, and approval waits do not count against its time limit. Approval retries must use the same tool restrictions; a failed retry stops the script. Previously sent writes may remain applied if a later approval fails.
-
 - Serve MCP 2026-07-28 alongside the existing 2024/2025 versions over stdio and Streamable HTTP.
-
 - Streamable HTTP shutdown no longer waits forever: other open requests, such as Custom GPT writes, get up to 8 seconds to finish before their connections are closed.
 
 ## 1.7.1
