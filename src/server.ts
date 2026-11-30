@@ -501,7 +501,10 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
         } else if (confirmation !== 'accepted') {
           outcome = 'confirmation-required';
           const text = confirmation === 'unavailable' ? 'This destructive tool requires confirmation, which is not yet available for modern clients.' : confirmation === 'fallback'
-            ? 'This destructive tool requires confirmation; repeat the call with confirm: true; use dry_run: true first to preview.'
+            ? options.confirmationDeadline
+              // Inner Code Mode call: confirm was stripped, so repeating the script cannot grant it and may repeat earlier writes.
+              ? 'Call not sent: this destructive operation requires confirmation, and this client cannot approve it inside a script, even with confirm: true. Do not run the script again: writes it sent earlier may have been applied, so verify them first.'
+              : 'This destructive tool requires confirmation; repeat the call with confirm: true; use dry_run: true first to preview.'
             : confirmation === 'declined' ? 'The destructive tool call was declined.' : 'The destructive tool call was cancelled.';
           result = { content: [{ type: 'text', text }], isError: true };
         } else {

@@ -243,9 +243,15 @@ test('modern scripts fail closed for every elicitation capability shape', async 
     const run = (id: number, code: string) => rawRpc(server.base, PAT, { jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'execute', arguments: { code, confirm: true }, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' } } } }, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': 'execute' });
     const read = await run(2, "const p = await polarion.getProjects({}); return p.data.map(x => x.id);");
     assert.match(JSON.stringify(read.json?.result), /demo/);
+    const posts = fake.calls('POST');
     const deletes = fake.calls('DELETE');
-    const inner = await run(3, "await polarion.deleteProject({projectId:'demo',confirm:true}); return 'ok';");
-    assert.match(JSON.stringify(inner.json?.result), /requires confirmation/);
+    const inner = await run(3, "await polarion.createProject({requestBody:{projectId:'compat-inner-proj',templateId:'compat-template',params:{}}}); await polarion.deleteProject({projectId:'compat-inner-proj',confirm:true}); return 'ok';");
+    // The refusal must say the call was not sent and must not advise rerunning the script.
+    assert.match(JSON.stringify(inner.json?.result), /Call not sent: this destructive operation requires confirmation, and this client cannot approve it inside a script, even with confirm: true\. Do not run the script again: writes it sent earlier may have been applied, so verify them first\./);
+    const innerPayload = JSON.parse((inner.json?.result as { content: Array<{ text: string }> }).content[0]!.text) as { error: string; not_sent_calls?: number };
+    assert.equal(innerPayload.error, 'Call not sent: this destructive operation requires confirmation, and this client cannot approve it inside a script, even with confirm: true. Do not run the script again: writes it sent earlier may have been applied, so verify them first.');
+    assert.equal(innerPayload.not_sent_calls, 1);
+    assert.equal(fake.calls('POST'), posts + 1);
     assert.equal(fake.calls('DELETE'), deletes);
   } finally { await server.close(); }
 });
