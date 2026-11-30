@@ -8,6 +8,7 @@ import { resolve } from "node:path"
 import https from "node:https"
 
 import { createMcpHttpApp } from "../src/mcp-http-server.js"
+import { isRedirectListed } from "../src/oauth.js"
 import { createCimdMetadataFetcher, fetchClientMetadataDocument, isPublicCimdAddress } from "../src/cimd.js"
 
 const CERT = readFileSync(resolve("tests/fixtures/cimd-test-cert.pem"))
@@ -37,13 +38,14 @@ function metadata(clientId = CLIENT_ID, redirectUris = [CALLBACK]) {
   return { client_id: clientId, client_name: "CIMD Test Client", redirect_uris: redirectUris, token_endpoint_auth_method: "none" }
 }
 
-async function startApp(options: { enabled?: boolean; allowedRedirectUris?: string[]; fetcher?: (clientId: string) => Promise<unknown> } = {}) {
+async function startApp(options: { enabled?: boolean; allowedRedirectUris?: string[]; allowedRedirectPresets?: string[]; fetcher?: (clientId: string) => Promise<unknown> } = {}) {
   const { app, closeAllSessions } = createMcpHttpApp({
     publicUrl: new URL("http://127.0.0.1"),
     tokenSecret: SECRET,
     validateToken: async token => token === "accepted-pat",
     cimdEnabled: options.enabled,
     allowedRedirectUris: options.allowedRedirectUris ?? [CALLBACK],
+    allowedRedirectPresets: options.allowedRedirectPresets,
     fetchClientMetadata: options.fetcher as never,
   })
   const server = app.listen(0, "127.0.0.1")
@@ -151,14 +153,16 @@ test("CIMD rejects redirects absent from its document and documents outside the 
   }
 })
 
-test("CIMD loopback authorization requires the exact callback URI from its document", async () => {
+test("CIMD loopback authorization accepts any port and still requires the document's host, path and query", async () => {
   const loopbackCallback = "http://localhost:8787/callback"
   const local = await startCimdServer((request, response) => { void readClientMetadata(request, response, metadata(CLIENT_ID, [loopbackCallback])) })
   const fetcher = createCimdMetadataFetcher({ testOnlyAllowPrivateIps: true, testOnlyCa: CERT, testOnlyConnectPort: local.port })
   const app = await startApp({ enabled: true, fetcher, allowedRedirectUris: [loopbackCallback] })
   try {
     assert.equal((await fetch(authorizationUrl(app.base, CLIENT_ID, loopbackCallback, "v".repeat(43)), { redirect: "manual" })).status, 200)
-    assert.equal((await fetch(authorizationUrl(app.base, CLIENT_ID, "http://localhost:9999/callback", "v".repeat(43)), { redirect: "manual" })).status, 400)
+    assert.equal((await fetch(authorizationUrl(app.base, CLIENT_ID, "http://localhost:5319/callback", "v".repeat(43)), { redirect: "manual" })).status, 200)
+    assert.equal((await fetch(authorizationUrl(app.base, CLIENT_ID, "http://127.0.0.1:5319/callback", "v".repeat(43)), { redirect: "manual" })).status, 400)
+    assert.equal((await fetch(authorizationUrl(app.base, CLIENT_ID, "http://localhost:5319/other", "v".repeat(43)), { redirect: "manual" })).status, 400)
   } finally {
     await app.close()
     await local.close()
@@ -177,7 +181,7 @@ test("CIMD metadata prefetch is rate-limited before the SDK authorize handler", 
   try {
     let lastStatus = 0
     for (let attempt = 0; attempt < 101; attempt++) {
-      const response = await fetch(authorizationUrl(app.base, CLIENT_ID, "http://localhost:9999/callback", "v".repeat(43)), { redirect: "manual" })
+      const response = await fetch(authorizationUrl(app.base, CLIENT_ID, "http://localhost:8787/other", "v".repeat(43)), { redirect: "manual" })
       lastStatus = response.status
       await response.arrayBuffer()
     }
@@ -186,6 +190,216 @@ test("CIMD metadata prefetch is rate-limited before the SDK authorize handler", 
   } finally {
     await app.close()
     await local.close()
+  }
+})
+
+/** The three real public documents the new clients ship, keyed by client identifier. */
+const CLAUDE_AI_DOCUMENT = "https://claude.ai/oauth/mcp-oauth-client-metadata"
+const CLAUDE_CODE_DOCUMENT = "https://claude.ai/oauth/claude-code-client-metadata"
+const VSCODE_DOCUMENT = "https://vscode.dev/oauth/client-metadata.json"
+const PUBLIC_DOCUMENTS: Record<string, string[]> = {
+  [CLAUDE_AI_DOCUMENT]: ["https://claude.ai/api/mcp/auth_callback"],
+  [CLAUDE_CODE_DOCUMENT]: ["http://localhost/callback", "http://127.0.0.1/callback"],
+  [VSCODE_DOCUMENT]: ["http://127.0.0.1:33418/", "https://vscode.dev/redirect"],
+}
+
+function documentFetcher(redirectUris: Record<string, string[]> = PUBLIC_DOCUMENTS) {
+  return async (clientId: string) => metadata(clientId, redirectUris[clientId] ?? [])
+}
+
+test("CIMD accept-lists the real Claude.ai, Claude Code and VS Code documents per preset configuration", async () => {
+  const claudeCallback = "https://claude.ai/api/mcp/auth_callback"
+  const cases: Array<{ clientId: string; redirectUri: string; presets: string[]; expected: number }> = [
+    { clientId: CLAUDE_AI_DOCUMENT, redirectUri: claudeCallback, presets: ["claude"], expected: 200 },
+    { clientId: CLAUDE_AI_DOCUMENT, redirectUri: claudeCallback, presets: ["claude", "loopback"], expected: 200 },
+    { clientId: CLAUDE_AI_DOCUMENT, redirectUri: claudeCallback, presets: [], expected: 200 },
+    { clientId: CLAUDE_CODE_DOCUMENT, redirectUri: "http://localhost:53191/callback", presets: ["loopback"], expected: 200 },
+    { clientId: CLAUDE_CODE_DOCUMENT, redirectUri: "http://localhost:53191/callback", presets: ["claude", "loopback"], expected: 200 },
+    { clientId: CLAUDE_CODE_DOCUMENT, redirectUri: "http://localhost:53191/callback", presets: [], expected: 200 },
+    { clientId: CLAUDE_CODE_DOCUMENT, redirectUri: "http://127.0.0.1:53191/callback", presets: ["loopback"], expected: 200 },
+    { clientId: CLAUDE_CODE_DOCUMENT, redirectUri: "http://localhost:53191/callback", presets: ["claude"], expected: 400 },
+    { clientId: VSCODE_DOCUMENT, redirectUri: "http://127.0.0.1:53191/", presets: ["loopback"], expected: 200 },
+    { clientId: VSCODE_DOCUMENT, redirectUri: "http://127.0.0.1:53191/", presets: [], expected: 200 },
+    { clientId: VSCODE_DOCUMENT, redirectUri: "http://127.0.0.1:53191/", presets: ["claude"], expected: 400 },
+    { clientId: VSCODE_DOCUMENT, redirectUri: "https://vscode.dev/redirect", presets: ["loopback"], expected: 400 },
+    { clientId: VSCODE_DOCUMENT, redirectUri: "https://vscode.dev/redirect", presets: [], expected: 200 },
+    { clientId: VSCODE_DOCUMENT, redirectUri: "https://vscode.dev/redirect", presets: ["claude"], expected: 400 },
+  ]
+  const apps = new Map<string, Awaited<ReturnType<typeof startApp>>>()
+  try {
+    for (const entry of cases) {
+      const key = entry.presets.join(",")
+      if (!apps.has(key)) {
+        apps.set(key, await startApp({
+          enabled: true,
+          fetcher: documentFetcher(),
+          allowedRedirectUris: [],
+          allowedRedirectPresets: entry.presets,
+        }))
+      }
+      const app = apps.get(key) as Awaited<ReturnType<typeof startApp>>
+      const response = await fetch(authorizationUrl(app.base, entry.clientId, entry.redirectUri, "v".repeat(43)), { redirect: "manual" })
+      await response.arrayBuffer()
+      assert.equal(response.status, entry.expected, `${entry.clientId} redirecting to ${entry.redirectUri} with presets [${key}]`)
+    }
+  } finally {
+    for (const app of apps.values()) await app.close()
+  }
+})
+
+test("CIMD rejects loopback look-alikes that only the port rule would admit", async () => {
+  const localhostOnly = { [CLAUDE_CODE_DOCUMENT]: ["http://localhost/callback"] }
+  const denied = [
+    "http://evil.example:5/callback",
+    "http://127.0.0.1.evil.example/callback",
+    "https://localhost:5/callback",
+    "http://user@localhost:5/callback",
+    "http://localhost:5/callback#fragment",
+    "http://localhost:5/other",
+    "http://localhost:5/callback?tracker=1",
+    "http://127.0.0.1:5/callback",
+    "http://localhost:5/unlisted",
+  ]
+  const app = await startApp({
+    enabled: true,
+    fetcher: documentFetcher(localhostOnly),
+    allowedRedirectUris: [],
+    allowedRedirectPresets: ["loopback"],
+  })
+  try {
+    for (const redirectUri of denied) {
+      const response = await fetch(authorizationUrl(app.base, CLAUDE_CODE_DOCUMENT, redirectUri, "v".repeat(43)), { redirect: "manual" })
+      await response.arrayBuffer()
+      assert.equal(response.status, 400, `denied redirect ${redirectUri}`)
+    }
+  } finally {
+    await app.close()
+  }
+})
+
+test("isRedirectListed ignores only the port, and only between plain http loopback URIs", () => {
+  const listed = "http://localhost/callback"
+  const cases: Array<[requested: string, registered: string, expected: boolean]> = [
+    ["https://client.example/callback", "https://client.example/callback", true],
+    ["http://localhost:5/callback", listed, true],
+    ["http://127.0.0.1:5/", "http://127.0.0.1:33418/", true],
+    ["http://[::1]:5/callback", "http://[::1]/callback", true],
+    ["http://localhost:5/callback?a=1", "http://localhost/callback?a=1", true],
+    ["not a url", listed, false],
+    [listed, "not a url", false],
+    ["https://localhost:5/callback", listed, false],
+    ["http://localhost:5/callback", "https://localhost/callback", false],
+    ["https://localhost:5/callback", "https://localhost/callback", false],
+    ["http://127.0.0.1:5/callback", listed, false],
+    ["http://client.example:5/callback", "http://client.example/callback", false],
+    ["http://u@localhost:5/callback", listed, false],
+    ["http://:p@localhost:5/callback", listed, false],
+    ["http://localhost:5/callback#f", listed, false],
+    ["http://localhost:5/callback", "http://u@localhost/callback", false],
+    ["http://localhost:5/callback", "http://:p@localhost/callback", false],
+    ["http://localhost:5/callback", "http://localhost/callback#f", false],
+    ["http://localhost:5/other", listed, false],
+    ["http://localhost:5/callback?a=1", listed, false],
+  ]
+  for (const [requested, registered, expected] of cases) {
+    assert.equal(isRedirectListed(requested, registered), expected, `${requested} against ${registered}`)
+  }
+})
+
+test("CIMD refuses userinfo and fragment callbacks when the allowlist alone would admit them", async () => {
+  // No allowlist and an exact entry both let these through isRedirectAllowed or
+  // the SDK's port rule, so only the listed check can reject them.
+  for (const allowedRedirectUris of [[], ["http://localhost/callback"]]) {
+    const app = await startApp({ enabled: true, fetcher: documentFetcher(), allowedRedirectUris })
+    try {
+      for (const redirectUri of ["http://u@localhost:5/callback", "http://localhost:5/callback#f"]) {
+        const url = authorizationUrl(app.base, CLAUDE_CODE_DOCUMENT, redirectUri, "v".repeat(43))
+        url.searchParams.set("response_type", "invalid")
+        const viaGet = await fetch(url, { redirect: "manual" })
+        await viaGet.arrayBuffer()
+        assert.equal(viaGet.status, 400, `GET ${redirectUri} with allowlist [${allowedRedirectUris.join()}]`)
+
+        const query = authorizationUrl(app.base, CLAUDE_CODE_DOCUMENT, "http://localhost:5/callback", "v".repeat(43))
+        const viaPost = await fetch(query, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ ...Object.fromEntries(url.searchParams) }),
+          redirect: "manual",
+        })
+        await viaPost.arrayBuffer()
+        assert.equal(viaPost.status, 400, `POST body ${redirectUri} with allowlist [${allowedRedirectUris.join()}]`)
+      }
+    } finally {
+      await app.close()
+    }
+  }
+})
+
+test("CIMD treats a client with no allowed callback as unknown, also for refresh", async () => {
+  const app = await startApp({ enabled: true, fetcher: documentFetcher(), allowedRedirectUris: [], allowedRedirectPresets: ["claude"] })
+  try {
+    const refresh = await fetch(`${app.base}/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLAUDE_CODE_DOCUMENT, refresh_token: "any" }),
+    })
+    assert.equal(refresh.status, 400)
+    assert.equal((await refresh.json() as { error?: string }).error, "invalid_client")
+
+    const url = authorizationUrl(app.base, CLAUDE_CODE_DOCUMENT, "http://localhost:5/callback", "v".repeat(43))
+    url.searchParams.delete("redirect_uri")
+    const authorize = await fetch(url, { redirect: "manual" })
+    assert.equal(authorize.status, 400)
+    assert.equal((await authorize.json() as { error?: string }).error, "invalid_client")
+  } finally {
+    await app.close()
+  }
+})
+
+test("CIMD completes the Claude Code flow on a random port and binds the token exchange to it", async () => {
+  const app = await startApp({
+    enabled: true,
+    fetcher: documentFetcher(),
+    allowedRedirectUris: [],
+    allowedRedirectPresets: ["loopback"],
+  })
+  try {
+    const login = async (redirectUri: string) => {
+      const verifier = randomBytes(32).toString("base64url")
+      const authorize = await fetch(authorizationUrl(app.base, CLAUDE_CODE_DOCUMENT, redirectUri, verifier), { redirect: "manual" })
+      assert.equal(authorize.status, 200)
+      const loginId = /name="login_id" value="([^"]+)"/.exec(await authorize.text())?.[1]
+      assert.ok(loginId)
+      const page = await fetch(`${app.base}/polarion-login`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ login_id: loginId as string, token: "accepted-pat" }),
+        redirect: "manual",
+      })
+      assert.equal(page.status, 302)
+      const code = new URL(page.headers.get("location") as string).searchParams.get("code")
+      assert.ok(code)
+      return { verifier, code: code as string }
+    }
+    const redirectUri = "http://localhost:53191/callback"
+    const granted = await login(redirectUri)
+    const tokens = await fetch(`${app.base}/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", client_id: CLAUDE_CODE_DOCUMENT, code: granted.code, code_verifier: granted.verifier, redirect_uri: redirectUri }),
+    })
+    assert.equal(tokens.status, 200)
+    assert.ok((await tokens.json() as { access_token?: string }).access_token)
+
+    const other = await login("http://localhost:53191/callback")
+    const mismatched = await fetch(`${app.base}/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", client_id: CLAUDE_CODE_DOCUMENT, code: other.code, code_verifier: other.verifier, redirect_uri: "http://localhost:53192/callback" }),
+    })
+    assert.equal(mismatched.status, 400)
+  } finally {
+    await app.close()
   }
 })
 

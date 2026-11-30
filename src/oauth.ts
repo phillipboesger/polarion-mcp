@@ -327,6 +327,30 @@ export function isRedirectAllowed(uri: string, allowlist: readonly string[]): bo
 }
 
 /**
+ * Checks a CIMD request redirect against one URI listed in the client's
+ * metadata document. An `http:` loopback pair may differ in the port (RFC 8252
+ * section 7.3); everything else, including `https` loopback callbacks, must
+ * match as the exact same string. The relaxed comparison never admits
+ * userinfo, a fragment, a different query, a different path, or a different
+ * loopback host (`localhost` and `127.0.0.1` are distinct hosts), so it is
+ * never looser than the SDK's own `redirectUriMatches`.
+ *
+ * @param requested - The redirect URI an authorize request asks for.
+ * @param listed - A redirect URI from the metadata document.
+ * @returns True if the request may use the listed URI.
+ */
+export function isRedirectListed(requested: string, listed: string): boolean {
+  if (requested === listed) return true;
+  if (!URL.canParse(requested) || !URL.canParse(listed)) return false;
+  const request = new URL(requested);
+  const registered = new URL(listed);
+  if (request.protocol !== 'http:' || registered.protocol !== 'http:') return false;
+  if (request.hostname !== registered.hostname || !LOOPBACK_HOSTS.has(request.hostname)) return false;
+  if (request.username || request.password || request.hash || registered.username || registered.password || registered.hash) return false;
+  return request.pathname === registered.pathname && request.search === registered.search;
+}
+
+/**
  * Registry of the MCP clients that registered themselves via DCR.
  *
  * Stores nothing: the client id is the sealed registration, and a
@@ -364,11 +388,17 @@ class SealedClientsStore implements OAuthRegisteredClientsStore {
       try {
         parseClientIdentifierUrl(clientId);
         const metadata: CimdClientMetadata = await this.metadataFetcher(clientId);
-        if (metadata.client_id !== clientId || !this.redirectsAllowed(metadata.redirect_uris)) return undefined;
+        if (metadata.client_id !== clientId) return undefined;
+        // Filter instead of rejecting the whole client: a document may list
+        // callbacks this deployment never allows (VS Code also lists
+        // https://vscode.dev/redirect) next to ones it does. The SDK then
+        // matches the requested redirect against the surviving URIs.
+        const redirect_uris = metadata.redirect_uris.filter(uri => isRedirectAllowed(String(uri), this.redirectAllowlist));
+        if (redirect_uris.length === 0) return undefined;
         return {
           client_id: clientId,
           client_id_issued_at: 0,
-          redirect_uris: metadata.redirect_uris,
+          redirect_uris,
           token_endpoint_auth_method: 'none',
           ...(metadata.client_name ? { client_name: metadata.client_name } : {}),
         };
