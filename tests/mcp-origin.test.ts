@@ -182,11 +182,14 @@ test("allowed origins get a 204 preflight on /mcp and OAuth endpoints", async ()
         headers: {
           origin,
           "access-control-request-method": "POST",
-          "access-control-request-headers": "authorization, content-type, mcp-session-id, mcp-protocol-version",
+          "access-control-request-headers": "authorization, content-type, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name",
         },
       })
       assert.equal(res.status, 204, path)
       assert.equal(res.headers.get("access-control-allow-origin"), origin, path)
+      const allowed = res.headers.get("access-control-allow-headers")?.toLowerCase().split(/,\s*/) ?? []
+      assert.ok(allowed.includes("mcp-method"), path)
+      assert.ok(allowed.includes("mcp-name"), path)
     }
     const metadata = await fetch(`${base}/.well-known/oauth-authorization-server`, { headers: { origin } })
     assert.equal(metadata.status, 200)

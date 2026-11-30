@@ -31,7 +31,7 @@ import { API_BASE_URL, getBearerToken, tokenScope } from './config.js';
 import { parseToolFilter } from './tool-filter.js';
 import { renderRichTextFieldsAsMarkdown } from './markdown.js';
 import { randomUUID, createHash } from 'node:crypto';
-import type { CallToolResult } from '@modelcontextprotocol/server';
+import type { CallToolResult, ServerOptions } from '@modelcontextprotocol/server';
 import { ToolCallRateLimiter } from './tool-rate-limit.js';
 import { annotatePolarionResult, annotateToolText, markUntrustedText } from './untrusted-content.js';
 import { correlationIdFrom, createLogger, type LogFormat, type LogLevel, type PipelineLogger } from './logger.js';
@@ -108,7 +108,7 @@ function requiresConfirmation(toolName: string, annotations: import('./types.js'
 
 function actionSummary(toolName: string, args: Record<string, unknown>): string {
   const safe = JSON.stringify(args, (key, value) => /^(?:pat|token|secret|password|authorization)$/i.test(key) || /(?:token|secret)$/i.test(key) ? '[REDACTED]' : value);
-  return `${toolName} ${safe ?? '{}'}`.slice(0, 800);
+  return `${toolName} ${safe ?? '{}'}`;
 }
 
 async function requestDestructiveConfirmation(server: Server, toolName: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<'accepted' | 'declined' | 'cancelled' | 'fallback'> {
@@ -474,6 +474,21 @@ const catalogCache = new Map<string, {
   listedTools: any[];
 }>();
 
+/**
+ * Cache hints for the methods whose results come from the catalog fixed for the
+ * process lifetime. 2026-07-28 clients may cache the lists for five minutes;
+ * they stay private because they differ by caller (tool filter, X-MCP-Readonly
+ * header, client capabilities). `resources/read` and `server/discover` get no
+ * hint: they return live data, and the SDK marks results without a configured
+ * hint as uncacheable (`ttlMs: 0`).
+ */
+const LIST_CACHE_HINTS: ServerOptions['cacheHints'] = {
+  'tools/list': { ttlMs: 300_000, cacheScope: 'private' },
+  'prompts/list': { ttlMs: 300_000, cacheScope: 'private' },
+  'resources/list': { ttlMs: 300_000, cacheScope: 'private' },
+  'resources/templates/list': { ttlMs: 300_000, cacheScope: 'private' },
+};
+
 export function createPolarionServer(options: PolarionServerOptions = {}): Server {
   const logger: PipelineLogger = options.logger ?? createLogger({ format: options.logFormat, level: options.logLevel });
   registerCompositeTools();
@@ -538,6 +553,7 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
       requestState: { verify: (state, context) => confirmationState.verify(state, context) },
       supportedProtocolVersions: [...(options.protocolEra === 'modern' ? ['2026-07-28'] : []), '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'],
       instructions: mode === 'code' ? `${pruneDisabledTools(CODE_MODE_INSTRUCTIONS, guidanceNames)}\n\n${serverInstructions(guidanceNames)}` : serverInstructions(guidanceNames),
+      cacheHints: LIST_CACHE_HINTS,
     },
   );
 

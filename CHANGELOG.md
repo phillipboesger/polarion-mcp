@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Confirmation prompts show the complete redacted tool arguments instead of cutting the action summary at 800 characters, so a bulk delete or a Code Mode script can be reviewed in full before approval. Clients may shorten long text on screen.
+
+- MCP 2026-07-28 clients get a 5-minute private cache hint on the tool, prompt, resource and resource-template lists. Resource reads are not cacheable: they return live Polarion data. Older clients see no change.
+
 - The server serves its three bundled plugin skills (`polarion-query-syntax`, `requirement-authoring`, `traceability-audit`) through the Skills over MCP extension (SEP-2640): clients that support it get `skills/list`, `skills/get` and the `skill://` resources on every transport, with no new configuration. Servers that find no valid skill in `plugin/skills` log one warning and start unchanged, without the extension.
 
 - `resources/read` now goes through the MCP SDK's resource registry, which normalises URIs as web URLs before matching them: spaces and non-ASCII characters come back percent-encoded, an uppercase `POLARION://` is accepted, `.` and `..` segments are resolved, and tabs, line breaks and surrounding spaces are removed. Send percent-encoded URIs. Unknown or malformed resource URIs now return error `-32602` instead of `-32603`. Tool policy still applies to the resolved URI.
