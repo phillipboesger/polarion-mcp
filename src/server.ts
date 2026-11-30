@@ -13,7 +13,8 @@
  * expose exactly the same tools, resources, and prompts.
  */
 
-import { Server, inputRequired, inputResponse } from "@modelcontextprotocol/server";
+import { Server, McpServer, ResourceTemplate, UriTemplate, inputRequired, inputResponse } from "@modelcontextprotocol/server";
+import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { ConfirmationState, confirmationBinding, confirmationPrincipal, type VerifiedConfirmation } from './confirmation-state.js';
 
 import { SERVER_NAME, SERVER_VERSION } from './config.js';
@@ -439,6 +440,8 @@ export interface PolarionServerOptions {
   transport?: 'stdio' | 'http';
   protocolEra?: 'modern' | 'legacy';
   confirmationState?: ConfirmationState;
+  /** Bundled plugin skills loaded once per process; unset serves no skills extension. */
+  skills?: SkillCatalog;
 }
 
 /**
@@ -523,19 +526,57 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
   const extensions = { ...createDefaultExtensions(apiBaseUrl, options.confirmDestructive ?? false), ...options.extensions };
   const rateLimiter = options.rateLimiter ?? new ToolCallRateLimiter(options.rateLimitTools ?? 0, options.now);
   const confirmationState = options.confirmationState ?? new ConfirmationState();
-  const server = new Server(
+  /**
+   * The high-level {@link McpServer} hosts the Skills over MCP extension: the
+   * catalog's `attach` registers the skills methods and the `skill://` resource
+   * template, and `registerResource` shares the same resource registry. The
+   * returned low-level server (`mcp.server`) keeps this factory's signature.
+   */
+  const mcp = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
       requestState: { verify: (state, context) => confirmationState.verify(state, context) },
       supportedProtocolVersions: [...(options.protocolEra === 'modern' ? ['2026-07-28'] : []), '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'],
-      capabilities: {
-        tools: {},      // API operations (GET, POST, PATCH, DELETE endpoints)
-        resources: {},  // Documentation and configuration files
-        prompts: {},    // Pre-configured task templates
-      },
       instructions: mode === 'code' ? `${pruneDisabledTools(CODE_MODE_INSTRUCTIONS, guidanceNames)}\n\n${serverInstructions(guidanceNames)}` : serverInstructions(guidanceNames),
     },
   );
+
+  // One skills extension per server; must run before connecting and before the
+  // resource handlers below, which share McpServer's resource registry.
+  if (options.skills) options.skills.attach(mcp);
+
+  /**
+   * Resources: SDK docs, OpenAPI specs, cached configs. Reading goes through
+   * {@link readPolarionResource}, exactly like the former raw handler.
+   */
+  for (const resource of listPolarionResources(guidanceNames)) {
+    mcp.registerResource(resource.name, resource.uri, { description: resource.description, mimeType: resource.mimeType }, async uri => await readPolarionResource(uri.href, guidanceNames));
+  }
+
+  /**
+   * Resource templates: `polarion://project/...` reads still go through the
+   * tool-call pipeline (policy, rate limit, untrusted marking) via
+   * {@link readProjectResource}.
+   */
+  const readProject = (uri: URL) => readProjectResource(uri.href, { clientTools, virtualTools, extensions, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, logger, rateLimiter, markUntrusted: options.markUntrusted ?? false, telemetry: options.telemetry ?? NOOP_TELEMETRY, transport: options.transport ?? 'http', server: mcp.server });
+  if (clientTools.has('getWorkItem')) mcp.registerResource('Polarion Work Item', new ResourceTemplate(new PathTemplate('polarion://project/{projectId}/workitem/{workItemId}'), { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
+  if (clientTools.has('getDocument')) mcp.registerResource('Polarion Document', new ResourceTemplate(new PathTemplate('polarion://project/{projectId}/document/{spaceId}/{documentName}'), { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
+  if (clientTools.has('getProject')) mcp.registerResource('Polarion project', new ResourceTemplate(new PathTemplate('polarion://project/{projectId}'), { list: undefined }), { mimeType: 'text/markdown' }, async uri => await readProject(uri));
+
+  const server = mcp.server;
+
+  /**
+   * The Polarion server advertises bare capabilities: `tools`, `resources` and
+   * `prompts` with no flags, plus the skills extension when a catalog was
+   * attached. McpServer only ever adds capability bits — every
+   * `registerResource` advertises `resources.listChanged` and no public API
+   * removes it — so normalize the advertised set before connecting.
+   * `getCapabilities` returns the live capability object.
+   */
+  const advertised = server.getCapabilities();
+  advertised.tools = {};      // API operations (GET, POST, PATCH, DELETE endpoints)
+  advertised.resources = {};  // Documentation, configuration files and skills
+  advertised.prompts = {};    // Pre-configured task templates
 
 
   /**
@@ -583,28 +624,6 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
   });
 
   /**
-   * Handler: List Available Resources (SDK docs, OpenAPI specs, cached configs).
-   */
-  server.setRequestHandler('resources/list', async () => {
-    return { resources: listPolarionResources(guidanceNames) };
-  });
-
-  /**
-   * Handler: Read a Specific Resource by its `polarion://` URI.
-   */
-  server.setRequestHandler('resources/read', async (request) => {
-    const uri = request.params.uri;
-    if (uri.startsWith('polarion://project/')) return await readProjectResource(uri, { clientTools, virtualTools, extensions, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, logger, rateLimiter, markUntrusted: options.markUntrusted ?? false, telemetry: options.telemetry ?? NOOP_TELEMETRY, transport: options.transport ?? 'http', server });
-    return await readPolarionResource(request.params.uri, guidanceNames);
-  });
-
-  server.setRequestHandler('resources/templates/list', async () => ({ resourceTemplates: [
-    ...(clientTools.has('getWorkItem') ? [{ uriTemplate: 'polarion://project/{projectId}/workitem/{workItemId}', name: 'Polarion Work Item', mimeType: 'text/markdown' }] : []),
-    ...(clientTools.has('getDocument') ? [{ uriTemplate: 'polarion://project/{projectId}/document/{spaceId}/{documentName}', name: 'Polarion Document', mimeType: 'text/markdown' }] : []),
-    ...(clientTools.has('getProject') ? [{ uriTemplate: 'polarion://project/{projectId}', name: 'Polarion project', mimeType: 'text/markdown' }] : []),
-  ] }));
-
-  /**
    * Handler: List Available Prompt templates.
    */
   server.setRequestHandler('prompts/list', async () => {
@@ -623,6 +642,15 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
 }
 
 const MAX_DYNAMIC_RESOURCE_CHARS = 100_000;
+
+/** The SDK's `{name}` stops at a comma, but Polarion IDs and document names may contain one: match anything up to the next slash. */
+class PathTemplate extends UriTemplate {
+  override match(uri: string): Record<string, string> | null {
+    const literals = this.toString().split(/\{\w+\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // The handlers parse the URI themselves, so no variables are needed.
+    return new RegExp(`^${literals.join('[^/]+')}$`).test(uri) ? {} : null;
+  }
+}
 async function readProjectResource(uri: string, pipelineOptions: ToolCallPipelineOptions) {
   let match = /^polarion:\/\/project\/([^/]+)\/workitem\/([^/]+)$/.exec(uri);
   let name: string; let args: Record<string, unknown>;

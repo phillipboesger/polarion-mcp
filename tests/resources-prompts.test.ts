@@ -95,8 +95,11 @@ test('project resources reject encoded separators and traversal identifiers befo
   const client = new Client({ name: 'resource-url-security', version: '1' })
   await client.connect(clientSide)
   try {
-    for (const uri of ['polarion://project/P%2Fother', 'polarion://project/%2E%2E', 'polarion://project/P%5Cevil']) {
+    for (const uri of ['polarion://project/P%2Fother', 'polarion://project/P%5Cevil']) {
       await assert.rejects(client.readResource({ uri }), /Malformed Polarion entity ID/)
     }
+    // The URL layer collapses the dot segment before the template match, so the
+    // request is rejected as unknown rather than as a malformed identifier.
+    await assert.rejects(client.readResource({ uri: 'polarion://project/%2E%2E' }), /Resource not found/)
   } finally { await client.close(); await server.close() }
 })

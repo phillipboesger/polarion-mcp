@@ -43,6 +43,8 @@ import { OAuthError, ServerError, InvalidRequestError } from '@modelcontextproto
 
 import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings, requestBearerToken, getPolarionBaseUrl, callerCacheScope, tokenScope, flagOn, parseProtocolEra } from './config.js';
 import { createPolarionServer, createToolCaller } from './server.js';
+import { loadBundledSkills } from './skills.js';
+import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { ConfirmationState } from './confirmation-state.js';
 import { writeLimitsFromEnv, type WriteLimits } from './write-verification.js';
 import { parseFlag, type ToolFilter } from './tool-filter.js';
@@ -152,6 +154,12 @@ function basicCredentials(header: string | undefined): { clientId: string; clien
  */
 export interface McpHttpAppOptions {
   protocolEra?: 'dual' | 'legacy';
+  /**
+   * Bundled skills loaded once per process (a promise so a synchronous app
+   * factory can start the load at startup); every MCP session serves the same
+   * catalog. Unset serves no skills extension.
+   */
+  skills?: Promise<SkillCatalog | undefined>;
   verifyWrites?: boolean;
   writeLimits?: WriteLimits;
   /** Maximum characters returned in tool text content. */
@@ -817,7 +825,8 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         return;
       }
       modernRequests++;
-      const modernHandler = createMcpHandler(() => createPolarionServer({ transport: 'http', protocolEra: 'modern', confirmationState, filter: res.locals.toolFilter as ToolFilter, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits, rateLimitTools: options.rateLimitTools, rateLimiter, markUntrusted: options.markUntrusted, logFormat: options.logFormat, logLevel: options.logLevel, telemetry: options.telemetry, confirmDestructive: options.confirmDestructive, extensions: options.extensions, apiBaseUrl: options.apiBaseUrl ?? API_BASE_URL, logger: options.logger }), { legacy: 'reject' });
+      const skills = await options.skills;
+      const modernHandler = createMcpHandler(() => createPolarionServer({ transport: 'http', protocolEra: 'modern', confirmationState, filter: res.locals.toolFilter as ToolFilter, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits, rateLimitTools: options.rateLimitTools, rateLimiter, markUntrusted: options.markUntrusted, logFormat: options.logFormat, logLevel: options.logLevel, telemetry: options.telemetry, confirmDestructive: options.confirmDestructive, extensions: options.extensions, apiBaseUrl: options.apiBaseUrl ?? API_BASE_URL, logger: options.logger, skills }), { legacy: 'reject' });
       modernHandlers.add(modernHandler);
       const pending = Promise.resolve(toNodeHandler(modernHandler)(req, res, req.body)).then(() => undefined);
       inFlightModern.add(pending);
@@ -850,7 +859,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         }
       };
 
-      const server = createPolarionServer({ transport: 'http', confirmationState, filter: res.locals.toolFilter as ToolFilter, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits, rateLimitTools: options.rateLimitTools, rateLimiter, markUntrusted: options.markUntrusted, logFormat: options.logFormat, logLevel: options.logLevel, telemetry: options.telemetry, confirmDestructive: options.confirmDestructive, extensions: options.extensions, apiBaseUrl: options.apiBaseUrl ?? API_BASE_URL, logger: options.logger });
+      const server = createPolarionServer({ transport: 'http', confirmationState, filter: res.locals.toolFilter as ToolFilter, maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits, rateLimitTools: options.rateLimitTools, rateLimiter, markUntrusted: options.markUntrusted, logFormat: options.logFormat, logLevel: options.logLevel, telemetry: options.telemetry, confirmDestructive: options.confirmDestructive, extensions: options.extensions, apiBaseUrl: options.apiBaseUrl ?? API_BASE_URL, logger: options.logger, skills: await options.skills });
       await server.connect(transport);
     } else if (sessionId) {
       sessionNotFound(res);
@@ -1133,6 +1142,8 @@ export function startMcpHttpServer(options: { logger?: Pick<Console, 'warn'> } =
 
   const { app, closeAllSessions } = createMcpHttpApp({
     protocolEra: parseProtocolEra(process.env.MCP_PROTOCOL_ERA), allowedHosts, publicUrl, tokenSecret, previousTokenSecrets, gptClient, trustProxy, allowedOrigins: configuredAllowedOrigins.length ? configuredAllowedOrigins : undefined, allowedRedirectUris, allowedRedirectPresets, cimdEnabled, maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools, markUntrusted, logFormat, logLevel, confirmDestructive, apiBaseUrl: API_BASE_URL,
+    // Loaded once per process at startup; the first request awaits the resolved catalog.
+    skills: loadBundledSkills(message => console.error(`[WARN] ${message}`)),
   });
 
   // Behind a TLS reverse proxy, set MCP_HTTP_HOST=127.0.0.1 so the plaintext

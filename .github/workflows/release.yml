@@ -59,6 +59,8 @@ jobs:
           ZIP="${NAME}-${GITHUB_REF_NAME}.zip"
           rm -rf dist-stage && mkdir -p "dist-stage/${NAME}"
           cp -r build package.json package-lock.json sdk README.md LICENSE .env.example "dist-stage/${NAME}/"
+          mkdir -p "dist-stage/${NAME}/plugin"
+          cp -r plugin/skills "dist-stage/${NAME}/plugin/"
           ( cd dist-stage && zip -qr "../${ZIP}" "${NAME}" )
           echo "zip=${ZIP}" >> "$GITHUB_OUTPUT"
 
@@ -117,6 +119,8 @@ jobs:
           mkdir -p "${STAGE}"
           npm prune --omit=dev
           cp -r build node_modules package.json "${STAGE}/"
+          mkdir -p "${STAGE}/plugin"
+          cp -r plugin/skills "${STAGE}/plugin/"
           cp mcpb/manifest.json "${STAGE}/manifest.json"
           npx --yes @anthropic-ai/mcpb pack "${STAGE}" "${BUNDLE}"
           echo "bundle=${BUNDLE}" >> "$GITHUB_OUTPUT"

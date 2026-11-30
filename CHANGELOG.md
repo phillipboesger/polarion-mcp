@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The server serves its three bundled plugin skills (`polarion-query-syntax`, `requirement-authoring`, `traceability-audit`) through the Skills over MCP extension (SEP-2640): clients that support it get `skills/list`, `skills/get` and the `skill://` resources on every transport, with no new configuration. Servers that find no valid skill in `plugin/skills` log one warning and start unchanged, without the extension.
+
+- `resources/read` now goes through the MCP SDK's resource registry, which normalises URIs as web URLs before matching them: spaces and non-ASCII characters come back percent-encoded, an uppercase `POLARION://` is accepted, `.` and `..` segments are resolved, and tabs, line breaks and surrounding spaces are removed. Send percent-encoded URIs. Unknown or malformed resource URIs now return error `-32602` instead of `-32603`. Tool policy still applies to the resolved URI.
+
 - Modern form-capable clients can confirm one destructive Code Mode call before it is sent; the script reruns after approval.
 
 - Serve MCP 2026-07-28 alongside the existing 2024/2025 versions over stdio and Streamable HTTP. Set `MCP_PROTOCOL_ERA=legacy` to disable the modern era.
