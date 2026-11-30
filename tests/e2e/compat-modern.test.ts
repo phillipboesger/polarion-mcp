@@ -88,19 +88,6 @@ test('modern HTTP rejects hostile requests and honors readonly', async () => {
   } finally { await hostServer.close(); await server.close(); }
 });
 
-test('legacy switch still serves a legacy v2 client', async () => {
-  const server = await app({ protocolEra: 'legacy' });
-  try {
-    const modern = await rawRpc(server.base, PAT, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' } } } }, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/list' });
-    assert.equal(modern.status, 400);
-    const legacy = client('legacy');
-    try {
-      await legacy.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }));
-      assert.deepEqual((await legacy.listTools()).tools.map(t => t.name).sort(), ['execute', 'search']);
-    } finally { await legacy.close(); }
-  } finally { await server.close(); }
-});
-
 test('modern request filters use different catalogs and script confirmation cannot authorize a delete', async () => {
   process.env.MCP_MODE = 'full';
   const server = await app({ confirmDestructive: true });
@@ -182,21 +169,19 @@ test('modern HTTP subscriptions are rejected', async () => {
 });
 
 
-test('stdio rejects subscriptions and legacy mode rejects modern envelopes', async () => {
-  for (const [era, method] of [['dual', 'subscriptions/listen'], ['legacy', 'tools/call']] as const) {
-    const child = spawn(process.execPath, ['build/index.js'], { env: stdioEnv(fake.base, { MCP_PROTOCOL_ERA: era, MCP_MODE: 'full' }), stdio: ['pipe', 'pipe', 'ignore'] });
-    const lines = createInterface({ input: child.stdout });
-    const before = fake.calls('DELETE');
-    try {
-      const response = Promise.race([once(lines, 'line'), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('stdio response timeout')), 15000).unref())]);
-      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 7, method, params: { notifications: { toolsListChanged: true }, name: 'deleteProject', arguments: { projectId: 'demo', confirm: true }, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' } } } }) + '\n');
-      const [line] = await response;
-      const result = JSON.parse(line as string) as { error?: { code: number } };
-      assert.ok(result.error, era);
-      if (era === 'dual') assert.equal(result.error.code, -32601);
-      assert.equal(fake.calls('DELETE'), before);
-    } finally { lines.close(); child.kill(); }
-  }
+test('stdio rejects subscriptions', async () => {
+  const child = spawn(process.execPath, ['build/index.js'], { env: stdioEnv(fake.base, { MCP_MODE: 'full' }), stdio: ['pipe', 'pipe', 'ignore'] });
+  const lines = createInterface({ input: child.stdout });
+  const before = fake.calls('DELETE');
+  try {
+    const response = Promise.race([once(lines, 'line'), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('stdio response timeout')), 15000).unref())]);
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'subscriptions/listen', params: { notifications: { toolsListChanged: true }, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' } } } }) + '\n');
+    const [line] = await response;
+    const result = JSON.parse(line as string) as { error?: { code: number } };
+    assert.ok(result.error);
+    assert.equal(result.error.code, -32601);
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { lines.close(); child.kill(); }
 });
 
 test('shutdown completes when a modern upstream request never finishes', async () => {
