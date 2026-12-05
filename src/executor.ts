@@ -953,7 +953,17 @@ export async function executeApiTool(
           const current = before.data.data.attributes;
           const proposed = requestBodyData?.data?.attributes ?? {};
           const changed = Object.keys(proposed).filter(key => JSON.stringify(current[key]) !== JSON.stringify(proposed[key]));
-          diff = { before: Object.fromEntries(changed.filter(key => key in current).map(key => [key, current[key]])), after: Object.fromEntries(changed.map(key => [key, proposed[key]])) };
+          const shown = changed.filter(key => key in current);
+          // Query actions change status or type without naming them in the body, so show the current values.
+          const { workflowAction: action, changeTypeTo } = config.params ?? {};
+          if (action) shown.push('status');
+          if (changeTypeTo) shown.push('type');
+          diff = {
+            before: Object.fromEntries(shown.map(key => [key, current[key]])),
+            after: Object.fromEntries(changed.map(key => [key, proposed[key]])),
+            ...(action || changeTypeTo ? { requested: { workflowAction: action, changeTypeTo } } : {}),
+            ...(requestBodyData?.data?.relationships ? { note: 'Relationships are not diffed; see body.' } : {}),
+          };
         } catch (error) {
           diff = { status: 'unavailable', reason: axios.isAxiosError(error) ? formatApiError(error) : error instanceof Error ? error.message : 'unknown error' };
         }

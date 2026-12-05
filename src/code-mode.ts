@@ -130,7 +130,9 @@ function rank(ops: readonly SdkOperation[], query: string, toolset: string | und
     const haystack = `${name} ${op.description} ${op.toolset ?? ''}`.toLowerCase();
     const score = terms.reduce((sum, term) => sum + (name === term ? 5 : name.includes(term) ? 3 : haystack.includes(term) ? 1 : 0), 0);
     // Composites are the friendliest entry points, so they win ties.
-    return { op, score: score + (op.toolset === 'composites' && score > 0 ? 4 : 0) };
+    // Status changes are better served by the helper than by the raw PATCH.
+    const statusHelper = op.name === 'transition_workitem_status' && terms.includes('status') ? 3 : 0;
+    return { op, score: score + (op.toolset === 'composites' && score > 0 ? 1 : 0) + statusHelper };
   }).filter(row => (terms.length === 0 || row.score > 0) && (!toolset || row.op.toolset === toolset));
   return scored.sort((a, b) => b.score - a.score || a.op.name.localeCompare(b.op.name)).slice(0, limit).map(row => row.op);
 }
@@ -180,13 +182,18 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
   return [search, execute];
 }
 
+/** URL-only JSON:API link keys. Others (next, portal, downloads, content) carry data a script may need. */
+const TRANSPORT_LINKS = new Set(['self', 'related', 'first', 'prev', 'last']);
+
 function stripLinks(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripLinks);
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => {
-    if (key !== 'links') return [[key, stripLinks(item)]];
-    if (item && typeof item === 'object' && !Array.isArray(item) && 'next' in item) return [[key, { next: stripLinks((item as Record<string, unknown>).next) }]];
-    return [];
+    // Attributes are user data: a custom field may well be called "links".
+    if (key === 'attributes') return [[key, item]];
+    if (key !== 'links' || !item || typeof item !== 'object' || Array.isArray(item)) return [[key, stripLinks(item)]];
+    const kept = Object.entries(item).filter(([name]) => !TRANSPORT_LINKS.has(name));
+    return kept.length ? [[key, Object.fromEntries(kept)]] : [];
   }));
 }
 

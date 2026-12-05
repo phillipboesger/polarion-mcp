@@ -211,6 +211,11 @@ test('workflow lookup supplies the expected status and removes write-only query 
     await executeApiTool('workflow', def, { projectId: 'P', workItemId: 'W', workflowAction: 'start', changeTypeTo: 'defect', dry_run: true, requestBody: { data: { attributes: {} } } }, {}, { minIntervalMs: 0, maxRetries: 0 }, undefined, base);
     assert.equal(requests.length, 1);
     assert.doesNotMatch(requests[0], /workflowAction|changeTypeTo/);
+    const dry = await executeApiTool('workflow', def, { projectId: 'P', workItemId: 'W', workflowAction: 'start', dry_run: true, requestBody: { data: { relationships: {} } } }, {}, { minIntervalMs: 0, maxRetries: 0 }, undefined, base);
+    const shown = JSON.parse((dry.content[0] as { text: string }).text.split('\n')[1]).diff;
+    assert.ok('status' in shown.before);
+    assert.deepEqual(shown.requested, { workflowAction: 'start' });
+    assert.match(shown.note, /Relationships/);
   } finally { server.close(); await once(server, 'close'); }
 });
 

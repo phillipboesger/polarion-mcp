@@ -236,13 +236,13 @@ test('catalogue summaries preserve alternative recommendations and word boundari
   })
 })
 
-test('sandbox strips nested links but preserves pagination', async () => {
+test('sandbox strips URL-only links but keeps links that carry data', async () => {
   const { runExecute } = await import('../src/code-mode.js')
   const op = { name: 'read', description: '', inputSchema: {}, readOnly: true, dryRunCapable: false }
-  const value = { links: { self: 'root', next: '/next' }, data: [{ links: { self: 'item' }, relationships: { owner: { links: { related: 'owner' }, data: { id: '1' } } } }], included: [{ links: { self: 'included' } }] }
+  const value = { links: { self: 'root', next: '/next', last: '/last' }, data: [{ links: { self: 'item', portal: '/ui' }, attributes: { links: { self: 'user data' } }, relationships: { owner: { links: { related: 'owner' }, data: { id: '1' } } } }], included: [{ links: { self: 'included' } }], job: { links: { downloads: ['export.xlsx'] } } }
   for (const result of [{ content: [], structuredContent: value }, { content: [{ type: 'text' as const, text: JSON.stringify(value) }] }]) {
     const output = await runExecute({ code: 'return await polarion.read({})' }, [op], { writes: true, maxWriteCalls: 2 }, async () => result)
-    assert.deepEqual(JSON.parse(text(output)).result, { links: { next: '/next' }, data: [{ relationships: { owner: { data: { id: '1' } } } }], included: [{}] })
+    assert.deepEqual(JSON.parse(text(output)).result, { links: { next: '/next' }, data: [{ links: { portal: '/ui' }, attributes: { links: { self: 'user data' } }, relationships: { owner: { data: { id: '1' } } } }], included: [{}], job: { links: { downloads: ['export.xlsx'] } } })
   }
 })
 
@@ -255,6 +255,8 @@ test('search is compact, deduplicates detail and ranks status transition', async
       assert.equal((result.match(/Promise<any>/g) ?? []).length, 3)
       assert.match(result, /detail: \["operationName"\]/)
     }
+    const projects = await search({ query: 'list projects' })
+    assert.match(projects, /polarion\.getProjects\(args:/)
     const detail = await search({ detail: ['getProjects', 'getProjects'] })
     assert.equal((detail.match(/polarion\.getProjects\(args:/g) ?? []).length, 1)
   })
