@@ -202,7 +202,7 @@ test('workflow lookup supplies the expected status and removes write-only query 
     assert.deepEqual(verification, { status: 'verified', mismatches: [], uncertain: [] });
     assert.equal(requests.length, 3);
     assert.match(requests[0], /^GET .*\/actions\/getWorkflowActions\?/);
-    assert.match(requests[0], /page(%5B|\[)size(%5D|\])=1000/);
+    assert.match(requests[0], /page(%5B|\[)size(%5D|\])=100(&|$| )/);
     assert.doesNotMatch(requests[0], /workflowAction|changeTypeTo/);
     assert.match(requests[1], /^PATCH .*workflowAction=start/);
     assert.match(requests[2], /^GET .*workitems\/W\?/);

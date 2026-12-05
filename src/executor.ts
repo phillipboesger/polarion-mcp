@@ -1008,7 +1008,7 @@ export async function executeApiTool(
     const workflowAction = readArg(validatedArgs, 'workflowAction', nameMap);
     if (verifyWrites && verify !== false && typeof workflowAction === 'string' && definition.pathTemplate === '/projects/{projectId}/workitems/{workItemId}' && definition.method.toLowerCase() === 'patch') {
       try {
-        const lookup = await sendWithRetry({ ...config, method: 'GET', url: `${requestUrl}/actions/getWorkflowActions`, data: undefined, params: { ...config.params, workflowAction: undefined, changeTypeTo: undefined, 'page[size]': 1000 } }, sendOpts);
+        const lookup = await sendWithRetry({ ...config, method: 'GET', url: `${requestUrl}/actions/getWorkflowActions`, data: undefined, params: { ...config.params, workflowAction: undefined, changeTypeTo: undefined, 'page[size]': 100 } }, sendOpts);
         const actions = lookup.data?.data;
         const match = Array.isArray(actions) ? actions.find((action: any) => action.nativeActionId === workflowAction) : undefined;
         if (typeof match?.targetStatus === 'string') workflowTarget = match.targetStatus;

@@ -4,6 +4,7 @@
 
 - Code Mode search and execution results are more compact: scripts no longer receive the `self`, `related`, `first`, `prev` and `last` links, and only the first three search matches carry signatures. The status transition helper ranks higher for status queries.
 - Status-only work item transitions send the required empty attributes, and verification and dry-run reads omit write-only query parameters. Dry-run previews show the method, path, query, body and changed attributes.
+- Status verification now finds the target status (the workflow lookup asked for a page size Polarion rejects), and `transition_workitem_status` also accepts the numeric action id from the actions endpoint.
 - Correct the LiveDoc comparison and Python launcher tool count.
 
 ## 1.8.0
