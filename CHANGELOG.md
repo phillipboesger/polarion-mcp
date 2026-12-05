@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0
 
 - Code Mode search and execution results are more compact: scripts no longer receive the `self`, `related`, `first`, `prev` and `last` links, and only the first three search matches carry signatures. The status transition helper ranks higher for status queries.
 - Status-only work item transitions send the required empty attributes, and verification and dry-run reads omit write-only query parameters. Dry-run previews show the method, path, query, body and changed attributes.
