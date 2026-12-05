@@ -808,6 +808,9 @@ export async function executeApiTool(
         dryRunBodyPreview = summarizeMultipartForPreview(requestBody);
       } else {
         requestBodyData = requestBody;
+        if (definition.method.toLowerCase() === 'patch' && definition.pathTemplate === '/projects/{projectId}/workitems/{workItemId}' && readArg(validatedArgs, 'workflowAction', nameMap) && requestBodyData?.data && !Array.isArray(requestBodyData.data) && requestBodyData.data.attributes === undefined && requestBodyData.data.relationships === undefined) {
+          requestBodyData = { ...requestBodyData, data: { ...requestBodyData.data, attributes: {} } };
+        }
         headers['content-type'] = definition.requestBodyContentType;
         dryRunBodyPreview = requestBodyData;
       }
@@ -940,24 +943,25 @@ export async function executeApiTool(
     // preview never shows a write the real call would refuse. GET tools
     // ignore dry_run entirely and always execute live (nothing unsafe to preview).
     if (dryRun && isMutating) {
-      const redactedHeaders = { ...headers };
-      for (const key of Object.keys(redactedHeaders)) if (!['accept', 'content-type'].includes(key.toLowerCase())) redactedHeaders[key] = '[REDACTED]';
       let diff: unknown;
       if (definition.method.toLowerCase() === 'patch' && !isSingleResourceRoute(definition)) {
         warnings.push('Before/after diff skipped: this route addresses a collection, not a single resource.');
       } else if (definition.method.toLowerCase() === 'patch') {
         try {
-          const before = await sendWithRetry({ ...config, method: 'GET', data: undefined, params: { ...config.params, ...readBackFields(definition) } }, sendOpts);
+          const before = await sendWithRetry({ ...config, method: 'GET', data: undefined, params: { ...config.params, workflowAction: undefined, changeTypeTo: undefined, ...readBackFields(definition) } }, sendOpts);
           if (!before.data?.data?.attributes || typeof before.data.data.attributes !== 'object') throw new Error('Read response has no attributes');
-          diff = { before: before.data?.data?.attributes, after: requestBodyData?.data?.attributes };
+          const current = before.data.data.attributes;
+          const proposed = requestBodyData?.data?.attributes ?? {};
+          const changed = Object.keys(proposed).filter(key => JSON.stringify(current[key]) !== JSON.stringify(proposed[key]));
+          diff = { before: Object.fromEntries(changed.filter(key => key in current).map(key => [key, current[key]])), after: Object.fromEntries(changed.map(key => [key, proposed[key]])) };
         } catch (error) {
           diff = { status: 'unavailable', reason: axios.isAxiosError(error) ? formatApiError(error) : error instanceof Error ? error.message : 'unknown error' };
         }
       }
       const preview = {
         method: config.method,
-        url: axios.getUri({ url: config.url, params: config.params }),
-        headers: redactedHeaders,
+        path: urlPath,
+        query: config.params,
         body: dryRunBodyPreview,
         warnings,
         ...(diff ? { diff } : {}),
@@ -967,7 +971,7 @@ export async function executeApiTool(
         const scheme = allSecuritySchemes[schemeName];
         if (scheme?.type === 'apiKey' && scheme.in === 'query' && typeof queryParams[scheme.name] === 'string') credentials.push(queryParams[scheme.name]);
       }
-      let serializedPreview = JSON.stringify(preview, null, 2);
+      let serializedPreview = JSON.stringify(preview);
       for (const credential of credentials) serializedPreview = serializedPreview.split(credential).join('[REDACTED]');
       const safePreview = JSON.parse(serializedPreview);
       return {
@@ -1015,7 +1019,7 @@ export async function executeApiTool(
         // Reads each written resource back; the original query params (apiKey auth) are kept.
         const read = async (target: VerifyTarget): Promise<Record<string, unknown>> => {
           try {
-            const response = await sendWithRetry({ ...config, method: 'GET', url: target.url ?? requestUrl, data: undefined, params: { ...config.params, ...readBackFields(definition) } }, sendOpts);
+            const response = await sendWithRetry({ ...config, method: 'GET', url: target.url ?? requestUrl, data: undefined, params: { ...config.params, workflowAction: undefined, changeTypeTo: undefined, ...readBackFields(definition) } }, sendOpts);
             const attributes = response.data?.data?.attributes;
             if (!attributes || typeof attributes !== 'object') throw new Error('Read-back response has no attributes');
             return attributes;

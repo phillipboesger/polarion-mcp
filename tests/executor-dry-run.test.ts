@@ -5,7 +5,7 @@ import type { McpToolDefinition } from '../src/types.js';
 import { toolDefinitionMap, securitySchemes } from '../src/tools.js';
 import { AxiosError } from 'axios';
 
-test('dry-run redacts credentials in URL and body while retaining content headers', async () => {
+test('dry-run redacts credentials and omits headers', async () => {
   const old = process.env.BEARER_TOKEN;
   process.env.BEARER_TOKEN = 'test-preview-credential';
   const definition: McpToolDefinition = {
@@ -22,9 +22,7 @@ test('dry-run redacts credentials in URL and body while retaining content header
     assert.ok(text.startsWith(prefix));
     const preview = JSON.parse(text.slice(prefix.length));
     assert.equal(preview.method, 'POST');
-    assert.equal(preview.headers.authorization, '[REDACTED]');
-    assert.equal(preview.headers.Accept, 'application/json');
-    assert.equal(preview.headers['content-type'], 'application/json');
+    assert.equal(preview.headers, undefined);
     assert.equal(preview.body.data.attributes.title, '[REDACTED]');
     assert.deepEqual(preview.warnings, []);
     assert.deepEqual(result.structuredContent, { dry_run: true, preview });

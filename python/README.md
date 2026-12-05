@@ -2,7 +2,7 @@
 
 Connect Siemens Polarion ALM to your AI assistant using the Model Context Protocol (MCP). Search requirements and defects, read LiveDocs, inspect traceability links, and prepare test cases and test runs.
 
-This is the Python launcher for [phillipboesger/polarion-mcp](https://github.com/phillipboesger/polarion-mcp), an MIT-licensed TypeScript server with 284 generated Polarion REST API tools. Each launcher release runs the **same pinned version** of the npm package. Node.js 22+ and npm/npx must be installed separately. The first launch downloads the server from npm; later launches can use npm's cache.
+This is the Python launcher for [phillipboesger/polarion-mcp](https://github.com/phillipboesger/polarion-mcp), an MIT-licensed TypeScript server with 304 generated Polarion REST API tools. Each launcher release runs the **same pinned version** of the npm package. Node.js 22+ and npm/npx must be installed separately. The first launch downloads the server from npm; later launches can use npm's cache.
 
 ## Install and run
 

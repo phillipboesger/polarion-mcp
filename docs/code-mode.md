@@ -5,7 +5,7 @@ Code Mode is the default and replaces the tool list with two tools, so the model
 - `search` finds operations by keyword and returns TypeScript declarations for them.
 - `execute` runs JavaScript that calls those operations as `await polarion.<operation>({...})`, then returns a small JSON result.
 
-`search` returns declarations with sentence-based summaries. Use `offset` to page through matches and `detail` with operation names to retrieve full descriptions.
+`search` returns declarations for the first three matches and short entries for the rest. Use `offset` to page through matches and `detail` with operation names to retrieve full signatures and descriptions.
 
 The model searches first, then writes one script for the whole task: loop, filter, join and return only what it needs. Intermediate data stays in the sandbox instead of passing through the model.
 
@@ -36,7 +36,7 @@ Anthropic `count_tokens` measured each tool's name, description and input schema
 | polarion-mcp 1.6.0 Code Mode (default) | 2 | 698 |
 | Polarion 2612 built-in MCP, early-access build | 67 | 44,070 |
 
-One `search` returns up to eight typed declarations, measured at 511 to 1,348 tokens.
+One `search` returns up to eight matches by default, with signatures for the first three.
 
 Live runs used Claude Sonnet 5.5 through the Messages API, an agent loop with all tools loaded, prompt caching, and a real Polarion 2606. Each task ran twice per version. The figures are mean context tokens read across all model calls.
 

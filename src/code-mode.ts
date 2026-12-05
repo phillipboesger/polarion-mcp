@@ -62,7 +62,7 @@ function objectType(schema: any, depth: number): string {
 }
 
 /** Retains complete sentences, including recommendations for alternative operations. */
-export function summarizeDescription(text: string, max = 240): string {
+export function summarizeDescription(text: string, max = 120): string {
   const clean = text.replace(/\(\s*the\s+same\s+as\s+the\s+corresponding\s+java\s+api\s+method\s*\.\s*\)/gi, '').trim();
   const sentences: string[] = [];
   let start = 0;
@@ -130,7 +130,7 @@ function rank(ops: readonly SdkOperation[], query: string, toolset: string | und
     const haystack = `${name} ${op.description} ${op.toolset ?? ''}`.toLowerCase();
     const score = terms.reduce((sum, term) => sum + (name === term ? 5 : name.includes(term) ? 3 : haystack.includes(term) ? 1 : 0), 0);
     // Composites are the friendliest entry points, so they win ties.
-    return { op, score: score + (op.toolset === 'composites' && score > 0 ? 1 : 0) };
+    return { op, score: score + (op.toolset === 'composites' && score > 0 ? 4 : 0) };
   }).filter(row => (terms.length === 0 || row.score > 0) && (!toolset || row.op.toolset === toolset));
   return scored.sort((a, b) => b.score - a.score || a.op.name.localeCompare(b.op.name)).slice(0, limit).map(row => row.op);
 }
@@ -147,12 +147,12 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
   const writeNote = config.writes ? '' : ' This deployment is read-only for Code Mode: write operations are not available.';
   const search: VirtualTool = {
     name: 'search', title: 'Search Polarion operations', toolset: 'composites',
-    description: `Find Polarion operations by keyword and get their TypeScript declarations for use inside \`execute\`. Returns at most ${'`limit`'} matches (default 8, maximum 25). Use \`offset\` for paging and \`detail\` with operation names for full descriptions.`,
+    description: `Find Polarion operations by keyword and get their TypeScript declarations for use inside \`execute\`. Returns at most ${'`limit`'} matches (default 8, maximum 25). Use \`offset\` for paging and \`detail\` with operation names for full signatures and descriptions.`,
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Keywords, e.g. "trace links" or "create work item".' }, toolset: { type: 'string', description: 'Optional toolset filter, e.g. composites.' }, limit: { type: 'number', default: 8, description: 'Matches per page, 1 to 25.' }, offset: { type: 'number', default: 0, description: 'Skip this many matches; the result names the next offset when more remain.' }, detail: { type: 'array', items: { type: 'string' }, description: 'Operation names, e.g. ["patchWorkItem"]: returns each declaration with its full description instead of a search.' } } },
     annotations: { readOnlyHint: true },
     handler: ({ query = '', toolset, limit = 8, offset = 0, detail }) => {
       if (Array.isArray(detail) && detail.length > 0) {
-        const output = detail.map(name => {
+        const output = [...new Set(detail)].map(name => {
           const op = ops.find(item => item.name === name);
           return op ? `${declarationFor(op)}\n/* ${op.description.replace(/\*\//g, '* /')} */` : `// unknown operation: ${String(name)}`;
         }).join('\n\n');
@@ -165,7 +165,7 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
       if (matches.length === 0 && all.length > 0) return { content: [{ type: 'text' as const, text: `No more matches: "${String(query)}" has ${all.length}, offset ${start} is past the end.` }] };
       if (matches.length === 0) return { content: [{ type: 'text' as const, text: `No operations match "${String(query)}". ${ops.length} operations are available; try broader keywords.` }] };
       const more = all.length - start - matches.length;
-      return { content: [{ type: 'text' as const, text: matches.map(declarationFor).join('\n\n') + (more > 0 ? `\n// ${more} more matches: call search again with offset: ${start + matches.length}` : '') }] };
+      return { content: [{ type: 'text' as const, text: matches.map((op, index) => index < 3 ? declarationFor(op) : `// ${op.name}: ${summarizeDescription(op.description, 80)}${op.readOnly ? '' : ' [write]'}`).join('\n\n') + (matches.length > 3 ? '\n// Call search with detail: ["operationName"] for full signatures.' : '') + (more > 0 ? `\n// ${more} more matches: call search again with offset: ${start + matches.length}` : '') }] };
     },
   };
   const execute: VirtualTool = {
@@ -178,6 +178,16 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
       : { content: [{ type: 'text' as const, text: 'Error: execute needs the server pipeline' }], isError: true },
   };
   return [search, execute];
+}
+
+function stripLinks(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripLinks);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => {
+    if (key !== 'links') return [[key, stripLinks(item)]];
+    if (item && typeof item === 'object' && !Array.isArray(item) && 'next' in item) return [[key, { next: stripLinks((item as Record<string, unknown>).next) }]];
+    return [];
+  }));
 }
 
 function unwrap(result: CallToolResult): unknown {
@@ -234,7 +244,7 @@ export async function runExecute(
         if (text.includes(SCRIPT_ENDED) || text.includes('Call not sent:')) notSentCalls += 1;
         throw new Error(text || `${op.name} failed`);
       }
-      return unwrap(result);
+      return stripLinks(unwrap(result));
     };
   }
   const outcome = await runInSandbox(code, host, { limits: config.limits, signal, pause }).finally(() => confirmationWindow.abort());

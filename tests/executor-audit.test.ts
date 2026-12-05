@@ -225,12 +225,12 @@ test("dry_run: an unrecognisable value is refused, never treated as a real write
   assert.equal(requests.length, 0)
 })
 
-test("dry_run: the preview URL shows the query, e.g. the workflow action", async () => {
+test("dry_run: the preview shows the workflow action query", async () => {
   const { result } = await run("patchWorkItem", {
     projectId: "P", workItemId: "W-1", workflowAction: "start", dry_run: true,
     requestBody: { data: { type: "workitems", id: "P/W-1", attributes: {} } },
   })
-  assert.match((result.content[0] as any).text, /workflowAction=start/)
+  assert.equal(previewOf(result).query.workflowAction, "start")
 })
 
 test("uploads: files as a single string and content as a one-element array are sent as real file parts", async () => {
@@ -359,7 +359,7 @@ test("dry run of a single patch includes the exact before and after attributes",
   const preview = previewOf(result)
   assert.deepEqual(preview.diff, { before: { title: "old" }, after: { title: "new" } })
   assert.equal(preview.method, "PATCH")
-  assert.equal(preview.headers.authorization, "[REDACTED]")
+  assert.equal(preview.headers, undefined)
   assert.equal(requests.filter(r => r.method === "GET").length, 1)
   assert.equal(requests.some(r => r.method === "PATCH"), false)
 })
