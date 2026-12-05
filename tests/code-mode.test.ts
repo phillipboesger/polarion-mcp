@@ -215,7 +215,7 @@ test('search pages and returns full detail', async () => {
     assert.match(detail, /unknown operation: doesNotExist/)
     assert.ok(detail.length > (await search({ query: 'getProjects', limit: 1 })).length)
     assert.equal((await search({ limit: 0 })).match(/polarion\./g)?.length, 1)
-    assert.equal((await search({ limit: 100 })).match(/polarion\./g)?.length, 25)
+    assert.equal((await search({ limit: 100 })).match(/polarion\./g)?.length, 3)
     assert.match(await search({ query: 'work item', detail: [] }), /polarion\.\w+/)
     assert.match(await search({ query: 'work item', offset: 100000 }), /No more matches: "work item" has \d+, offset 100000 is past the end/)
   })
@@ -233,5 +233,31 @@ test('catalogue summaries preserve alternative recommendations and word boundari
       if (alternative) assert.ok(summary.includes(alternative), tool.name)
       if (summary.endsWith('…')) assert.ok(description.startsWith(summary.slice(0, -1) + ' '), tool.name)
     }
+  })
+})
+
+test('sandbox strips URL-only links but keeps links that carry data', async () => {
+  const { runExecute } = await import('../src/code-mode.js')
+  const op = { name: 'read', description: '', inputSchema: {}, readOnly: true, dryRunCapable: false }
+  const value = { links: { self: 'root', next: '/next', last: '/last' }, data: [{ links: { self: 'item', portal: '/ui' }, attributes: { links: { self: 'user data' } }, relationships: { owner: { links: { related: 'owner' }, data: { id: '1' } } } }], included: [{ links: { self: 'included' } }], job: { links: { downloads: ['export.xlsx'] } } }
+  for (const result of [{ content: [], structuredContent: value }, { content: [{ type: 'text' as const, text: JSON.stringify(value) }] }]) {
+    const output = await runExecute({ code: 'return await polarion.read({})' }, [op], { writes: true, maxWriteCalls: 2 }, async () => result)
+    assert.deepEqual(JSON.parse(text(output)).result, { links: { next: '/next' }, data: [{ links: { portal: '/ui' }, attributes: { links: { self: 'user data' } }, relationships: { owner: { data: { id: '1' } } } }], included: [{}], job: { links: { downloads: ['export.xlsx'] } } })
+  }
+})
+
+test('search is compact, deduplicates detail and ranks status transition', async () => {
+  await withCodeMode({}, async client => {
+    const search = async (args: Record<string, unknown>) => text(await client.callTool({ name: 'search', arguments: args }))
+    for (const query of ['change work item status', 'set status of work item']) {
+      const result = await search({ query, limit: 25 })
+      assert.match(result, /polarion\.transition_workitem_status\(args:/)
+      assert.equal((result.match(/Promise<any>/g) ?? []).length, 3)
+      assert.match(result, /detail: \["operationName"\]/)
+    }
+    const projects = await search({ query: 'list projects' })
+    assert.match(projects, /polarion\.getProjects\(args:/)
+    const detail = await search({ detail: ['getProjects', 'getProjects'] })
+    assert.equal((detail.match(/polarion\.getProjects\(args:/g) ?? []).length, 1)
   })
 })

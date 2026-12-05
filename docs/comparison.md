@@ -21,7 +21,7 @@ The two do not conflict. Both act as the signed-in Polarion user, so permissions
 | Preview | Not available | `dry_run` on writes shows the request and a read-back diff |
 | Write verification | Create and update return only the ID; status transitions report `status_verified` | Create and patch read back and report `verified`, `mismatch` or `uncertain` |
 | Read-only and delete protection | Follows the user's permissions; no delete tools | `MCP_READ_ONLY`, optional confirmation for calls classified as destructive, per-user rate limit |
-| LiveDocs | Document metadata, create documents, create and move parts; no body or Markdown reading | Markdown reading and section patching, plus document import and attachment upload |
+| LiveDocs | Reads the Document body as HTML, creates Documents, creates and moves parts; no Markdown or section reading | Markdown and section reading, plus document import and attachment upload |
 | Untrusted content | Not available | Optional markers around user-written text (`MCP_MARK_UNTRUSTED`) |
 | Where it runs | Inside Polarion | Next to your client or on a server you operate; OAuth for claude.ai and ChatGPT |
 
@@ -38,5 +38,5 @@ In live runs, mean context tokens read across model calls totaled 1,951,829 for 
 ## Honest limits
 
 - The built-in server needs no deployment; this one does. For a quick start on 2612, that is a real advantage for the built-in server.
-- Polarion 2612 is an early-access release. This server's trace and workflow helpers were checked against it; the full live test suite on 2612 is still to be run.
+- Polarion 2612 is an early-access release. This server's live checks run against 2612.
 - Code Mode runs model-written code in a sandbox. Clients that ask per tool call will ask before `execute`; `MCP_MODE=full` remains available.

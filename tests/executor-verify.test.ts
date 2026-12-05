@@ -54,10 +54,18 @@ test('write verification and dry-run use read-back without mutating during previ
     assert.notEqual(skipped.isError, true);
     assert.match(JSON.stringify(skipped), /Read-back failed/);
     failRead = false;
+    current.title = 'old';
     const before = writes;
     const preview = await call({ dry_run: true });
     assert.equal(writes, before);
     assert.match(JSON.stringify(preview), /diff/);
+    const compact = JSON.parse((preview.content[0] as { text: string }).text.split('\n')[1]);
+    assert.equal(compact.path, '/projects/p/spaces/s/documents/d');
+    assert.equal(compact.method, 'PATCH');
+    assert.ok('query' in compact && 'body' in compact);
+    assert.ok(!('headers' in compact) && !('url' in compact));
+    assert.deepEqual(compact.diff.before.title, 'old');
+    assert.ok(!('unchanged' in compact.diff.before));
   } finally {
     server.close();
     await once(server, 'close');
@@ -194,10 +202,20 @@ test('workflow lookup supplies the expected status and removes write-only query 
     assert.deepEqual(verification, { status: 'verified', mismatches: [], uncertain: [] });
     assert.equal(requests.length, 3);
     assert.match(requests[0], /^GET .*\/actions\/getWorkflowActions\?/);
-    assert.match(requests[0], /page(%5B|\[)size(%5D|\])=1000/);
+    assert.match(requests[0], /page(%5B|\[)size(%5D|\])=100(&|$| )/);
     assert.doesNotMatch(requests[0], /workflowAction|changeTypeTo/);
     assert.match(requests[1], /^PATCH .*workflowAction=start/);
     assert.match(requests[2], /^GET .*workitems\/W\?/);
+    assert.doesNotMatch(requests[2], /workflowAction|changeTypeTo/);
+    requests.length = 0;
+    await executeApiTool('workflow', def, { projectId: 'P', workItemId: 'W', workflowAction: 'start', changeTypeTo: 'defect', dry_run: true, requestBody: { data: { attributes: {} } } }, {}, { minIntervalMs: 0, maxRetries: 0 }, undefined, base);
+    assert.equal(requests.length, 1);
+    assert.doesNotMatch(requests[0], /workflowAction|changeTypeTo/);
+    const dry = await executeApiTool('workflow', def, { projectId: 'P', workItemId: 'W', workflowAction: 'start', dry_run: true, requestBody: { data: { relationships: {} } } }, {}, { minIntervalMs: 0, maxRetries: 0 }, undefined, base);
+    const shown = JSON.parse((dry.content[0] as { text: string }).text.split('\n')[1]).diff;
+    assert.ok('status' in shown.before);
+    assert.deepEqual(shown.requested, { workflowAction: 'start' });
+    assert.match(shown.note, /Relationships/);
   } finally { server.close(); await once(server, 'close'); }
 });
 
@@ -396,5 +414,24 @@ test('a hard mismatch on a create names the created id and says not to retry the
     const text = (result.content[0] as { text: string }).text;
     assert.match(text, /Created as P\/WI-7: do not retry the create/);
     assert.match(text, /patch the item/);
+  } finally { server.close(); await once(server, 'close'); }
+});
+
+
+test('status-only work item patch supplies attributes without changing relationship-only bodies', async () => {
+  const bodies: any[] = [];
+  const server = createServer((req, res) => {
+    let body = ''; req.on('data', chunk => { body += chunk; });
+    req.on('end', () => { bodies.push(JSON.parse(body)); res.writeHead(204).end(); });
+  });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const def: McpToolDefinition = { ...definition, pathTemplate: '/projects/{projectId}/workitems/{workItemId}', executionParameters: [{ name: 'projectId', in: 'path' }, { name: 'workItemId', in: 'path' }, { name: 'workflowAction', in: 'query' }], inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, workItemId: { type: 'string' }, workflowAction: { type: 'string' }, requestBody: { type: 'object' } } } };
+  try {
+    for (const data of [{ type: 'workitems', id: 'P/W' }, { type: 'workitems', id: 'P/W', relationships: {} }]) {
+      await executeApiTool('patchWorkItem', def, { projectId: 'P', workItemId: 'W', workflowAction: 'start', requestBody: { data } }, {}, { minIntervalMs: 0, maxRetries: 0 }, undefined, base, false);
+    }
+    assert.deepEqual(bodies[0].data.attributes, {});
+    assert.equal(bodies[1].data.attributes, undefined);
   } finally { server.close(); await once(server, 'close'); }
 });

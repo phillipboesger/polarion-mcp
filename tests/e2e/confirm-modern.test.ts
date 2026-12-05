@@ -682,7 +682,7 @@ test('a pending run rejects changed inner call binding', async () => {
   } finally { await server.close(); delete process.env.MCP_MODE; }
 });
 
-test('resumed dry run redacts credentials from the response', async () => {
+test('resumed dry run response carries no credentials', async () => {
   process.env.MCP_MODE = 'code';
   const server = await app();
   const args = { code: "await polarion.deleteProject({projectId:'demo'}); return await polarion.deleteProject({projectId:'demo',dry_run:true});" };
@@ -690,7 +690,9 @@ test('resumed dry run redacts credentials from the response', async () => {
     const first = await call(server.base, 'execute', args);
     const second = await call(server.base, 'execute', args, (first.json?.result as { requestState: string }).requestState, accept);
     const result = await call(server.base, 'execute', args, (second.json?.result as { requestState: string }).requestState, accept);
-    assert.match(JSON.stringify(result.json?.result), /REDACTED/);
+    assert.match(JSON.stringify(result.json?.result), /dry_run/);
+    // The compact preview carries no request headers at all.
+    assert.doesNotMatch(JSON.stringify(result.json?.result), /authorization|Bearer/i);
     assert.doesNotMatch(JSON.stringify(result.json?.result), new RegExp(PAT));
   } finally { await server.close(); delete process.env.MCP_MODE; }
 });

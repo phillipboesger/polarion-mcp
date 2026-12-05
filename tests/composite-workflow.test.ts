@@ -66,3 +66,12 @@ test('resolves an unambiguous target and translates assignee into a relationship
   assert.equal(parsed(result).status_verified, true);
   assert.deepEqual((calls.find(c => c.name === 'patchWorkItem')!.args.requestBody as any).data.relationships.assignee.data, [{ type: 'users', id: 'alice' }]);
 });
+
+test('accepts the numeric action id from the raw actions endpoint', async () => {
+  const { ctx, calls } = setup('done');
+  const original = ctx.callPolarionTool.bind(ctx);
+  ctx.callPolarionTool = async (name, args) => name === 'getWorkflowActionsForWorkItem' ? { content: [], structuredContent: { data: [{ id: '4', nativeActionId: 'finish', name: 'Finish', targetStatus: 'done', available: true }] } } : original(name, args);
+  const result = await transitionWorkitemStatus.handler({ ...args, action: '4' }, ctx);
+  assert.equal(parsed(result).status_verified, true);
+  assert.equal(calls.find(c => c.name === 'patchWorkItem')!.args.workflowAction, 'finish');
+});

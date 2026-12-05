@@ -46,7 +46,9 @@ export const transitionWorkitemStatus: VirtualTool = {
       const matches = rows(options).filter(o => equals(o.name, target));
       if (matches.length === 1) target = matches[0]!.id;
     }
-    const matches = all.filter(a => typeof args.action === 'string' ? equals(a.nativeActionId, args.action) || equals(a.name, args.action) : equals(a.targetStatus, target));
+    let matches = all.filter(a => typeof args.action === 'string' ? equals(a.nativeActionId, args.action) || equals(a.name, args.action) : equals(a.targetStatus, target));
+    // The raw actions endpoint also exposes a numeric JSON:API id, which callers pass back here.
+    if (!matches.length && typeof args.action === 'string') matches = all.filter(a => equals(a.id, args.action));
     const valid = all.filter(a => a.available !== false).map(compact);
     if (matches.length !== 1 || matches[0]!.available === false) return errorResult(`Action unavailable, unknown or ambiguous. Matching actions: ${JSON.stringify(matches.map(compact))}. Valid actions: ${JSON.stringify(valid)}`);
     const action = matches[0]!; const values = args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values as JsonObject : {};
