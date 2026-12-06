@@ -60,5 +60,26 @@ test("sendWithRetry defaults postMutationDelayMs to a non-zero value in producti
   await sendWithRetry({ method: "post" }, { httpClient, minIntervalMs: 0 })
   const elapsed = Date.now() - start
   assert.ok(called)
-  assert.ok(elapsed >= 500, `expected a real default post-mutation delay, took ${elapsed}ms`)
+  assert.ok(elapsed >= 140, `expected a real default post-mutation delay, took ${elapsed}ms`)
+})
+
+test("read and write requests reserve different pacing intervals", async () => {
+  const times: number[] = []
+  const httpClient = async (): Promise<AxiosResponse> => { times.push(Date.now()); return okResponse() }
+  await Promise.all(["get", "get", "post", "get"].map(method => sendWithRetry({ method }, { httpClient, postMutationDelayMs: 0 })))
+  assert.ok(times[1] - times[0] >= 65)
+  assert.ok(times[3] - times[2] >= 340)
+})
+
+test("write settle environment accepts non-negative integers and rejects invalid values", async () => {
+  const { writeSettleMsFromEnv } = await import('../src/httpClient.js')
+  assert.equal(writeSettleMsFromEnv('250'), 250)
+  assert.equal(writeSettleMsFromEnv('0'), 0)
+  const original = console.warn
+  const warnings: string[] = []
+  console.warn = (message: string) => { warnings.push(message) }
+  try {
+    for (const value of ['-1', '1.5', '', 'abc']) assert.equal(writeSettleMsFromEnv(value), 150)
+    assert.equal(warnings.length, 4)
+  } finally { console.warn = original }
 })

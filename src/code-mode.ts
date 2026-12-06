@@ -158,7 +158,7 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
           const op = ops.find(item => item.name === name);
           return op ? `${declarationFor(op)}\n/* ${op.description.replace(/\*\//g, '* /')} */` : `// unknown operation: ${String(name)}`;
         }).join('\n\n');
-        return { content: [{ type: 'text' as const, text: output }] };
+        return { content: [{ type: 'text' as const, text: '// Run independent reads together with Promise.all; keep writes to one project sequential.\n' + output }] };
       }
       const pageSize = Math.max(1, Math.min(25, Math.floor(Number(limit) || (Number(limit) === 0 ? 1 : 8))));
       const start = Math.max(0, Math.floor(Number(offset) || 0));
@@ -167,7 +167,7 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
       if (matches.length === 0 && all.length > 0) return { content: [{ type: 'text' as const, text: `No more matches: "${String(query)}" has ${all.length}, offset ${start} is past the end.` }] };
       if (matches.length === 0) return { content: [{ type: 'text' as const, text: `No operations match "${String(query)}". ${ops.length} operations are available; try broader keywords.` }] };
       const more = all.length - start - matches.length;
-      return { content: [{ type: 'text' as const, text: matches.map((op, index) => index < 3 ? declarationFor(op) : `// ${op.name}: ${summarizeDescription(op.description, 80)}${op.readOnly ? '' : ' [write]'}`).join('\n\n') + (matches.length > 3 ? '\n// Call search with detail: ["operationName"] for full signatures.' : '') + (more > 0 ? `\n// ${more} more matches: call search again with offset: ${start + matches.length}` : '') }] };
+      return { content: [{ type: 'text' as const, text: '// Run independent reads together with Promise.all; keep writes to one project sequential.\n' + matches.map((op, index) => index < 3 ? declarationFor(op) : `// ${op.name}: ${summarizeDescription(op.description, 80)}${op.readOnly ? '' : ' [write]'}`).join('\n\n') + (matches.length > 3 ? '\n// Call search with detail: ["operationName"] for full signatures.' : '') + (more > 0 ? `\n// ${more} more matches: call search again with offset: ${start + matches.length}` : '') }] };
     },
   };
   const execute: VirtualTool = {
