@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.1
 
 - Faster reads and writes through shorter default delays.
 - Configure the delay after writes with `MCP_WRITE_SETTLE_MS`.
