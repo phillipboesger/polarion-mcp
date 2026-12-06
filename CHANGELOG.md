@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Code Mode scripts default to 60 seconds; `MCP_CODE_TIMEOUT_MS` can set a limit up to 600000 ms. Timeout errors suggest splitting long jobs.
+- Polarion refusals show the HTTP status and the server's detail in plain language.
+
 ## 1.9.1
 
 - Faster reads and writes through shorter default delays.

@@ -28,6 +28,7 @@ test('infinite loop times out and the next run still works', async () => {
   const result = await run('while (true) {}', {}, { timeoutMs: 300 });
   assert.equal(result.ok, false);
   assert.match(result.error!.message, /timed out/i);
+  assert.match(result.error!.message, /MCP_CODE_TIMEOUT_MS.*split.*smaller scripts/i);
   assert.equal((await run('return 7;')).value, 7);
 });
 

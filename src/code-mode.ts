@@ -1,5 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { runInSandbox, type HostFunction, type SandboxLimits } from './code-sandbox.js';
+import { DEFAULT_SANDBOX_LIMITS, runInSandbox, type HostFunction, type SandboxLimits } from './code-sandbox.js';
 import { sanitizeInputSchema } from './utils.js';
 import type { VirtualTool } from './virtual-tools.js';
 
@@ -172,7 +172,7 @@ export function codeModeTools(ops: readonly SdkOperation[], config: CodeModeConf
   };
   const execute: VirtualTool = {
     name: 'execute', title: 'Run Polarion script', toolset: 'composites', dryRunSafe: true,
-    description: `Run JavaScript in an isolated sandbox. The only API is \`polarion.<operation>(args)\` (see \`search\`) and console.log. The code is the body of an async function: use await, return a JSON value. Limits: ${Math.round((config.limits?.timeoutMs ?? 30_000) / 1000)} s, ${config.maxWriteCalls} write calls. With dry_run: true every write is previewed, not performed.${writeNote}`,
+    description: `Run JavaScript in an isolated sandbox. The only API is \`polarion.<operation>(args)\` (see \`search\`) and console.log. The code is the body of an async function: use await, return a JSON value. Limits: ${Math.round((config.limits?.timeoutMs ?? DEFAULT_SANDBOX_LIMITS.timeoutMs) / 1000)} s, ${config.maxWriteCalls} write calls. With dry_run: true every write is previewed, not performed.${writeNote}`,
     inputSchema: { type: 'object', properties: { code: { type: 'string', description: 'Body of an async function, e.g. const r = await polarion.getProjects({}); return r.data.length;' }, dry_run: { type: 'boolean', description: 'Preview all writes without performing them.' } }, required: ['code'] },
     annotations: { readOnlyHint: !config.writes, destructiveHint: config.writes, openWorldHint: true },
     handler: (args, ctx) => ctx.callTool

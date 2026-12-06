@@ -49,6 +49,20 @@ test('code mode lists only search and execute', async () => {
   })
 })
 
+test('timeout configuration validates the environment, respects overrides, and refreshes the catalog', async () => {
+  for (const [value, seconds] of [['90000', 90], ['600000', 600], ['0', 60], ['600001', 60], ['1.5', 60], ['-1', 60], ['abc', 60], ['', 60]] as const) {
+    await withCodeMode({ env: { MCP_CODE_TIMEOUT_MS: value } }, async client => {
+      assert.match((await client.listTools()).tools.find(t => t.name === 'execute')!.description!, new RegExp(`Limits: ${seconds} s`))
+    })
+  }
+  await withCodeMode({ env: { MCP_CODE_TIMEOUT_MS: '90000' }, codeModeLimits: { timeoutMs: 120000 } }, async client => {
+    assert.match((await client.listTools()).tools.find(t => t.name === 'execute')!.description!, /Limits: 120 s/)
+  })
+  await withCodeMode({ env: { MCP_CODE_TIMEOUT_MS: '100' } }, async client => {
+    assert.match(text(await run(client, 'while (true) {}')), /timed out.*MCP_CODE_TIMEOUT_MS.*smaller scripts/i)
+  })
+})
+
 test('invalid MCP_MODE message names code', () => {
   const saved = process.env.MCP_MODE
   process.env.MCP_MODE = 'bogus'

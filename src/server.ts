@@ -640,7 +640,10 @@ const LIST_CACHE_HINTS: ServerOptions['cacheHints'] = {
 export function createPolarionServer(options: PolarionServerOptions = {}): Server {
   const logger: PipelineLogger = options.logger ?? createLogger({ format: options.logFormat, level: options.logLevel });
   registerCompositeTools();
-  const catalogKey = JSON.stringify({ registry: virtualToolRevision(), mode: process.env.MCP_MODE, readOnly: process.env.MCP_READ_ONLY, tools: process.env.MCP_TOOLS, filterReadOnly: options.filter?.readOnly, filterAllow: options.filter?.allow ? [...options.filter.allow].sort() : null, limits: options.codeModeLimits });
+  const rawTimeout = process.env.MCP_CODE_TIMEOUT_MS;
+  const timeout = rawTimeout && /^\d+$/.test(rawTimeout) ? Number(rawTimeout) : 0;
+  const limits = { ...(timeout > 0 && timeout <= 600_000 ? { timeoutMs: timeout } : {}), ...options.codeModeLimits };
+  const catalogKey = JSON.stringify({ registry: virtualToolRevision(), mode: process.env.MCP_MODE, readOnly: process.env.MCP_READ_ONLY, tools: process.env.MCP_TOOLS, filterReadOnly: options.filter?.readOnly, filterAllow: options.filter?.allow ? [...options.filter.allow].sort() : null, limits });
   let catalog = catalogCache.get(catalogKey);
   if (!catalog) {
     const deploymentFilter = parseToolFilter(process.env);
@@ -658,7 +661,7 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
     const codeConfig: CodeModeConfig = {
       writes: [...clientTools.values()].some(tool => tool.annotations?.readOnlyHint !== true) || composites.some(tool => tool.annotations?.readOnlyHint !== true),
       maxWriteCalls: 20,
-      limits: options.codeModeLimits,
+      limits,
     };
     const codeOps = mode === 'code'
       ? buildSdk(clientTools, composites, codeConfig, name => toolsetsForDefinition(clientTools.get(name)!)[0] ?? 'other', def => sanitizeInputSchema(withVerifyProperty(def as never)))

@@ -38,7 +38,7 @@ test('multipart error reports part names and sizes without file contents', async
     const result = await executeApiTool('postWorkItemAttachments', toolDefinitionMap.get('postWorkItemAttachments')!, { projectId: 'P', workItemId: 'W', requestBody: body }, securitySchemes, { minIntervalMs: 0, maxRetries: 0, httpClient: async config => { throw new AxiosError('failed', '400', config as never, undefined, { status: 400, statusText: 'Bad Request', headers: {}, data: '', config: config as never }); } });
     assert.equal(result.isError, true);
     const text = (result.content[0] as { text: string }).text;
-    assert.equal(text, 'API Error: Status 400 (Bad Request). No response body received. Method: POST; path template: /projects/{projectId}/workitems/{workItemId}/attachments; content-type: multipart/form-data; multipart parts: resource: present, files: [{"fileName":"a.txt","size":5,"mimeType":"text/plain"}]');
+    assert.equal(text, 'Polarion refused the request (HTTP 400). No response body received. Method: POST; path template: /projects/{projectId}/workitems/{workItemId}/attachments; content-type: multipart/form-data; multipart parts: resource: present, files: [{"fileName":"a.txt","size":5,"mimeType":"text/plain"}]');
     assert.doesNotMatch(text, /hello|aGVsbG8=/);
   } finally { if (old === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = old; }
 });
