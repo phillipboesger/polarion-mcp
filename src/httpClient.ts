@@ -19,6 +19,8 @@ export const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 
 /** ~3 req/s, matching Polarion's low burst tolerance observed in production. */
 const DEFAULT_MIN_REQUEST_INTERVAL_MS = 350;
+const DEFAULT_READ_INTERVAL_MS = 75;
+const READ_METHODS = new Set(['get', 'head', 'options']);
 const DEFAULT_MAX_RETRIES = 2;
 const DEFAULT_INITIAL_BACKOFF_MS = 1000;
 /**
@@ -29,7 +31,15 @@ const DEFAULT_INITIAL_BACKOFF_MS = 1000;
  * request (reads included); this only applies once, after a mutating
  * request succeeds.
  */
-const DEFAULT_POST_MUTATION_DELAY_MS = 1500;
+const DEFAULT_POST_MUTATION_DELAY_MS = 150;
+
+export function writeSettleMsFromEnv(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_POST_MUTATION_DELAY_MS;
+  const parsed = Number(value);
+  if (value.trim() && /^\d+$/.test(value.trim()) && Number.isSafeInteger(parsed)) return parsed;
+  console.warn('[WARN] Invalid MCP_WRITE_SETTLE_MS; using default 150 ms.');
+  return DEFAULT_POST_MUTATION_DELAY_MS;
+}
 /** Upper bound for one request, so a hung Polarion cannot hang a tool call forever. */
 const DEFAULT_TIMEOUT_MS = 120_000;
 /** Methods that may be resent after a 5xx: repeating them has the same effect. */
@@ -115,13 +125,12 @@ export async function sendWithRetry(
     httpClient = axios,
     maxRetries = DEFAULT_MAX_RETRIES,
     initialBackoffMs = DEFAULT_INITIAL_BACKOFF_MS,
-    minIntervalMs = DEFAULT_MIN_REQUEST_INTERVAL_MS,
-    postMutationDelayMs = DEFAULT_POST_MUTATION_DELAY_MS,
+    postMutationDelayMs = writeSettleMsFromEnv(process.env.MCP_WRITE_SETTLE_MS),
     signal,
   } = opts;
   signal?.throwIfAborted();
-  await paceRequest(minIntervalMs);
   const method = String(config.method ?? 'get').toLowerCase();
+  await paceRequest(opts.minIntervalMs ?? (READ_METHODS.has(method) ? DEFAULT_READ_INTERVAL_MS : DEFAULT_MIN_REQUEST_INTERVAL_MS));
   if (MUTATING_METHODS.has(method) && !mayHaveSucceeded) opts.beforeMutatingSend?.();
   try {
     const response = await httpClient({ timeout: DEFAULT_TIMEOUT_MS, ...(signal ? { signal } : {}), ...config });

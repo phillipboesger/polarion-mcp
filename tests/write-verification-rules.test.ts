@@ -378,3 +378,15 @@ test('only clearly different values of the same simple kind are a mismatch', () 
   assert.equal(compareAttribute('f', 'Alpha', 'alpha'), 'uncertain');
   assert.equal(compareAttribute('f', ['a', 'b'], ['a']), 'uncertain');
 });
+
+test('read-back retries differing sent fields once and uses the second result', async () => {
+  const { verifyTargets } = await import('../src/write-verification.js');
+  for (const second of ['expected', 'wrong']) {
+    let reads = 0;
+    let waits = 0;
+    const result = await verifyTargets([{ label: '', attributes: { title: 'expected' } }], async () => ({ title: ++reads === 1 ? 'wrong' : second }), 10, async () => { waits++; });
+    assert.equal(result.status, second === 'expected' ? 'verified' : 'mismatch');
+    assert.equal(reads, 2);
+    assert.equal(waits, 1);
+  }
+});

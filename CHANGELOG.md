@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Faster reads and writes through shorter default delays.
+- Configure the delay after writes with `MCP_WRITE_SETTLE_MS`.
+- Retry a differing read-back once before reporting write verification.
+
 ## 1.9.0
 
 - Code Mode search and execution results are more compact: scripts no longer receive the `self`, `related`, `first`, `prev` and `last` links, and only the first three search matches carry signatures. The status transition helper ranks higher for status queries.

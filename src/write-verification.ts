@@ -254,6 +254,7 @@ export async function verifyTargets(
   targets: readonly VerifyTarget[],
   read: (target: VerifyTarget) => Promise<Record<string, unknown>>,
   maxItems: number,
+  retryDelay?: () => Promise<void>,
 ): Promise<WriteVerification> {
   const mismatches: VerificationFinding[] = [];
   const uncertain: VerificationFinding[] = [];
@@ -273,6 +274,10 @@ export async function verifyTargets(
     let actual: Record<string, unknown>;
     try { actual = await read(target); }
     catch (error) { skip(target, `Read-back failed: ${error instanceof Error ? error.message : 'unknown error'}`); continue; }
+    if (retryDelay && sent.some(([field, value]) => compareAttribute(field, value, actual[field]) !== 'verified')) {
+      try { await retryDelay(); actual = await read(target); }
+      catch (error) { skip(target, `Read-back failed: ${error instanceof Error ? error.message : 'unknown error'}`); continue; }
+    }
     checked++;
     if (target.workflowAction) {
       const actualStatus = unwrap(actual.status);

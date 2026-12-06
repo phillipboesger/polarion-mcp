@@ -1060,7 +1060,7 @@ export async function executeApiTool(
             return { label: id, url: `${requestUrl}/${encodeSegment(id.split('/').at(-1) ?? '')}`, attributes: item?.attributes, hasRelationships: Boolean(item?.relationships) };
           });
         }
-        verification = targets?.length ? await verifyTargets(targets, read, limits.verifyMaxItems ?? DEFAULT_VERIFY_MAX_ITEMS) : skipped(unavailable ?? 'No resources to verify.');
+        verification = targets?.length ? await verifyTargets(targets, read, limits.verifyMaxItems ?? DEFAULT_VERIFY_MAX_ITEMS, () => new Promise(resolve => setTimeout(resolve, 1500))) : skipped(unavailable ?? 'No resources to verify.');
       }
     }
 
