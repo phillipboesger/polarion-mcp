@@ -19,13 +19,14 @@ export interface SandboxLimits {
   maxResultBytes: number;
 }
 export const DEFAULT_SANDBOX_LIMITS: SandboxLimits = {
-  timeoutMs: 30_000,
+  timeoutMs: 60_000,
   memoryBytes: 64 * 1024 * 1024,
   maxStackBytes: 512 * 1024,
   maxHostCalls: 100,
   maxLogBytes: 8 * 1024,
   maxResultBytes: 256 * 1024,
 };
+const TIMEOUT_MESSAGE = 'Execution timed out. Increase MCP_CODE_TIMEOUT_MS or split a long job into smaller scripts.';
 export type HostFunction = (args: unknown) => Promise<unknown>;
 export interface SandboxResult {
   ok: boolean;
@@ -155,7 +156,7 @@ export async function runInSandbox(
       return __value === undefined ? '' : __ser(__value);
     })()`;
     const started = vm.evalCode(wrapped, 'sandbox.js');
-    if (started.error) { result.error = { message: dumpError(vm, started.error) }; started.error.dispose(); return result; }
+    if (started.error) { const message = dumpError(vm, started.error); result.error = { message: /interrupted/i.test(message) ? TIMEOUT_MESSAGE : message }; started.error.dispose(); return result; }
 
     let settled: { error?: string; text?: string } | undefined;
     const promiseHandle = started.value;
@@ -169,7 +170,7 @@ export async function runInSandbox(
     });
     promiseHandle.dispose();
 
-    const abortError = (): string | undefined => opts.signal?.aborted ? 'Execution aborted' : Date.now() > deadline + (opts.pause?.elapsed ?? 0) ? 'Execution timed out' : undefined;
+    const abortError = (): string | undefined => opts.signal?.aborted ? 'Execution aborted' : Date.now() > deadline + (opts.pause?.elapsed ?? 0) ? TIMEOUT_MESSAGE : undefined;
     while (!settled) {
       await opts.pause?.wait();
       const stop = abortError();
@@ -179,9 +180,9 @@ export async function runInSandbox(
       if (!settled) await new Promise(resolve => setImmediate(resolve));
     }
 
-    if (settled.error === undefined && Date.now() > deadline + (opts.pause?.elapsed ?? 0)) settled = { error: 'Execution timed out' };
+    if (settled.error === undefined && Date.now() > deadline + (opts.pause?.elapsed ?? 0)) settled = { error: TIMEOUT_MESSAGE };
     if (settled.error !== undefined) {
-      result.error = { message: /interrupted/i.test(settled.error) ? 'Execution timed out' : settled.error };
+      result.error = { message: /interrupted/i.test(settled.error) ? TIMEOUT_MESSAGE : settled.error };
     } else {
       const text = settled.text ?? '';
       if (text.length > limits.maxResultBytes) {

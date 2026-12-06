@@ -278,7 +278,7 @@ export function formatApiError(error: AxiosError): string {
 
   if (error.response) {
     // Server responded with an error status
-    message = `API Error: Status ${error.response.status} (${error.response.statusText || 'Status text not available'}). `;
+    message = `Polarion refused the request (HTTP ${error.response.status}). `;
     const responseData = decodeBufferBody(error.response.data);
     // Long enough for every error of a bulk write; a raw body is cut shorter.
     const MAX_DETAIL_LEN = 2000;
@@ -288,7 +288,7 @@ export function formatApiError(error: AxiosError): string {
     if (jsonApiDetail) {
       // Polarion's actual error shape ({errors:[{status,title,detail}]}) --
       // surface the real detail instead of a truncated raw JSON dump.
-      message += `Detail: ${jsonApiDetail.substring(0, MAX_DETAIL_LEN)}${jsonApiDetail.length > MAX_DETAIL_LEN ? '...' : ''}`;
+      message += `${jsonApiDetail.substring(0, MAX_DETAIL_LEN)}${jsonApiDetail.length > MAX_DETAIL_LEN ? '...' : ''}`;
     }
     else if (typeof responseData === 'string' && responseData.length > 0) {
       // Truncate long error messages

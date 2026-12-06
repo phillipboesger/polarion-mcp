@@ -68,7 +68,7 @@ test("formatApiError renders response, network, and setup failures", () => {
     message: "bad config",
   } as any
 
-  assert.match(formatApiError(responseError), /Status 404/)
+  assert.match(formatApiError(responseError), /HTTP 404/)
   assert.match(formatApiError(responseError), /missing/)
   assert.equal(formatApiError(networkError), "API Network Error: No response received from server. (Code: ECONNRESET)")
   assert.equal(formatApiError(setupError), "API request failed.API Request Setup Error: bad config")
@@ -100,7 +100,7 @@ test("formatApiError prefers the JSON:API error detail over a raw JSON dump", ()
   } as any
 
   const message = formatApiError(responseError)
-  assert.match(message, /Detail: Not Found: Work item 'X-1' not found/)
+  assert.equal(message, "Polarion refused the request (HTTP 404). Not Found: Work item 'X-1' not found")
   assert.doesNotMatch(message, /"errors":/, "should not fall back to the raw JSON dump when a JSON:API detail was found")
 })
 
@@ -249,7 +249,7 @@ test("extractJsonApiErrorDetail names the failing part of the request", () => {
 test("formatApiError explains a 403 on /user as an endpoint scope limit, not a failed login", () => {
   const error = { response: { status: 403, statusText: "Forbidden", data: {} }, config: { url: "/polarion/rest/v1/user" }, message: "x" } as any
   const message = formatApiError(error)
-  assert.match(message, /Status 403/)
+  assert.match(message, /HTTP 403/)
   assert.match(message, /denied GET \/user/)
   assert.match(message, /getProject with a known projectId/)
   assert.doesNotMatch(message, /rejected the token/)
@@ -278,7 +278,7 @@ test("formatApiError decodes an error body that arrived as bytes (file downloads
   const error = new AxiosError("fail", "ERR_BAD_REQUEST", undefined, undefined, {
     status: 404, statusText: "Not Found", headers: {}, config: {} as any, data: body,
   })
-  assert.match(formatApiError(error), /Detail: Attachment not found/)
+  assert.match(formatApiError(error), /HTTP 404\). Attachment not found/)
 })
 
 test("formatApiError keeps up to 2000 characters of JSON:API detail", () => {
