@@ -1,0 +1,152 @@
+name: Auto release
+
+# Production dependency updates (Dependabot, daily) are tested and merged by the
+# Dependabot auto-merge workflow. This workflow turns them into a patch release:
+#   1. a push to main that changed package-lock.json prepares a "chore: release"
+#      PR (version, docs pins, changelog) with auto-merge, if a production
+#      dependency changed since the last tag;
+#   2. when that PR is merged, the tag is pushed, which starts the Release,
+#      Docker, MCP Registry and Python workflows.
+# Both steps use RELEASE_TOKEN (a fine-grained PAT): events created with the
+# default GITHUB_TOKEN do not start other workflows, so the PR would never get
+# its required checks and the tag would never publish. Without the secret the
+# workflow does nothing.
+
+on:
+  push:
+    branches: [main]
+    paths: [package-lock.json]
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare release PR
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    steps:
+      - name: Require RELEASE_TOKEN
+        id: gate
+        run: |
+          if [ -z "${RELEASE_TOKEN}" ]; then
+            echo "::notice::RELEASE_TOKEN is not set, automatic releases are off"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Set up Node.js
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - name: Decide whether a release is due
+        id: plan
+        if: steps.gate.outputs.enabled == 'true'
+        run: node scripts/auto-release.mjs --check >> "$GITHUB_OUTPUT"
+
+      - name: Report decision
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          RELEASE: ${{ steps.plan.outputs.release }}
+          REASON: ${{ steps.plan.outputs.reason }}
+        run: |
+          echo "::notice::auto release=${RELEASE}: ${REASON}"
+
+      - name: Skip while a release PR is open
+        id: open
+        if: steps.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          count="$(gh pr list --label auto-release --state open --json number --jq 'length')"
+          echo "count=${count}" >> "$GITHUB_OUTPUT"
+          if [ "${count}" != "0" ]; then echo "::notice::an auto-release PR is already open"; fi
+
+      - name: Install dependencies
+        if: steps.plan.outputs.release == 'true' && steps.open.outputs.count == '0'
+        run: npm ci --ignore-scripts
+
+      - name: Prepare release
+        if: steps.plan.outputs.release == 'true' && steps.open.outputs.count == '0'
+        run: node scripts/auto-release.mjs >/dev/null
+
+      - name: Check docs
+        if: steps.plan.outputs.release == 'true' && steps.open.outputs.count == '0'
+        run: npm run check:docs:strict
+
+      - name: Open release PR with auto-merge
+        if: steps.plan.outputs.release == 'true' && steps.open.outputs.count == '0'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "chore/release-${VERSION}"
+          git add -A
+          git commit -m "chore: release ${VERSION}"
+          git push origin "chore/release-${VERSION}"
+          gh label create auto-release --color 0e8a16 --description "Automatic dependency release" 2>/dev/null || true
+          gh pr create --base main --head "chore/release-${VERSION}" \
+            --title "chore: release ${VERSION}" \
+            --label auto-release \
+            --body "Automatic release for production dependency updates. Merges once every required check passes; the tag is pushed after the merge."
+          gh pr merge "chore/release-${VERSION}" --auto --squash
+
+  tag:
+    name: Tag merged release
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      contains(github.event.pull_request.labels.*.name, 'auto-release')
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    steps:
+      - name: Require RELEASE_TOKEN
+        run: |
+          test -n "${RELEASE_TOKEN}" || { echo "::error::RELEASE_TOKEN is not set, cannot push the tag"; exit 1; }
+
+      - name: Checkout merge commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Push tag
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          case "${VERSION}" in *[!0-9.]*|"") echo "::error::unexpected version ${VERSION}"; exit 1 ;; esac
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+            echo "::notice::tag v${VERSION} already exists"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v${VERSION}" -m "v${VERSION}"
+          git push origin "v${VERSION}"
