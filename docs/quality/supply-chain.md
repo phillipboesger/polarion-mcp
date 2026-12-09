@@ -18,3 +18,5 @@ gh attestation verify polarion-mcp-vVERSION.zip --repo OWNER/REPOSITORY
 ```
 
 Substitute the repository, version, and image digest from the release.
+
+The npm package ships `npm-shrinkwrap.json` (copied from `package-lock.json` when packing), so registry installs get the tested dependency tree. Use `npm audit signatures` to verify provenance.
