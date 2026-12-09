@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The npm package now ships `npm-shrinkwrap.json`, so `npm install polarion-mcp` and `npx` install exactly the dependency tree that CI tested and audited instead of resolving it fresh.
+
 ## 1.9.3
 
 - Release assets again include `polarion-mcp-vX.Y.Z.zip` (with `package-lock.json`, so `npm ci` and `npm audit` work for operators who install without a container), next to the `.mcpb`. Both are attested.

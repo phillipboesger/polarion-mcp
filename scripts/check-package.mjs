@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,16 @@ try {
   const entryPoint = path.join(installedPackagePath, installedPackage.bin['polarion-mcp']);
   const source = readFileSync(entryPoint, 'utf8');
   assert.match(source, /^#!\/usr\/bin\/env node\r?\n/, 'published entry point must have a Node shebang');
+
+  // The tarball pins the tested dependency tree for registry installs:
+  // npm-shrinkwrap.json (copied from package-lock.json by prepack) must ship.
+  // A local tarball install ignores it, so only its presence is checked here.
+  assert.equal(
+    readFileSync(path.join(installedPackagePath, 'npm-shrinkwrap.json'), 'utf8'),
+    readFileSync(path.join(root, 'package-lock.json'), 'utf8'),
+    'published package must ship npm-shrinkwrap.json identical to package-lock.json',
+  );
+  assert.ok(!existsSync(path.join(root, 'npm-shrinkwrap.json')), 'postpack must remove npm-shrinkwrap.json from the checkout');
 
   // The bundled plugin skills ship with the package and the server advertises them.
   const skillNames = readdirSync(path.join(root, 'plugin', 'skills'))

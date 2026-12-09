@@ -81,3 +81,6 @@ __pycache__/
 # Documentation browser checks
 test-results/
 playwright-report/
+
+# Written by prepack (scripts/shrinkwrap.mjs) from package-lock.json
+npm-shrinkwrap.json
