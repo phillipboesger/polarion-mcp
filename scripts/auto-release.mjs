@@ -13,8 +13,7 @@
  * Prints key=value lines (GITHUB_OUTPUT format): release, reason, version.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import {
   addChangelogEntry,
   changelogEntry,
@@ -57,17 +56,11 @@ run('npm', ['version', version, '--no-git-tag-version']);
 run('npm', ['run', 'docs:clients']);
 
 // Docs pin the released version (image tags, npx examples): move every pin.
-const skipDirs = new Set(['node_modules', '.git', 'build', 'build-tests']);
 const pinned = new RegExp(current.replaceAll('.', '\\.'), 'g');
-for (const root of ['docs', 'README.md']) walk(root);
-function walk(entry) {
-  if (statSync(entry).isDirectory()) {
-    for (const name of readdirSync(entry)) if (!skipDirs.has(name)) walk(path.join(entry, name));
-  } else if (/\.(md|json|ya?ml)$/.test(entry)) {
-    const text = readFileSync(entry, 'utf8');
-    if (pinned.test(text)) writeFileSync(entry, text.replace(pinned, version));
-    pinned.lastIndex = 0;
-  }
+for (const file of run('git', ['ls-files', 'docs', 'README.md']).split('\n')) {
+  if (!/\.(md|json|ya?ml)$/.test(file)) continue;
+  const text = readFileSync(file, 'utf8');
+  if (text.includes(current)) writeFileSync(file, text.replace(pinned, version));
 }
 
 writeFileSync('CHANGELOG.md', addChangelogEntry(changelog, changelogEntry(version, changes)));
