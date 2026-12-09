@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.3
+
+- Release assets again include `polarion-mcp-vX.Y.Z.zip` (with `package-lock.json`, so `npm ci` and `npm audit` work for operators who install without a container), next to the `.mcpb`. Both are attested.
+
 ## 1.9.2
 
 - Code Mode scripts default to 60 seconds; `MCP_CODE_TIMEOUT_MS` can set a limit up to 600000 ms. Timeout errors suggest splitting long jobs.
