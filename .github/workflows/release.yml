@@ -130,7 +130,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: ${{ steps.mcpb.outputs.bundle }}
+          subject-path: |
+            ${{ steps.mcpb.outputs.bundle }}
+            ${{ steps.pack.outputs.zip }}
 
       - name: Publish to npm
         if: startsWith(github.ref, 'refs/tags/v')
@@ -151,9 +153,9 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" --clobber
+            gh release upload "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" \
+            gh release create "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" \
               --title "${GITHUB_REF_NAME}" \
               --generate-notes
           fi
