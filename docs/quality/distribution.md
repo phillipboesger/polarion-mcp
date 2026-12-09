@@ -26,8 +26,12 @@ The VS Code link uses the `vscode:mcp/install?` handler. The Cursor link uses `c
 
 `server.json` declares both the npm package and the existing OCI image. Its package versions must match `package.json`; `npm test` checks the metadata and required environment variables.
 
+## Release ZIP
+
+Each version-tag release also carries `polarion-mcp-vVERSION.zip` (build, `package.json`, `package-lock.json`, `sdk/`, plugin skills). Server operators install from it with `npm ci --omit=dev`; the `.mcpb` has no lockfile, so `npm ci` and `npm audit` cannot run on it. The workflow installs and starts the ZIP before uploading it.
+
 ## Claude Desktop Extension
 
-The MCPB manifest is `mcpb/manifest.json`. On a version-tag release, GitHub Actions stages the built server with production dependencies, runs `npx --yes @anthropic-ai/mcpb pack`, and uploads the `.mcpb` file as the only release asset. The manifest prompts for the REST API URL and a sensitive PAT.
+The MCPB manifest is `mcpb/manifest.json`. On a version-tag release, GitHub Actions stages the built server with production dependencies, runs `npx --yes @anthropic-ai/mcpb pack`, and uploads the `.mcpb` file as a release asset. The manifest prompts for the REST API URL and a sensitive PAT.
 
 On a version-tag release the workflow publishes to npm with provenance, but only when the repository secret `NPM_TOKEN` (an npm automation token with publish rights) is set. Without the secret the step is skipped and the rest of the release is unaffected.

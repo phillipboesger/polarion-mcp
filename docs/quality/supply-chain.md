@@ -14,6 +14,7 @@ Verify an artifact attestation:
 
 ```sh
 gh attestation verify polarion-mcp-vVERSION.mcpb --repo OWNER/REPOSITORY
+gh attestation verify polarion-mcp-vVERSION.zip --repo OWNER/REPOSITORY
 ```
 
 Substitute the repository, version, and image digest from the release.
