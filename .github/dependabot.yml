@@ -34,6 +34,12 @@ updates:
     directory: "/"
     schedule:
       interval: daily
+    ignore:
+      # Odd Node majors (23, 25) are short-lived and end of life within months;
+      # Dependabot offers them because the tag is "latest". Move the base image
+      # between LTS lines (22, 24, 26) deliberately, together with the CI matrix.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-minor-patch:
         update-types:

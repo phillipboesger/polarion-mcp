@@ -28,7 +28,7 @@ The VS Code link uses the `vscode:mcp/install?` handler. The Cursor link uses `c
 
 ## Automatic dependency releases
 
-Dependabot checks npm, GitHub Actions and the Docker base image daily. Minor and patch updates merge automatically once every required check passes; major updates stay manual. When a production dependency changed since the last tag, `.github/workflows/auto-release.yml` opens a `chore: release` PR (patch bump, pinned versions in the docs, changelog entry) that auto-merges on green checks, and pushes the tag after the merge. The tag starts the Release, Docker, MCP Registry and Python workflows as usual.
+Dependabot checks npm, GitHub Actions and the Docker base image daily. Minor and patch updates merge automatically once every required check passes; major updates stay manual. When a production dependency changed since the last tag, `.github/workflows/auto-release.yml` opens a `chore: release` PR (patch bump, pinned versions in the docs, changelog entry) that auto-merges on green checks, and pushes the tag after the merge. The tag starts the Release, Docker, MCP Registry and Python workflows as usual. `.github/workflows/release-watchdog.yml` checks the newest tag every 30 minutes: it reruns failed publishing jobs (for example during a Sigstore outage), opens an issue labelled `release-failure` when a rerun fails again, and closes it when every workflow is green.
 
 - Dev-only updates never release.
 - Notes waiting under `## Unreleased` in `CHANGELOG.md` ship with the automatic release: whatever is on `main` gets released.

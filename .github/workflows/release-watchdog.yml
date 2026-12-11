@@ -1,0 +1,33 @@
+name: Release watchdog
+
+# Retries failed publishing workflows of the newest tag (for example during a
+# Sigstore outage) and opens an issue when a retry fails again, so an automatic
+# release never stays half published unnoticed. See docs/quality/distribution.md.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+concurrency:
+  group: release-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Check the newest release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-watchdog.mjs
