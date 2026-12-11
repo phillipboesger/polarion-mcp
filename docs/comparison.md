@@ -40,3 +40,25 @@ In live runs, mean context tokens read across model calls totaled 1,951,829 for 
 - The built-in server needs no deployment; this one does. For a quick start on 2612, that is a real advantage for the built-in server.
 - Polarion 2612 is an early-access release. This server's live checks run against 2612.
 - Code Mode runs model-written code in a sandbox. Clients that ask per tool call will ask before `execute`; `MCP_MODE=full` remains available.
+
+## Other community servers
+
+Besides the built-in server, several community MCP servers target Polarion. The facts below come from each project's own README or repository page as of December 2026; none were verified against a running instance.
+
+| Project | Platform | Known for |
+|---|---|---|
+| [devemberx/mcp-server-polarion](https://github.com/devemberx/mcp-server-polarion) | Python, stdio | Read and write across documents, work items, test runs, links and comments; `dry_run` on every write, pre-write guards, a client-side rate cap |
+| [peakflames/PolarionMcpServers](https://github.com/peakflames/PolarionMcpServers) | C#, stdio and Streamable HTTP | Read-only work item and document access; optional OAuth 2.1 bearer authentication with per-caller RBAC and an opt-in read-only SQL tool |
+| [trosinde/polarion-mcp](https://github.com/trosinde/polarion-mcp) | C#, Windows | Requirement reads; per-tool permissions, per-change approval, undo and an activity log |
+| [redhat-community-ai-tools/polarion-mcp-server](https://github.com/redhat-community-ai-tools/polarion-mcp-server) | Python | Test case management, test run tracking, JUnit import and spreadsheet integration |
+| Built-in Polarion 2612 server (Siemens) | Inside Polarion | Early Access; free until early 2027 and then a separate license, per Siemens announcements (not verified against Siemens documentation) |
+
+Where this server differs:
+
+- **Code Mode** keeps context cost low: two tools by default, with typed operations discovered through `search` instead of a large tool list in every conversation.
+- **OAuth for claude.ai and ChatGPT**, and both HTTP and stdio transports, so hosted clients can connect without a local install.
+- **Write safety**: `dry_run` previews, read-back verification, optional confirmation for destructive calls, and read-only mode.
+- **Bundled skills** over Skills over MCP (SEP-2640), so capable clients get task guides with no extra setup.
+- **Supply chain**: every release ships a CycloneDX SBOM and build provenance attestations.
+
+Each project has its own strengths; pick the one that fits your platform, transport and review needs. Nothing above is a claim about quality or completeness of the other projects.
