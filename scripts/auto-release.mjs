@@ -2,7 +2,8 @@
 /**
  * Prepares an automatic dependency release: when a production dependency changed
  * since the last tag, bump the patch version, pin the new version in the docs and
- * add a changelog entry. The workflow (.github/workflows/auto-release.yml) commits
+ * write the changelog section, including any "## Unreleased" notes.
+ * The workflow (.github/workflows/auto-release.yml) commits
  * the result to a branch and opens a PR that auto-merges once every required check
  * passes.
  *
@@ -14,13 +15,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import {
-  addChangelogEntry,
-  changelogEntry,
-  hasUnreleasedNotes,
-  nextPatch,
-  productionChanges,
-} from './lib/auto-release.mjs';
+import { nextPatch, productionChanges, releaseChangelog } from './lib/auto-release.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
@@ -40,7 +35,6 @@ const changes = productionChanges(oldLock, newLock);
 if (changes.length === 0) skip(`no production dependency changed since ${since}`);
 
 const changelog = readFileSync('CHANGELOG.md', 'utf8');
-if (hasUnreleasedNotes(changelog)) skip('CHANGELOG has unreleased notes: release manually so they ship deliberately');
 
 const current = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const taggedVersion = since.replace(/^v/, '');
@@ -63,4 +57,4 @@ for (const file of run('git', ['ls-files', 'docs', 'README.md']).split('\n')) {
   if (text.includes(current)) writeFileSync(file, text.replace(pinned, version));
 }
 
-writeFileSync('CHANGELOG.md', addChangelogEntry(changelog, changelogEntry(version, changes)));
+writeFileSync('CHANGELOG.md', releaseChangelog(changelog, version, changes));

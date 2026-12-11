@@ -40,25 +40,25 @@ export function nextPatch(version) {
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
 }
 
-/** True when CHANGELOG.md has an "## Unreleased" section with content: a manual release is pending. */
-export function hasUnreleasedNotes(changelog) {
-  const match = /^## Unreleased[ \t]*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(changelog);
-  return Boolean(match && match[1].trim());
-}
-
 const label = (change) => {
   if (change.from === null) return `${change.name} ${change.to} (new)`;
   if (change.to === null) return `${change.name} (removed)`;
   return `${change.name} ${change.from} -> ${change.to}`;
 };
 
-/** Changelog section for an automatic dependency release. */
-export function changelogEntry(version, changes) {
+/**
+ * Adds the release section for an automatic release. Notes waiting under
+ * "## Unreleased" are already merged and tested, so they ship with it: the
+ * heading becomes the version and the dependency list follows them.
+ */
+export function releaseChangelog(changelog, version, changes) {
   const shown = changes.slice(0, 15).map((change) => `- ${label(change)}`);
-  const more = changes.length > shown.length ? [`- and ${changes.length - shown.length} more`] : [];
-  return [`## ${version}`, '', 'Dependency updates (automatic release):', '', ...shown, ...more, '', ''].join('\n');
-}
+  if (changes.length > shown.length) shown.push(`- and ${changes.length - shown.length} more`);
+  const dependencies = ['Dependency updates (automatic release):', '', ...shown].join('\n');
 
-export function addChangelogEntry(changelog, entry) {
-  return changelog.replace(/^# Changelog\r?\n\r?\n/, (head) => `${head}${entry}`);
+  const unreleased = /^## Unreleased[ \t]*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(changelog);
+  const notes = unreleased?.[1].trim();
+  const section = `## ${version}\n\n${notes ? `${notes}\n\n` : ''}${dependencies}\n\n`;
+  if (unreleased) return changelog.replace(unreleased[0], () => section);
+  return changelog.replace(/^# Changelog\r?\n\r?\n/, (head) => `${head}${section}`);
 }

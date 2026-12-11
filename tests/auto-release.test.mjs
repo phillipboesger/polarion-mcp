@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  addChangelogEntry,
-  changelogEntry,
-  hasUnreleasedNotes,
-  nextPatch,
-  productionChanges,
-} from '../scripts/lib/auto-release.mjs';
+import { nextPatch, productionChanges, releaseChangelog } from '../scripts/lib/auto-release.mjs';
 
 const lock = (packages) => ({ packages: { '': { name: 'x' }, ...packages } });
 
@@ -47,19 +41,25 @@ test('nextPatch bumps the patch number and rejects anything else', () => {
   assert.throws(() => nextPatch('1.9.3-beta.1'));
 });
 
-test('unreleased notes are detected only when the section has content', () => {
-  assert.equal(hasUnreleasedNotes('# Changelog\n\n## 1.9.3\n\n- a\n'), false);
-  assert.equal(hasUnreleasedNotes('# Changelog\n\n## Unreleased\n\n## 1.9.3\n\n- a\n'), false);
-  assert.equal(hasUnreleasedNotes('# Changelog\n\n## Unreleased\n\n- new thing\n\n## 1.9.3\n'), true);
-  assert.equal(hasUnreleasedNotes('# Changelog\r\n\r\n## Unreleased\r\n\r\n- new thing\r\n'), true);
+const bump = [{ name: 'axios', from: '1.0.0', to: '1.0.1' }];
+
+test('release section goes first and keeps older sections', () => {
+  const result = releaseChangelog('# Changelog\n\n## 1.9.3\n\n- a\n', '1.9.4', bump);
+  assert.ok(result.startsWith('# Changelog\n\n## 1.9.4\n\nDependency updates'));
+  assert.ok(result.includes('- axios 1.0.0 -> 1.0.1\n\n## 1.9.3\n\n- a\n'));
 });
 
-test('changelog entry goes first, caps long lists and keeps older sections', () => {
+test('waiting Unreleased notes ship with the automatic release', () => {
+  for (const eol of ['\n', '\r\n']) {
+    const source = ['# Changelog', '', '## Unreleased', '', '- costs $1 and $&', '', '## 1.9.3', '', '- a', ''].join(eol);
+    const result = releaseChangelog(source, '1.9.4', bump);
+    assert.ok(!result.includes('Unreleased'));
+    assert.ok(result.includes('## 1.9.4\n\n- costs $1 and $&\n\nDependency updates'));
+    assert.ok(result.includes(`## 1.9.3${eol}`));
+  }
+});
+
+test('long dependency lists are capped', () => {
   const changes = Array.from({ length: 17 }, (_, i) => ({ name: `p${i}`, from: '1.0.0', to: '1.0.1' }));
-  const entry = changelogEntry('1.9.4', changes);
-  assert.match(entry, /^## 1\.9\.4\n\nDependency updates/);
-  assert.match(entry, /- and 2 more\n/);
-  const result = addChangelogEntry('# Changelog\n\n## 1.9.3\n\n- a\n', entry);
-  assert.ok(result.startsWith('# Changelog\n\n## 1.9.4\n'));
-  assert.ok(result.includes('## 1.9.3\n\n- a\n'));
+  assert.match(releaseChangelog('# Changelog\n\n', '1.9.4', changes), /- and 2 more\n/);
 });
