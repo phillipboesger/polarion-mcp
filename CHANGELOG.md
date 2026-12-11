@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.9.4
 
 - The npm package now ships `npm-shrinkwrap.json`, so `npm install polarion-mcp` and `npx` install exactly the dependency tree that CI tested and audited instead of resolving it fresh.
+
+Dependency updates (automatic release):
+
+- axios 1.21.1 -> 1.22.0
+- proxy-from-env (removed)
 
 ## 1.9.3
 

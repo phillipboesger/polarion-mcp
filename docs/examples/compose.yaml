@@ -1,6 +1,6 @@
 services:
   mcp:
-    image: ghcr.io/phillipboesger/polarion-mcp:1.9.3
+    image: ghcr.io/phillipboesger/polarion-mcp:1.9.4
     restart: unless-stopped
     environment:
       API_BASE_URL: https://YOUR-POLARION/polarion/rest/v1
