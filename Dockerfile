@@ -14,7 +14,7 @@
 #   NODE_TLS_REJECT_UNAUTHORIZED=0  disable SSL verification for self-signed certs
 
 # ── Builder ──────────────────────────────────────────────────────────────────
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -26,7 +26,7 @@ COPY scripts ./scripts
 RUN npm run build
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
-FROM node:22-alpine AS runtime
+FROM node:25-alpine AS runtime
 WORKDIR /app
 # Lets the MCP registry verify that server.json's name owns this image.
 LABEL io.modelcontextprotocol.server.name="io.github.phillipboesger/polarion-mcp"
