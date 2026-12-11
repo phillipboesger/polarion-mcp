@@ -6,7 +6,8 @@
 
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
@@ -14,8 +15,18 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { createPolarionServer } from "../src/server.js"
 import { bundledSkillsDir, loadBundledSkills } from "../src/skills.js"
 import { listPolarionResources } from "../src/polarion.js"
+import { toolDefinitionMap } from "../src/tools.js"
 
-const SKILL_URIS = ["skill://polarion-query-syntax/SKILL.md", "skill://requirement-authoring/SKILL.md", "skill://traceability-audit/SKILL.md"]
+const SKILL_URIS = [
+  "skill://polarion-query-syntax/SKILL.md",
+  "skill://requirement-authoring/SKILL.md",
+  "skill://traceability-audit/SKILL.md",
+  "skill://test-management/SKILL.md",
+  "skill://safe-writes/SKILL.md",
+  "skill://work-item-and-document-editing/SKILL.md",
+  "skill://workflow-actions-and-status/SKILL.md",
+  "skill://reporting-and-bulk-queries/SKILL.md",
+]
 
 /** Minimal raw JSON-RPC client side, so old-era requests need no client SDK. */
 async function rawSession(server: ReturnType<typeof createPolarionServer>, protocolVersion = "2025-06-18") {
@@ -47,11 +58,11 @@ async function rawSession(server: ReturnType<typeof createPolarionServer>, proto
   }
 }
 
-test("loadBundledSkills loads the three bundled plugin skills", async () => {
+test("loadBundledSkills loads the bundled plugin skills", async () => {
   const warnings: string[] = []
   const skills = await loadBundledSkills(message => warnings.push(message))
   assert.equal(warnings.length, 0)
-  assert.deepEqual(skills?.entries.map(entry => entry.uri).sort(), SKILL_URIS)
+  assert.deepEqual(skills?.entries.map(entry => entry.uri).sort(), SKILL_URIS.slice().sort())
 })
 
 test("a missing skills folder logs one warning and yields no catalog", async () => {
@@ -97,6 +108,57 @@ test("one broken skill is reported and the valid ones are still served", async (
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+// Argument and response-field names that appear backticked in skill bodies but
+// are not tools; everything else camelCase in backticks must exist in src/tools.ts.
+const NON_TOOL_TOKENS = new Set([
+  "changeTypeTo", "documentName", "projectId", "spaceId", "unavailableReason", "workItemId", "workflowAction",
+])
+
+/** Extracts the tool names a skill mentions in backticks: camelCase identifiers with an uppercase letter. */
+function toolReferencesIn(markdown: string): string[] {
+  const tokens = [...markdown.matchAll(/`([^`\n]+)`/g)].map(match => match[1]!)
+  return [...new Set(tokens.filter(token => /^[a-z][a-z0-9]*([A-Z][a-zA-Z0-9]*)+$/.test(token) && !NON_TOOL_TOKENS.has(token)))]
+}
+
+function assertKnownToolReferences(markdown: string, label: string) {
+  for (const token of toolReferencesIn(markdown)) {
+    assert.ok(toolDefinitionMap.has(token), `${label}: backticked name "${token}" is not a tool in src/tools.ts`)
+  }
+}
+
+test("every bundled skill has valid frontmatter, stays short and only names real tools", () => {
+  const dir = bundledSkillsDir()
+  const names = readdirSync(dir).filter(name => !name.startsWith(".")).sort()
+  assert.deepEqual(names.map(name => `skill://${name}/SKILL.md`), SKILL_URIS.slice().sort())
+  for (const name of names) {
+    const text = readFileSync(path.join(dir, name, "SKILL.md"), "utf8")
+    const frontmatter = text.match(/^---\r?\nname: ([^\r\n]+)\r?\ndescription: ([^\r\n]+)\r?\n---/)
+    assert.ok(frontmatter, `${name}: frontmatter with name and description`)
+    assert.equal(frontmatter[1], name, `${name}: frontmatter name matches the folder`)
+    assert.ok(frontmatter[2]!.length > 0 && frontmatter[2]!.length <= 200, `${name}: description is 1 to 200 characters`)
+    assert.ok(text.split(/\r?\n/).length < 60, `${name}: SKILL.md stays under 60 lines`)
+    assertKnownToolReferences(text, name)
+  }
+})
+
+test("skill digests are stable and match the served SKILL.md bytes", async () => {
+  const first = await loadBundledSkills(() => undefined)
+  const second = await loadBundledSkills(() => undefined)
+  assert.deepEqual(second?.entries, first?.entries)
+  for (const entry of first?.entries ?? []) {
+    const name = entry.uri.slice("skill://".length).split("/")[0]
+    const bytes = readFileSync(path.join(bundledSkillsDir(), name, "SKILL.md"))
+    const resource = entry.resources[0] as { digest: string; size: number }
+    assert.equal(resource.digest, `sha256:${createHash("sha256").update(bytes).digest("hex")}`)
+    assert.equal(resource.size, bytes.byteLength)
+  }
+})
+
+test("the tool reference checker accepts real tools and rejects a fake name", () => {
+  assert.doesNotThrow(() => assertKnownToolReferences("Use `getWorkItems` and `patchWorkItem` here.", "valid"))
+  assert.throws(() => assertKnownToolReferences("Use `getFakeWorkItems` here.", "invalid"), /not a tool in src\/tools\.ts/)
+})
+
 test("tool filters keep the bundled skills listed next to the allowed guides", async () => {
   const skills = await loadBundledSkills(() => undefined)
   for (const filter of [{ readOnly: true }, { allow: new Set(["getProject"]) }]) {
@@ -104,7 +166,7 @@ test("tool filters keep the bundled skills listed next to the allowed guides", a
     try {
       const resources = await session.rpc("resources/list")
       const uris: string[] = resources.result.resources.map((resource: { uri: string }) => resource.uri)
-      assert.deepEqual(uris.filter(uri => uri.startsWith("skill://")).sort(), SKILL_URIS)
+      assert.deepEqual(uris.filter(uri => uri.startsWith("skill://")).sort(), SKILL_URIS.slice().sort())
     } finally { await session.close() }
   }
 })
@@ -156,7 +218,7 @@ test("with a catalog: exact capabilities, skills/list, skills/get and SKILL.md r
     })
 
     const list = await session.rpc("skills/list")
-    assert.deepEqual(list.result.skills.map((skill: { uri: string }) => skill.uri).sort(), SKILL_URIS)
+    assert.deepEqual(list.result.skills.map((skill: { uri: string }) => skill.uri).sort(), SKILL_URIS.slice().sort())
 
     const get = await session.rpc("skills/get", { uri: SKILL_URIS[0] })
     assert.equal(get.result.skill.frontmatter.name, "polarion-query-syntax")
@@ -169,7 +231,7 @@ test("with a catalog: exact capabilities, skills/list, skills/get and SKILL.md r
       assert.match(content.text, /^---\nname: /)
     }
 
-    // resources/list keeps today's entries and adds the three SKILL.md files.
+    // resources/list keeps today's entries and adds every SKILL.md file.
     const resources = await session.rpc("resources/list")
     const uris = resources.result.resources.map((resource: { uri: string }) => resource.uri)
     for (const guide of listPolarionResources()) assert.ok(uris.includes(guide.uri), guide.uri)

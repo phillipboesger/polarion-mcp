@@ -28,7 +28,7 @@ The [landing page](https://polarion-mcp.boesger.com/#clients) lists every client
 | [Static analysis](quality/static-analysis.md) | CodeQL, ESLint, Gitleaks and audit: what runs in CI and how to read it. |
 | [Repository overview](repository-overview.md) | Repository layout and development entry points. |
 | [Resources and prompts](resources-and-prompts.md) | MCP resources, live resource templates, and prompts. |
-| [Polarion Claude Code plugin](../plugin/README.md) | MCP server configuration and three workflow skills. |
+| [Polarion Claude Code plugin](../plugin/README.md) | MCP server configuration and the bundled workflow skills. |
 | [Security](security.md) | Authentication, authorization, and security controls. |
 | [Troubleshooting](troubleshooting.md) | Common setup and runtime issues. |
 | [Usage](usage.md) | Calling tools and using the server. |
