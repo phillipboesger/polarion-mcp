@@ -26,6 +26,15 @@ The VS Code link uses the `vscode:mcp/install?` handler. The Cursor link uses `c
 
 `server.json` declares both the npm package and the existing OCI image. Its package versions must match `package.json`; `npm test` checks the metadata and required environment variables.
 
+## Automatic dependency releases
+
+Dependabot checks npm, GitHub Actions and the Docker base image daily. Minor and patch updates merge automatically once every required check passes; major updates stay manual. When a production dependency changed since the last tag, `.github/workflows/auto-release.yml` opens a `chore: release` PR (patch bump, pinned versions in the docs, changelog entry) that auto-merges on green checks, and pushes the tag after the merge. The tag starts the Release, Docker, MCP Registry and Python workflows as usual.
+
+- Dev-only updates never release.
+- Notes waiting under `## Unreleased` in `CHANGELOG.md` ship with the automatic release: whatever is on `main` gets released.
+- Only one release PR is open at a time.
+- The workflow needs the repository secret `RELEASE_TOKEN`, a fine-grained personal access token for this repository (Contents, Pull requests and Issues: read and write). Events created with the default `GITHUB_TOKEN` do not start other workflows, so without the token the release PR would never get its required checks. Without the secret the workflow does nothing.
+
 ## Release ZIP
 
 Each version-tag release also carries `polarion-mcp-vVERSION.zip` (build, `package.json`, `package-lock.json`, `sdk/`, plugin skills). Server operators install from it with `npm ci --omit=dev`; the `.mcpb` has no lockfile, so `npm ci` and `npm audit` cannot run on it. The workflow installs and starts the ZIP before uploading it.
