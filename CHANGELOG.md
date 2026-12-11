@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.5
+
+Dependency updates (automatic release):
+
+- @modelcontextprotocol/core 2.4.0 -> 2.5.0
+- @modelcontextprotocol/server 2.4.0 -> 2.5.0
+- @modelcontextprotocol/server-legacy 2.4.0 -> 2.5.0
+- @opentelemetry/api 1.9.1 (new)
+- form-data 4.0.6 -> 4.0.7
+
 ## 1.9.4
 
 - The npm package now ships `npm-shrinkwrap.json`, so `npm install polarion-mcp` and `npx` install exactly the dependency tree that CI tested and audited instead of resolving it fresh.
