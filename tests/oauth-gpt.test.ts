@@ -293,7 +293,8 @@ test("read scoped GPT tokens cannot list or invoke writes and refresh cannot upg
   const methods: string[] = []
   const upstream = createServer((req, res) => { methods.push(req.method ?? ""); res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ data: [] })) })
   await new Promise<void>(resolve => upstream.listen(0, "127.0.0.1", resolve))
-  const { base, stop } = await startApp(true, { apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}` })
+  const audited: string[] = []
+  const { base, stop } = await startApp(true, { apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, extensions: { auditSink: { record: event => { audited.push(`${event.tool}:${event.outcome}`) } } } })
   try {
     const code = await gptCode(base, "polarion:read")
     const issued = await gptToken(base, { grant_type: "authorization_code", code, redirect_uri: CALLBACK })
@@ -305,9 +306,27 @@ test("read scoped GPT tokens cannot list or invoke writes and refresh cannot upg
     const headers = { authorization: `Bearer ${next.access_token}`, "content-type": "application/json" }
     const listed = await (await fetch(`${base}/api/tools`, { headers })).json() as { tools: { name: string }[] }
     assert.equal(listed.tools.some(tool => tool.name === "patchWorkItems"), false)
-    const response = await fetch(`${base}/api/tools/patchWorkItems`, { method: "POST", headers, body: JSON.stringify({ arguments: { dry_run: true } }) })
+    const response = await fetch(`${base}/api/tools/patchWorkItems`, { method: "POST", headers, body: JSON.stringify({ arguments: { projectId: "P", requestBody: { data: [{ type: "workitems", id: "P/A-1", attributes: { title: "x" } }] } } }) })
     assert.equal(response.status, 200)
-    assert.equal((await response.json() as { success: boolean }).success, false)
+    const result = await response.json() as { success: boolean; result: string }
+    assert.equal(result.success, false)
+    assert.match(result.result, /Error: Read-only caller cannot invoke write tools\./)
+    assert.ok(audited.includes("patchWorkItems:denied"))
     assert.deepEqual(methods.filter(method => method !== "GET"), [])
   } finally { await stop(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
+})
+
+
+test("GPT authorize rejects malformed and repeated Polarion scopes", async () => {
+  const { base, stop } = await startApp()
+  try {
+    for (const scope of ["POLARION:READ", "polarion:readonly", "polarion:read,", "polarion:read\tpolarion:bad"]) {
+      const response = await fetch(authorizeUrl(base, { scope }), { redirect: "manual" })
+      assert.equal((await response.json() as { error: string }).error, "invalid_scope")
+    }
+    const url = authorizeUrl(base, { scope: "polarion:read" })
+    url.searchParams.append("scope", "polarion:write")
+    const response = await fetch(url, { redirect: "manual" })
+    assert.equal((await response.json() as { error: string }).error, "invalid_scope")
+  } finally { await stop() }
 })

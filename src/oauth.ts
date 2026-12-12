@@ -24,7 +24,7 @@ import type { OAuthRegisteredClientsStore } from '@modelcontextprotocol/server-l
 import type { AuthorizationParams, OAuthServerProvider } from '@modelcontextprotocol/server-legacy/auth';
 import type { AuthInfo } from '@modelcontextprotocol/server-legacy/auth';
 import type { OAuthClientInformationFull, OAuthTokens } from '@modelcontextprotocol/server';
-import { InvalidClientMetadataError, InvalidGrantError, InvalidRequestError, InvalidTokenError, ServerError } from '@modelcontextprotocol/server-legacy/auth';
+import { InvalidClientMetadataError, InvalidScopeError, InvalidGrantError, InvalidRequestError, InvalidTokenError, ServerError } from '@modelcontextprotocol/server-legacy/auth';
 import { redirectUriMatches } from '@modelcontextprotocol/server-legacy/auth';
 
 import { API_BASE_URL, shouldRejectUnauthorized } from './config.js';
@@ -45,6 +45,8 @@ export function roleForScopes(scopes: readonly string[]): 'read' | 'write' {
 }
 
 function acceptedScopes(scopes: readonly string[]): string[] {
+  scopes = scopes.flatMap(scope => scope.split(/\s+/)).filter(Boolean);
+  if (scopes.some(scope => /^polarion/i.test(scope) && !POLARION_SCOPES.includes(scope))) throw new InvalidScopeError('Unsupported Polarion scope');
   const supported = scopes.filter(scope => POLARION_SCOPES.includes(scope));
   return supported.length ? supported : [POLARION_SCOPE];
 }

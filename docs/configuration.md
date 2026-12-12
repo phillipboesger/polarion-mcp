@@ -1,6 +1,6 @@
 # Configuration
 
-OAuth clients may request `polarion:read` for read-only access or `polarion:write` for read and write access. The legacy `polarion` scope and requests without a recognized scope retain write access. Scopes only narrow deployment and session filters; refresh preserves the original scopes. Direct PAT, stdio and API-key connections keep their existing behavior.
+OAuth clients may request `polarion:read` for read-only access or `polarion:write` for read and write access. The legacy `polarion` scope and requests without a recognized scope retain write access. Scopes only narrow deployment and session filters; refresh preserves the original scopes. Direct PAT, stdio and API-key connections keep their existing behavior. Clients that request all advertised scopes get write access; configure the client to request only `polarion:read` for a read-only connection. After rollback to an older version, read tokens signed with the same `MCP_TOKEN_SECRET` regain write access. Rotate the secret without retaining the old key to invalidate them.
 
 ## What you need
 

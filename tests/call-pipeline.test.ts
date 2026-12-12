@@ -11,6 +11,7 @@ import { isVerifiableRoute, withVerifyProperty } from '../src/write-verification
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createPolarionServer } from '../src/server.js'
+import { requestCallerRole } from '../src/config.js'
 import { DEFAULT_MAX_RESPONSE_CHARS } from '../src/executor.js'
 import { COMPOSITE_TOOLS } from '../src/composite-tools.js'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -323,4 +324,32 @@ test('dry_run is ignored, not rejected, by strict read-only virtual tools', asyn
     assert.equal(unknown.isError, true)
     assert.match(JSON.stringify(unknown.content), /unknown argument/)
   } finally { await client.close(); await server.close() }
+})
+
+
+test('read caller refuses a write composite and a write dependency', async () => {
+  const methods: string[] = []
+  const upstream = createHttpServer((req, res) => { methods.push(req.method ?? ''); res.end('{}') })
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const unregister = registerVirtualTool({
+    name: 'readonly_dependency_probe', title: 'Dependency probe', description: 'Exercise dependency restrictions',
+    inputSchema: { type: 'object' }, annotations: { readOnlyHint: true }, toolset: 'composites',
+    handler: (_args, ctx) => ctx.callPolarionTool('deleteProject', { projectId: 'demo' }),
+  })
+  const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}/polarion/rest/v1` })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'role-pipeline-test', version: '1' })
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+  try {
+    const composite = await requestCallerRole.run('read', () => client.callTool({ name: 'upload_attachment', arguments: { target: { type: 'work_item', projectId: 'P', id: 'WI-1' }, filePath: '/tmp/proof.txt' } }))
+    assert.equal(composite.isError, true)
+    assert.match(JSON.stringify(composite.content), /read-only caller/i)
+    const dependency = await requestCallerRole.run('read', () => client.callTool({ name: 'readonly_dependency_probe', arguments: {} }))
+    assert.equal(dependency.isError, true)
+    assert.match(JSON.stringify(dependency.content), /read-only tool filter.*deleteProject/i)
+    assert.deepEqual(methods.filter(method => method !== 'GET'), [])
+  } finally {
+    await client.close(); await server.close(); unregister()
+    await new Promise<void>(resolve => upstream.close(() => resolve()))
+  }
 })

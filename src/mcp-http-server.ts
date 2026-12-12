@@ -503,6 +503,14 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         withCimdClientMemo(client, next);
       });
     }
+    app.use('/authorize', express.urlencoded({ extended: false }), (req: Request, res: Response, next: NextFunction) => {
+      const scope = (req.method === 'POST' ? req.body : req.query)?.scope;
+      if (scope !== undefined && (typeof scope !== 'string' || scope.split(/\s+/).some((token: string) => /^polarion/i.test(token) && !POLARION_SCOPES.includes(token)))) {
+        res.status(400).json({ error: 'invalid_scope', error_description: 'Unsupported or repeated scope' });
+        return;
+      }
+      next();
+    });
     // The SDK only redirects OAuth errors after validating the client and callback.
     app.use('/authorize', express.urlencoded({ extended: false }), (req: Request, res: Response, next: NextFunction) => {
       const redirect = res.redirect.bind(res);
@@ -980,6 +988,11 @@ function mountCustomGpt(
     }
     if (param('response_type') !== 'code' || !param('state')) {
       res.status(400).type('text/plain').send('Expected response_type=code and a state parameter.');
+      return;
+    }
+    const scope = req.query.scope;
+    if (scope !== undefined && (typeof scope !== 'string' || scope.split(/\s+/).some(token => /^polarion/i.test(token) && !POLARION_SCOPES.includes(token)))) {
+      res.status(400).json({ error: 'invalid_scope', error_description: 'Unsupported or repeated scope' });
       return;
     }
     oauth.authorizeGpt(gptClient.clientId, redirectUri, param('state'), res, param('scope'));

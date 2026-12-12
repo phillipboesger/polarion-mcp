@@ -10,6 +10,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createFakePolarion, PAT, PAT_B, SECRET, rawRpc, stdioEnv } from './compat-helpers.js';
 import { createMcpHttpApp, type McpHttpAppOptions } from '../../src/mcp-http-server.js';
 import { ConfirmationState } from '../../src/confirmation-state.js';
+import { Sealer } from '../../src/sealed.js';
+import { API_BASE_URL } from '../../src/config.js';
 
 const fake = await createFakePolarion();
 const script = `const all = []; all.push(await polarion.createProject({requestBody:{projectId:'created',templateId:'t',params:{}}})); for (const id of ['one','two','three']) all.push(await polarion.deleteProject({projectId:id})); return all;`;
@@ -55,6 +57,22 @@ test('declining the second delete prevents that delete and all later deletes', a
 test('a different credential cannot resume a paused run', async () => {
   const server = await app(); const start = fake.requests.length;
   try { const first = await rpc(server.base, PAT); const second = await rpc(server.base, PAT, (first.json?.result as { requestState: string }).requestState); const state = (second.json?.result as { requestState?: string }).requestState; assert.ok(state, JSON.stringify(second)); const before = fake.requests.length; const rejected = await rpc(server.base, PAT_B, state); assert.ok(rejected.json?.error || (rejected.json?.result as { isError?: boolean })?.isError); assert.equal(fake.requests.length, before); assert.equal(fake.requests.slice(start).filter(r => r.method === 'DELETE').length, 0);
+  } finally { await server.close(); }
+});
+test('a read token cannot resume a write caller paused run', async () => {
+  const server = await app(undefined, { publicUrl: new URL('https://mcp.example') });
+  const sealer = new Sealer(SECRET, API_BASE_URL);
+  const token = (scope: string) => sealer.seal('a', { p: PAT, s: [scope], aud: 'https://mcp.example/mcp', e: Date.now() + 60000 });
+  const write = token('polarion:write'); const read = token('polarion:read');
+  const code = "await polarion.deleteProject({projectId:'demo'});";
+  const start = fake.requests.length;
+  try {
+    const first = await rpc(server.base, write, undefined, code);
+    const state = (first.json?.result as { requestState?: string })?.requestState;
+    assert.ok(state, JSON.stringify(first));
+    const rejected = await rpc(server.base, read, state, code);
+    assert.ok(rejected.json?.error || (rejected.json?.result as { isError?: boolean })?.isError, JSON.stringify(rejected));
+    assert.deepEqual(fake.requests.slice(start).filter(request => request.method !== 'GET'), []);
   } finally { await server.close(); }
 });
 test('changed tool restrictions stop a paused run without sending the write', async () => {
