@@ -37,6 +37,9 @@ An open-source [Model Context Protocol](https://modelcontextprotocol.io) server 
 
 </details>
 
+
+OAuth clients can request `polarion:read` for read-only access. The `polarion:write` and legacy `polarion` scopes allow writes subject to server and Polarion permissions.
+
 ## Is this for you?
 
 **Yes, if**

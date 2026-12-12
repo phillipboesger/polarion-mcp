@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import type { AddressInfo } from "node:net"
+import { createServer } from "node:http"
 import { createHash, randomBytes } from "node:crypto"
 
 import { createMcpHttpApp } from "../src/mcp-http-server.js"
@@ -38,8 +39,8 @@ function authorizeUrl(base: string, overrides: Record<string, string> = {}) {
 }
 
 /** Runs the Custom GPT authorize + login steps and returns the code ChatGPT would receive. */
-async function gptCode(base: string) {
-  const page = await fetch(authorizeUrl(base), { redirect: "manual" })
+async function gptCode(base: string, scope = "polarion") {
+  const page = await fetch(authorizeUrl(base, { scope }), { redirect: "manual" })
   assert.equal(page.status, 200)
   const loginId = /name="login_id" value="([^"]+)"/.exec(await page.text())?.[1] as string
   const submitted = await fetch(`${base}/polarion-login`, {
@@ -284,5 +285,48 @@ test("Custom GPT REST calls share the deployment tool-call rate limit and the au
     assert.equal(limited.success, false)
     assert.match(limited.result, /rate limit exceeded/i)
     assert.ok(audited.includes("getProjects:denied"))
+  } finally { await stop() }
+})
+
+
+test("read scoped GPT tokens cannot list or invoke writes and refresh cannot upgrade", async () => {
+  const methods: string[] = []
+  const upstream = createServer((req, res) => { methods.push(req.method ?? ""); res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ data: [] })) })
+  await new Promise<void>(resolve => upstream.listen(0, "127.0.0.1", resolve))
+  const audited: string[] = []
+  const { base, stop } = await startApp(true, { apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, extensions: { auditSink: { record: event => { audited.push(`${event.tool}:${event.outcome}`) } } } })
+  try {
+    const code = await gptCode(base, "polarion:read")
+    const issued = await gptToken(base, { grant_type: "authorization_code", code, redirect_uri: CALLBACK })
+    const tokens = await issued.json() as Tokens & { scope: string }
+    assert.equal(tokens.scope, "polarion:read")
+    const refreshed = await gptToken(base, { grant_type: "refresh_token", refresh_token: tokens.refresh_token, scope: "polarion:write" })
+    const next = await refreshed.json() as Tokens & { scope: string }
+    assert.equal(next.scope, "polarion:read")
+    const headers = { authorization: `Bearer ${next.access_token}`, "content-type": "application/json" }
+    const listed = await (await fetch(`${base}/api/tools`, { headers })).json() as { tools: { name: string }[] }
+    assert.equal(listed.tools.some(tool => tool.name === "patchWorkItems"), false)
+    const response = await fetch(`${base}/api/tools/patchWorkItems`, { method: "POST", headers, body: JSON.stringify({ arguments: { projectId: "P", requestBody: { data: [{ type: "workitems", id: "P/A-1", attributes: { title: "x" } }] } } }) })
+    assert.equal(response.status, 200)
+    const result = await response.json() as { success: boolean; result: string }
+    assert.equal(result.success, false)
+    assert.match(result.result, /Error: Read-only caller cannot invoke write tools\./)
+    assert.ok(audited.includes("patchWorkItems:denied"))
+    assert.deepEqual(methods.filter(method => method !== "GET"), [])
+  } finally { await stop(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
+})
+
+
+test("GPT authorize rejects malformed and repeated Polarion scopes", async () => {
+  const { base, stop } = await startApp()
+  try {
+    for (const scope of ["POLARION:READ", "polarion:readonly", "polarion:read,", "polarion:read\tpolarion:bad"]) {
+      const response = await fetch(authorizeUrl(base, { scope }), { redirect: "manual" })
+      assert.equal((await response.json() as { error: string }).error, "invalid_scope")
+    }
+    const url = authorizeUrl(base, { scope: "polarion:read" })
+    url.searchParams.append("scope", "polarion:write")
+    const response = await fetch(url, { redirect: "manual" })
+    assert.equal((await response.json() as { error: string }).error, "invalid_scope")
   } finally { await stop() }
 })
