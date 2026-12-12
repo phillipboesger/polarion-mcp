@@ -6,6 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createPolarionServer, type PolarionServerOptions } from '../src/server.js'
 import { declarationFor, schemaToType } from '../src/code-mode.js'
+import { createPolicyHook, parsePolicy } from '../src/policy.js'
 
 interface Seen { method: string; url: string; body: string }
 async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Record<string, string> }, run: (client: Client, seen: Seen[], events: any[]) => Promise<T>): Promise<T> {
@@ -273,5 +274,18 @@ test('search is compact, deduplicates detail and ranks status transition', async
     assert.match(projects, /polarion\.getProjects\(args:/)
     const detail = await search({ detail: ['getProjects', 'getProjects'] })
     assert.equal((detail.match(/polarion\.getProjects\(args:/g) ?? []).length, 1)
+  })
+})
+
+
+test('project allow followed by catch-all block permits execute only for the allowed project', async () => {
+  const policy = createPolicyHook(parsePolicy('[{"project":"X","action":"allow"},{"tool":"*","action":"block"}]'))
+  await withCodeMode({ policy }, async (client, seen) => {
+    const allowed = await run(client, 'return await polarion.getProject({ projectId: "X" })')
+    assert.equal(allowed.isError, undefined)
+    const denied = await run(client, 'return await polarion.getProject({ projectId: "Y" })')
+    assert.equal(denied.isError, true)
+    assert.equal(seen.length, 1)
+    assert.match(seen[0].url, /\/projects\/X/)
   })
 })

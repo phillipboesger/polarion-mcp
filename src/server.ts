@@ -26,7 +26,7 @@ import { withVerifyProperty, type WriteLimits } from './write-verification.js';
 import { executeApiTool, capToolResponseText, DEFAULT_MAX_RESPONSE_CHARS } from './executor.js';
 import { lenientOutputSchema } from './output-schema.js';
 import { listVirtualTools, virtualToolRevision, type VirtualTool } from './virtual-tools.js';
-import { createDefaultExtensions, deriveProjectId, hashAuditValue, type PolarionExtensions, type PolicyHook } from './extensions.js';
+import { createDefaultExtensions, auditProjectId, hashAuditValue, type PolarionExtensions, type PolicyHook } from './extensions.js';
 import { composePolicyHook } from './policy.js';
 import { API_BASE_URL, getBearerToken, tokenScope } from './config.js';
 import { parseToolFilter } from './tool-filter.js';
@@ -150,6 +150,8 @@ interface ToolCallPipelineOptions {
   reportProgress?: (progress: { progress: number; total?: number; message?: string }) => Promise<void>;
   /** Set in code mode: the SDK behind `execute`. Inner calls run with these composites and without this field. */
   codeMode?: { ops: readonly SdkOperation[]; config: CodeModeConfig; composites: readonly VirtualTool[] };
+  /** True when a policy hook is configured, so an inner Code Mode call can require confirmation even when the outer call does not. */
+  policyActive?: boolean;
 }
 
 function requiresConfirmation(toolName: string, annotations: import('./types.js').McpToolAnnotations | undefined): boolean {
@@ -249,7 +251,10 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       }
       if (virtual) {
         const resolved = await resolveInstance();
-        const innerRun: InnerConfirmationRun | undefined = modernExecuteConfirmation && options.codeMode && options.modernElicitation === true && options.modernConfirmation
+        // The inner run exists whenever a policy is configured: a rule can demand
+        // confirmation for an inner call even when the outer `execute` call itself
+        // was allowed without one.
+        const innerRun: InnerConfirmationRun | undefined = (modernExecuteConfirmation || options.policyActive === true) && options.codeMode && options.modernElicitation === true && options.modernConfirmation
           ? { outerArgs: args, outerCaller: await confirmationCaller(), callerId: principal.id, tokenScope: userScope, catalogKey: options.catalogKey, paused: false, sentWrites: 0, approvals: 0, queue: Promise.resolve(), id: randomUUID(), pause: new SandboxPause(), controller: new AbortController(), publish: () => undefined, next: Promise.resolve({ content: [] }) }
           : undefined;
         if (innerRun) { resetEvent(innerRun); attachRequest(innerRun, options); }
@@ -274,6 +279,17 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             const definition = dependencyTools.get(name);
             if (definition && virtual.annotations?.readOnlyHint === true && definition.annotations?.readOnlyHint !== true) return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
             if (!definition) return { content: [{ type: 'text', text: `Error: Unknown tool requested: ${name}` }], isError: true };
+            // Every dependency call runs the policy with its own name and arguments;
+            // anything but allow is denied, so a blocked operation cannot be reached
+            // through a composite that the rule does not name.
+            const dependencyDecision = await options.extensions.policyHook.beforeCall({
+              tool: name, args: callArgs, user: principal,
+              readOnly: definition.annotations?.readOnlyHint === true,
+              destructive: requiresConfirmation(name, definition.annotations),
+              dryRunCapable: definition.inputSchema?.properties?.dry_run !== undefined,
+            });
+            if (dependencyDecision.action === 'deny') return { content: [{ type: 'text', text: dependencyDecision.reason }], isError: true };
+            if (dependencyDecision.action === 'requireConfirmation') return { content: [{ type: 'text', text: `Error: ${name} requires confirmation by MCP_POLICY, which cannot be granted inside a composite call, so it was not sent. Write the rule for the composite instead.` }], isError: true };
             return executeToolWithPagination(name, definition, callArgs, securitySchemes, executeApiTool, {
               apiBaseUrl: resolved.apiBaseUrl, maxResponseChars: options.maxResponseChars, signal: options.signal, beforeMutatingSend, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits,
               beforeNextPage: () => {
@@ -337,6 +353,8 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       tool: toolName, args, user: principal,
       readOnly: annotations?.readOnlyHint === true,
       destructive,
+      // A readOnly rule may trust dry_run only when the tool actually supports it.
+      dryRunCapable: generated?.inputSchema?.properties?.dry_run !== undefined || virtual?.dryRunSafe === true,
     });
     modernExecuteConfirmation = decision.action === 'requireConfirmation';
     const suppliedState = options.modernConfirmation?.state;
@@ -530,9 +548,11 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     if (!resumed && run) await stopPendingRun(run, result);
     const durationMs = Math.max(0, Date.now() - started);
     const dryRunFlag = (() => { try { return normalizeDryRun(args.dry_run); } catch { return undefined; } })();
-    const project = deriveProjectId(args);
+    const project = auditProjectId(args);
     await options.extensions.auditSink.record({
-      timestamp: new Date().toISOString(), correlationId, tool: toolName,
+      timestamp: new Date().toISOString(), correlationId,
+      // An unregistered name is recorded as unknown; the raw client-supplied string is not audit data.
+      tool: (virtual ?? generated) ? toolName : 'unknown',
       argsHash: hashAuditValue(args),
       userIdHash: createHash('sha256').update(principal.id).digest('hex'),
       outcome, durationMs,
@@ -612,6 +632,11 @@ function resolveExtensions(apiBaseUrl: string, options: PolarionServerOptions): 
   return extensions;
 }
 
+/** True when any policy hook is configured, so Code Mode must be ready to confirm inner calls. */
+function policyActive(options: PolarionServerOptions): boolean {
+  return options.confirmDestructive === true || options.policy !== undefined || options.extensions?.policyHook !== undefined;
+}
+
 /**
  * Builds a caller that runs tools through the same pipeline as MCP tools/call
  * (auth, rate limit, policy, confirmation, audit, marking) for transports with
@@ -630,6 +655,7 @@ export function createToolCaller(options: PolarionServerOptions & { tools: Reado
     maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS,
     logger, signal, rateLimiter, markUntrusted: options.markUntrusted ?? false,
     telemetry: options.telemetry ?? NOOP_TELEMETRY, transport: 'http', server: noClient, verifyWrites: options.verifyWrites ?? true, writeLimits: options.writeLimits,
+    policyActive: policyActive(options),
   });
 }
 
@@ -712,6 +738,7 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
   const extensions = resolveExtensions(apiBaseUrl, options);
   const rateLimiter = options.rateLimiter ?? new ToolCallRateLimiter(options.rateLimitTools ?? 0, options.now);
   const confirmationState = options.confirmationState ?? new ConfirmationState();
+  const activePolicy = policyActive(options);
   /**
    * The high-level {@link McpServer} hosts the Skills over MCP extension: the
    * catalog's `attach` registers the skills methods and the `skill://` resource
@@ -797,6 +824,7 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
         transport: options.transport ?? 'http',
         verifyWrites: options.verifyWrites,
         writeLimits: options.writeLimits,
+        policyActive: activePolicy,
         correlationId: correlationIdFrom(typeof requestHeader === 'string' ? requestHeader : undefined), server,
         modernElicitation,
         modernConfirmation: options.protocolEra === 'modern' ? { store: confirmationState, state: extra.mcpReq.requestState<VerifiedConfirmation>(), responses: extra.mcpReq.inputResponses } : undefined,

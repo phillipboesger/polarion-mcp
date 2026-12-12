@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, stat, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
@@ -147,7 +147,7 @@ test('the stdio entry writes tool calls to MCP_AUDIT_LOG', async () => {
     await new Promise(resolve => setTimeout(resolve, 500))
     child.kill('SIGTERM')
     const text = await pollFile()
-    assert.match(text, /"tool":"unknown_tool_xyz"/)
+    assert.match(text, /"tool":"unknown"/)
     assert.match(text, /"outcome":"error"/)
 
     async function pollFile(): Promise<string> {
@@ -156,5 +156,29 @@ test('the stdio entry writes tool calls to MCP_AUDIT_LOG', async () => {
       }
       return ''
     }
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+
+test('audit files are private, reject non-regular paths, and warn again after recovery', async () => {
+  const root = await tempRoot()
+  try {
+    assert.throws(() => createFileAuditSink({ path: root }), /not a regular file/)
+    const target = path.join(root, 'target')
+    const link = path.join(root, 'link')
+    await symlink(target, link)
+    assert.throws(() => createFileAuditSink({ path: link }), /not a regular file/)
+    const warnings: string[] = []
+    const dir = path.join(root, 'missing')
+    const file = path.join(dir, 'audit')
+    const sink = createFileAuditSink({ path: file, logger: { warn: message => warnings.push(message) } })
+    await sink.record(event())
+    await mkdir(dir)
+    await sink.record(event())
+    assert.equal((await stat(file)).mode & 0o777, 0o600)
+    await rm(file)
+    await mkdir(file)
+    await sink.record(event())
+    assert.equal(warnings.length, 2)
   } finally { await rm(root, { recursive: true, force: true }) }
 })

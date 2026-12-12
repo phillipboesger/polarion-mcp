@@ -35,6 +35,9 @@ import { bearerCredential, parseTrustProxy, redact } from './utils.js';
 import type { Express } from 'express';
 import { parseMaxResponseChars } from './executor.js';
 import { writeLimitsFromEnv } from './write-verification.js';
+import { parseAuditLogPath, createFileAuditSink } from './audit-file.js';
+import { createPolicyHook, parsePolicy } from './policy.js';
+import { createToolCaller } from './server.js';
 
 export interface HttpAppOptions {
   apiKey: string;
@@ -43,6 +46,8 @@ export interface HttpAppOptions {
   rateLimit?: { windowMs: number; limit: number };
   trustProxy?: string | number;
   executeTool?: RestToolsOptions['executeTool'];
+  /** Runs calls through the shared pipeline (policy, audit, confirmation); set when MCP_POLICY or MCP_AUDIT_LOG is configured. */
+  callTool?: RestToolsOptions['callTool'];
 }
 
 /**
@@ -125,6 +130,7 @@ app.use(createRestToolsRouter({
   },
   unauthorizedDescription: 'Authentication failed - invalid or missing API key',
   executeTool: options.executeTool,
+  callTool: options.callTool,
   verifyWrites: options.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false',
   writeLimits: writeLimitsFromEnv(options.env),
   maxResponseChars: parseMaxResponseChars(options.env.MCP_MAX_RESPONSE_CHARS),
@@ -179,8 +185,25 @@ parseProfile(env);
 registerCompositeTools();
 // Composites are known names, but this wrapper does not serve them.
 for (const warning of toolFilterWarnings(listVirtualTools(), undefined, [])) console.error(`[WARN] ${warning}`);
+// Startup configuration: environment is read here, the app receives options.
+const auditLogPath = parseAuditLogPath(env.MCP_AUDIT_LOG);
+const policyFile = parsePolicy(env.MCP_POLICY);
+// The REST wrapper runs tools through the shared pipeline (policy, audit,
+// confirmation) whenever MCP_POLICY or MCP_AUDIT_LOG is configured, so both
+// variables apply to this entry point exactly as to stdio and the MCP HTTP
+// server; with neither set, calls keep using direct execution.
+const callTool = auditLogPath || policyFile.rules.length > 0
+  ? createToolCaller({
+    tools: enabledTools, apiBaseUrl: API_BASE_URL, transport: 'http',
+    verifyWrites: env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false',
+    writeLimits: writeLimitsFromEnv(env),
+    maxResponseChars: parseMaxResponseChars(env.MCP_MAX_RESPONSE_CHARS),
+    ...(auditLogPath ? { extensions: { auditSink: createFileAuditSink({ path: auditLogPath, logger: console }) } } : {}),
+    ...(policyFile.rules.length > 0 ? { policy: createPolicyHook(policyFile) } : {}),
+  })
+  : undefined;
 const trustProxy = parseTrustProxy(env.TRUST_PROXY);
-const app = createHttpApp({ apiKey: HTTP_API_KEY, env, port: Number(PORT), trustProxy });
+const app = createHttpApp({ apiKey: HTTP_API_KEY, env, port: Number(PORT), trustProxy, callTool });
 const server = app.listen(PORT, () => {
   console.log(`[INFO] Polarion MCP HTTP Server v${SERVER_VERSION} running on port ${PORT}`);
   console.log(`[INFO] API Base URL: ${API_BASE_URL}`);

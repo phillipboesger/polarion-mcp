@@ -547,3 +547,18 @@ test('35 seconds waiting for a decision do not count against execution time', as
   } finally { Date.now = originalNow; await client.close(); await server.close(); }
 });
 test.after(async () => { await fake.close(); });
+
+test('policy confirmation on an inner call pauses without outer destructive confirmation', async () => {
+  const policy = { beforeCall: ({ tool }: { tool: string }) => tool === 'deleteProject' ? { action: 'requireConfirmation' as const } : { action: 'allow' as const } };
+  const server = await app(undefined, { confirmDestructive: false, policy });
+  const client = new Client({ name: 'policy-confirm-test', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' } });
+  let prompts = 0;
+  client.setRequestHandler('elicitation/create', async () => { prompts++; return { action: 'decline' }; });
+  const before = fake.calls('DELETE');
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }));
+    await client.callTool({ name: 'execute', arguments: { code: "return await polarion.deleteProject({projectId:'demo'});" } });
+    assert.equal(prompts, 1);
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { await client.close(); await server.close(); }
+});

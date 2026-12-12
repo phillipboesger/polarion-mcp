@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs';
 
 import type { PolicyDecision, PolicyHook } from './extensions.js';
-import { deriveProjectId } from './extensions.js';
+import { deriveTouchedProjects } from './extensions.js';
 import { normalizeDryRun } from './utils.js';
 
 export type PolicyAction = 'allow' | 'requireConfirmation' | 'readOnly' | 'block';
@@ -35,6 +35,7 @@ export interface PolicyFile {
 }
 
 const ACTIONS: readonly PolicyAction[] = ['allow', 'requireConfirmation', 'readOnly', 'block'];
+const RULE_KEYS: readonly string[] = ['tool', 'project', 'action', 'reason'];
 
 function parseJson(text: string, origin: string): unknown {
   try {
@@ -47,6 +48,9 @@ function parseJson(text: string, origin: string): unknown {
 function parseRule(entry: unknown, index: number): PolicyRule {
   if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) throw new Error(`MCP_POLICY rule ${index}: each rule must be an object`);
   const source = entry as Record<string, unknown>;
+  for (const key of Object.keys(source)) {
+    if (!RULE_KEYS.includes(key)) throw new Error(`MCP_POLICY rule ${index}: unknown key '${key}' (allowed keys: ${RULE_KEYS.join(', ')})`);
+  }
   if (!ACTIONS.includes(source.action as PolicyAction)) throw new Error(`MCP_POLICY rule ${index}: action must be one of ${ACTIONS.join(', ')}`);
   const strings = ['tool', 'project', 'reason'] as const;
   for (const name of strings) {
@@ -55,6 +59,9 @@ function parseRule(entry: unknown, index: number): PolicyRule {
   const tool = source.tool as string | undefined;
   const project = source.project as string | undefined;
   const reason = source.reason as string | undefined;
+  // Empty strings would silently mean every tool or project; reject them so the policy says what it does.
+  if (tool !== undefined && tool.trim() === '') throw new Error(`MCP_POLICY rule ${index}: tool must not be an empty string`);
+  if (project !== undefined && project.trim() === '') throw new Error(`MCP_POLICY rule ${index}: project must not be an empty string`);
   return {
     ...(tool ? { tool } : {}),
     ...(project ? { project } : {}),
@@ -73,7 +80,15 @@ export function parsePolicy(value: string | undefined): PolicyFile {
   const text = value?.trim();
   if (!text) return { rules: [] };
   const parsed = text.startsWith('{') || text.startsWith('[') ? parseJson(text, 'value') : parseJson(readFileSync(text, 'utf8'), `file ${text}`);
-  const rules = Array.isArray(parsed) ? parsed : (parsed as { rules?: unknown } | null)?.rules;
+  let rules: unknown;
+  if (Array.isArray(parsed)) rules = parsed;
+  else {
+    if (typeof parsed !== 'object' || parsed === null) throw new Error('MCP_POLICY must be an array of rules or an object with a rules array');
+    for (const key of Object.keys(parsed)) {
+      if (key !== 'rules') throw new Error(`MCP_POLICY: unknown top-level key '${key}' (only 'rules' is allowed)`);
+    }
+    rules = (parsed as { rules?: unknown }).rules;
+  }
   if (!Array.isArray(rules)) throw new Error('MCP_POLICY must be an array of rules or an object with a rules array');
   return { rules: rules.map((rule, index) => parseRule(rule, index)) };
 }
@@ -93,13 +108,18 @@ function describeRule(rule: PolicyRule): string {
   return parts.length ? parts.join(', ') : 'every call';
 }
 
-function isDryRunPreview(args: Record<string, unknown>): boolean {
+function isDryRunPreview(input: { args: Record<string, unknown>; dryRunCapable?: boolean }): boolean {
+  // Only a tool that supports dry_run can preview a write; on any other tool the flag is inert text.
+  if (input.dryRunCapable !== true) return false;
   try {
-    return normalizeDryRun(args.dry_run) === true;
+    return normalizeDryRun(input.args.dry_run) === true;
   } catch {
     return false;
   }
 }
+
+/** The two Code Mode tools; their inner calls run the policy individually, so the outer wrapper is exempt from catch-all and project rules. */
+const CODE_MODE_WRAPPERS = new Set(['search', 'execute']);
 
 /** Builds the hook for a parsed policy. */
 export function createPolicyHook(policy: PolicyFile): PolicyHook {
@@ -110,23 +130,39 @@ export function createPolicyHook(policy: PolicyFile): PolicyHook {
   }));
   return {
     beforeCall(input) {
-      // A project rule only applies when the project is derivable from the
-      // arguments; a rule without a project matches every project.
-      const project = deriveProjectId(input.args);
-      const match = compiled.find(entry =>
-        (entry.tool?.test(input.tool) ?? true) && (entry.project ? project !== undefined && entry.project.test(project) : true));
-      if (!match) return { action: 'allow' };
-      switch (match.rule.action) {
-        case 'requireConfirmation':
-          return { action: 'requireConfirmation' };
-        case 'block':
-          return { action: 'deny', reason: match.rule.reason ?? `Blocked by MCP_POLICY: ${describeRule(match.rule)}` };
-        case 'readOnly':
-          if (input.readOnly || isDryRunPreview(input.args)) return { action: 'allow' };
-          return { action: 'deny', reason: match.rule.reason ?? `Blocked by MCP_POLICY (read-only): ${describeRule(match.rule)}` };
-        default:
-          return { action: 'allow' };
+      // A project rule matches when ANY touched project matches: the projectId
+      // argument, a nested target or body id, or a PROJECT/... composite id
+      // anywhere in the arguments.
+      const projects = input.readOnly && (input.tool === 'getAllWorkItems' || input.tool === 'getProjects')
+        ? [] : deriveTouchedProjects(input.args, input.tool);
+      // Code Mode runs the policy on each inner call, so `search` and
+      // `execute` themselves only see rules that name them exactly; a
+      // catch-all or project rule must not block the wrapper.
+      const wrapper = CODE_MODE_WRAPPERS.has(input.tool);
+      const candidates = compiled.filter(entry => entry.tool?.test(input.tool) ?? true);
+      const projectRules = candidates.filter(entry => entry.rule.project !== undefined);
+      if (!wrapper && projects.length === 0 && projectRules.length > 0) {
+        if (!input.readOnly || projectRules.some(entry => entry.rule.action === 'block')) {
+          return { action: 'deny', reason: 'Blocked by MCP_POLICY: the call is not scoped to a derivable project.' };
+        }
       }
+      const match = candidates.find(entry =>
+        (wrapper ? entry.rule.tool === input.tool && entry.rule.project === undefined : true)
+        && (entry.project ? projects.some(project => entry.project!.test(project)) : true));
+      if (match) {
+        switch (match.rule.action) {
+          case 'requireConfirmation':
+            return { action: 'requireConfirmation' };
+          case 'block':
+            return { action: 'deny', reason: match.rule.reason ?? `Blocked by MCP_POLICY: ${describeRule(match.rule)}` };
+          case 'readOnly':
+            if (input.readOnly || isDryRunPreview(input)) return { action: 'allow' };
+            return { action: 'deny', reason: match.rule.reason ?? `Blocked by MCP_POLICY (read-only): ${describeRule(match.rule)}` };
+          default:
+            return { action: 'allow' };
+        }
+      }
+      return { action: 'allow' };
     },
   };
 }
