@@ -22,6 +22,8 @@ import { writeLimitsFromEnv } from './write-verification.js';
 import { parseLogSetting } from './logger.js';
 import { parseProfile } from './profile.js';
 import { toolFilterWarnings } from './tool-filter.js';
+import { parseAuditLogPath, createFileAuditSink } from './audit-file.js';
+import { createPolicyHook, parsePolicy } from './policy.js';
 import { registerCompositeTools } from './composite-search.js';
 import { listVirtualTools } from './virtual-tools.js';
 import { loadBundledSkills } from './skills.js';
@@ -59,9 +61,15 @@ async function main(): Promise<void> {
     registerCompositeTools();
     for (const warning of toolFilterWarnings(listVirtualTools())) console.error(`[WARN] ${warning}`);
     const maxResponseChars = parseMaxResponseChars(process.env.MCP_MAX_RESPONSE_CHARS);
+    // Startup configuration: environment is read here, the server receives options.
+    const auditLogPath = parseAuditLogPath(process.env.MCP_AUDIT_LOG);
+    const policyFile = parsePolicy(process.env.MCP_POLICY);
     // Loaded once per process; stdout carries the protocol, so warnings go to stderr.
     const skills = await loadBundledSkills(message => console.error(`[WARN] ${message}`));
-    const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined), skills } as const;
+    const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined), skills,
+      ...(auditLogPath ? { extensions: { auditSink: createFileAuditSink({ path: auditLogPath, logger: console }) } } : {}),
+      ...(policyFile.rules.length ? { policy: createPolicyHook(policyFile) } : {}),
+    } as const;
     stdioConfirmationState = serverOptions.confirmationState;
     process.stdin.once('end', () => { void disposePausedRuns(serverOptions.confirmationState); });
     serveStdio(context => createPolarionServer({ ...serverOptions, protocolEra: context.era }), { transport: new GuardedStdioTransport() });

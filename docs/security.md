@@ -46,6 +46,8 @@ Limits are in-memory per process. OAuth authorization is 100 requests per IP per
 
 `MCP_TOOLS` and `MCP_READ_ONLY` are enforced by the server: an operation they remove is not listed, not offered inside `execute`, and refused when called by name, on every transport. This also holds against a prompt-injected request. `X-MCP-Readonly` can only narrow one HTTP session further. Settings and exact rules: [Restrict what the AI can do](configuration.md#restrict-what-the-ai-can-do).
 
+`MCP_POLICY` adds call rules on top: per tool name and per project, a call is allowed, requires confirmation, runs read-only (only reads and `dry_run: true` previews), or is blocked. Rules apply in order, the first match wins, and a call no rule matches is allowed. The policy can only narrow: it never re-enables an operation removed by `MCP_TOOLS`, `MCP_READ_ONLY` or `X-MCP-Readonly`, and it never lifts a confirmation required by `MCP_CONFIRM_DESTRUCTIVE`. An invalid policy stops startup. Two examples: `{"rules": [{"project": "X", "action": "readOnly"}, {"tool": "*", "action": "allow"}]}` makes project `X` read-only while everything else stays writable, and `{"rules": [{"tool": "delete*", "action": "block", "reason": "Deletes are done in Polarion"}]}` blocks every `delete*` operation everywhere. Full rules: [Rules for `MCP_POLICY`](configuration.md#rules-for-mcp_policy).
+
 Know the limits:
 
 - A listed composite may use the operations it is built from. Review which writes your list allows through composites (`transition_workitem_status`, `run_job_and_wait`, `upload_attachment`).
@@ -66,6 +68,8 @@ With confirmation enabled and writes allowed, Code Mode prompts once for `execut
 ## Logging and telemetry
 
 Set `MCP_LOG=json` to emit structured tool-call records to stderr. Records include a validated or generated correlation ID, tool, outcome, duration, and timestamp. Credential-like values and the current caller token are scrubbed before writing. Keep any custom log sinks private and avoid recording tool arguments. `MCP_LOG=json,warn` also sets the minimum level.
+
+`MCP_AUDIT_LOG` writes one JSON line per tool call to a file: timestamp, correlation ID, tool, outcome, duration, the `dry_run` flag, the derived project id when the arguments carry one, the caller's token-scope hash, and the hashed arguments and user id. It is an audit trail, not application logging: it contains metadata only, never request or response bodies, tokens, or field values. A failed write never blocks the tool call; the startup log warns once. The file shows who called which operation when, so store it in a protected location.
 
 Telemetry callbacks receive span start and end metadata through the optional extension hook; the default implementation is no-op and adds no SDK dependency.
 

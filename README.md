@@ -111,8 +111,9 @@ By default the assistant can read and write whatever your Polarion token allows,
 | Read only | `MCP_READ_ONLY=true` |
 | Only certain operations | `MCP_TOOLS=getWorkItem,search_work_items,patchWorkItem` |
 | Read everything, write only selected operations | `MCP_TOOLS=all-reads,patchWorkItem` |
+| Per-project or per-operation call rules (read-only, confirmation, block) | `MCP_POLICY` (path to a JSON file or inline JSON) |
 
-Both settings together mean an operation needs both. Misspelled names are ignored with a startup warning and never widen access. [All rules](docs/configuration.md#restrict-what-the-ai-can-do).
+Both settings together mean an operation needs both. Misspelled names are ignored with a startup warning and never widen access. `MCP_POLICY` adds call rules (for example a read-only project or blocked deletes) and can only narrow what the other settings allow. [All rules](docs/configuration.md#restrict-what-the-ai-can-do).
 
 ## FAQ
 

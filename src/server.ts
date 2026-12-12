@@ -26,7 +26,8 @@ import { withVerifyProperty, type WriteLimits } from './write-verification.js';
 import { executeApiTool, capToolResponseText, DEFAULT_MAX_RESPONSE_CHARS } from './executor.js';
 import { lenientOutputSchema } from './output-schema.js';
 import { listVirtualTools, virtualToolRevision, type VirtualTool } from './virtual-tools.js';
-import { createDefaultExtensions, hashAuditValue, type PolarionExtensions } from './extensions.js';
+import { createDefaultExtensions, deriveProjectId, hashAuditValue, type PolarionExtensions, type PolicyHook } from './extensions.js';
+import { composePolicyHook } from './policy.js';
 import { API_BASE_URL, getBearerToken, tokenScope } from './config.js';
 import { parseToolFilter } from './tool-filter.js';
 import { renderRichTextFieldsAsMarkdown } from './markdown.js';
@@ -528,11 +529,16 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     const run = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, userScope);
     if (!resumed && run) await stopPendingRun(run, result);
     const durationMs = Math.max(0, Date.now() - started);
+    const dryRunFlag = (() => { try { return normalizeDryRun(args.dry_run); } catch { return undefined; } })();
+    const project = deriveProjectId(args);
     await options.extensions.auditSink.record({
       timestamp: new Date().toISOString(), correlationId, tool: toolName,
       argsHash: hashAuditValue(args),
       userIdHash: createHash('sha256').update(principal.id).digest('hex'),
       outcome, durationMs,
+      ...(dryRunFlag !== undefined ? { dryRun: dryRunFlag } : {}),
+      ...(project !== undefined ? { project } : {}),
+      caller: userScope,
     });
     try { options.telemetry.onSpanEnd(span, { correlationId, tool: toolName, outcome, durationMs }); } catch { /* telemetry must not change the tool result */ }
     options.logger.toolCall?.({ correlationId, tool: toolName, outcome, durationMs, msg: outcome === 'success' ? 'Tool call completed' : 'Tool call ended', secrets: bearerToken ? [bearerToken] : [] });
@@ -573,6 +579,8 @@ export interface PolarionServerOptions {
   telemetry?: TelemetryHooks;
   /** Require policy confirmation before calls classified as destructive. Defaults off. */
   confirmDestructive?: boolean;
+  /** Deployment call policy from `MCP_POLICY`; composes on the built-in hook and can only narrow it. */
+  policy?: PolicyHook;
   /** Overrides Code Mode sandbox limits (timeoutMs, memoryBytes, maxHostCalls, ...); unset fields keep the defaults. */
   codeModeLimits?: Partial<SandboxLimits>;
   /** Calls per user per rolling minute; zero disables the limiter. */
@@ -593,6 +601,18 @@ export interface PolarionServerOptions {
 }
 
 /**
+ * Builds the extension set for a server or tool caller. `options.policy`
+ * (from `MCP_POLICY`) composes on top of the built-in or injected hook and can
+ * only narrow its decision, never widen it.
+ */
+function resolveExtensions(apiBaseUrl: string, options: PolarionServerOptions): PolarionExtensions {
+  const builtin = createDefaultExtensions(apiBaseUrl, options.confirmDestructive ?? false);
+  const extensions = { ...builtin, ...options.extensions };
+  if (options.policy) extensions.policyHook = composePolicyHook(options.extensions?.policyHook ?? builtin.policyHook, options.policy);
+  return extensions;
+}
+
+/**
  * Builds a caller that runs tools through the same pipeline as MCP tools/call
  * (auth, rate limit, policy, confirmation, audit, marking) for transports with
  * no MCP client, such as the Custom GPT REST routes. With no client to prompt,
@@ -602,7 +622,7 @@ export function createToolCaller(options: PolarionServerOptions & { tools: Reado
   (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<CallToolResult> {
   const logger: PipelineLogger = options.logger ?? createLogger({ format: options.logFormat, level: options.logLevel });
   const apiBaseUrl = options.apiBaseUrl ?? API_BASE_URL;
-  const extensions = { ...createDefaultExtensions(apiBaseUrl, options.confirmDestructive ?? false), ...options.extensions };
+  const extensions = resolveExtensions(apiBaseUrl, options);
   const rateLimiter = options.rateLimiter ?? new ToolCallRateLimiter(options.rateLimitTools ?? 0, options.now);
   const noClient = { getClientCapabilities: () => undefined } as unknown as Server;
   return (name, args, signal) => callToolPipeline(name, args, {
@@ -689,7 +709,7 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
   }
   const { clientTools, guidanceNames, mode, codeMode, virtualTools, listedTools } = catalog;
   const apiBaseUrl = options.apiBaseUrl ?? API_BASE_URL;
-  const extensions = { ...createDefaultExtensions(apiBaseUrl, options.confirmDestructive ?? false), ...options.extensions };
+  const extensions = resolveExtensions(apiBaseUrl, options);
   const rateLimiter = options.rateLimiter ?? new ToolCallRateLimiter(options.rateLimitTools ?? 0, options.now);
   const confirmationState = options.confirmationState ?? new ConfirmationState();
   /**
