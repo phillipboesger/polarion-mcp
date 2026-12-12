@@ -22,98 +22,146 @@ An open-source [Model Context Protocol](https://modelcontextprotocol.io) server 
 
 </div>
 
-On this page:
+<details>
+<summary>On this page</summary>
 
-- [What the connector does for you](#what-the-connector-does-for-you)
-- [Get connected](#get-connected)
+- [Is this for you?](#is-this-for-you)
+- [Quick start](#quick-start)
+- [Your options](#your-options)
+- [What is inside](#what-is-inside)
+- [Supported clients](#supported-clients)
 - [FAQ](#faq)
-- [Feedback and community](#feedback-and-community)
 - [Documentation](#documentation)
+- [Feedback and community](#feedback-and-community)
 - [License](#license)
 
-## What the connector does for you
+</details>
+
+## Is this for you?
+
+**Yes, if**
+
+- you use Siemens Polarion ALM 2512 or newer (2506 works with [some limits](docs/polarion-versioning.md#supported-polarion-releases)) and can use its REST API with a personal access token (PAT),
+- you want Claude, ChatGPT, Copilot, Cursor, Codex or a local model to read and change work items, LiveDocs, test runs and plans,
+- you want to decide where the server runs: on your computer or on your own host. There is no public relay.
+
+**Probably not, if**
+
+- you cannot reach the Polarion REST API,
+- you are looking for a hosted service that you only sign up for,
+- you run Polarion 2612, need a small set of everyday tools and want nothing to deploy. Its built-in MCP server may be enough ([comparison](docs/comparison.md)).
+
+Things you can ask once it is connected:
+
+- "Which approved requirements in project X have no linked test case?"
+- "Read the braking section of this LiveDoc and point out requirements that cannot be tested."
+- "Draft three test cases for this requirement. Preview them first."
+- "What is still open for release 2.0?"
+
+## Quick start
+
+You need Node.js 22+, your Polarion REST URL (it ends in `/polarion/rest/v1`) and a PAT.
+
+**Claude Code**
+
+```bash
+claude mcp add --env API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 --env BEARER_TOKEN=YOUR_PAT --transport stdio polarion -- npx -y polarion-mcp
+```
+
+**Claude Desktop, Cursor and most other local clients**
+
+```json
+{
+  "mcpServers": {
+    "polarion": {
+      "command": "npx",
+      "args": ["-y", "polarion-mcp"],
+      "env": {
+        "API_BASE_URL": "https://YOUR-POLARION/polarion/rest/v1",
+        "BEARER_TOKEN": "YOUR_PAT"
+      }
+    }
+  }
+}
+```
+
+**Docker (HTTP server, each caller sends their own PAT)**
+
+```bash
+docker run -d --name polarion-mcp -p 127.0.0.1:3000:3000 \
+  -e API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 \
+  -e MCP_ALLOWED_HOSTS=localhost:3000,127.0.0.1:3000 \
+  ghcr.io/phillipboesger/polarion-mcp:1.9.5
+```
+
+The endpoint is `http://localhost:3000/mcp`. To check the connection, ask your assistant: "Which Polarion projects can I see?" Step-by-step guides with troubleshooting: [local setup](docs/guides/local-npm.md) · [server setup](docs/guides/server-docker.md).
+
+## Your options
+
+### Where it runs
+
+| Option | Pick it when | Polarion sign-in | Guide |
+|---|---|---|---|
+| **Local** (`npx`, stdio) | Your client runs on your computer | Your PAT | [Local setup](docs/guides/local-npm.md) |
+| **Shared server** (Docker, Streamable HTTP) | A team shares one server | Each user's own PAT | [Server setup](docs/guides/server-docker.md) |
+| **Shared server + OAuth** (public HTTPS) | claude.ai, ChatGPT and other cloud clients | Browser sign-in with the user's PAT | [Server setup](docs/guides/server-docker.md) |
+| **REST / OpenAPI wrapper** | Custom GPT Actions, n8n, your own scripts | API key; all calls use one server-side PAT | [REST wrapper](docs/guides/clients/rest-wrapper.md) |
+
+Also available: a `.mcpb` bundle for Claude Desktop on the [releases page](https://github.com/phillipboesger/polarion-mcp/releases), a [Python launcher](python/README.md) (`uvx polarion-alm-mcp`, still needs Node.js; the PyPI package `polarion-mcp` belongs to another project) and [hosting on the Polarion server itself](docs/deployment.md#on-the-polarion-server-itself-behind-its-apache).
+
+### What the AI may do
+
+By default it can read and write whatever your PAT allows, without a server prompt per call. Narrow that with environment variables:
+
+| You want | Setting |
+|---|---|
+| Read only | `MCP_READ_ONLY=true` |
+| Only selected operations | `MCP_TOOLS=getWorkItem,search_work_items,patchWorkItem` |
+| Read everything, write selected operations | `MCP_TOOLS=all-reads,patchWorkItem` |
+| Call rules per project or operation (read-only, confirmation, block; only narrows) | `MCP_POLICY` (JSON file or inline JSON) |
+| Confirmation for destructive calls, Polarion text marked as untrusted | `MCP_PROFILE=safe` |
+| A limit on tool calls per user and minute | `MCP_RATE_LIMIT_TOOLS=60` |
+| A preview of one write without saving | `dry_run: true` on the call |
+
+Confirmation does not cover every bulk write, and a preview is not an approval. Details: [restrict what the AI can do](docs/configuration.md#restrict-what-the-ai-can-do) · [security](docs/security.md).
+
+### How the AI sees the API
+
+| Mode | Tools the client lists | Pick it when |
+|---|---|---|
+| **Code Mode** (default) | `search` and `execute`: the model looks up operations, then runs one sandboxed script | Almost always. Keeps the context small ([measurements](docs/code-mode.md#token-cost)) |
+| **Full** (`MCP_MODE=full`) | Every operation as its own tool | Your client cannot approve `execute`, or you need every tool visible |
+
+## What is inside
 
 ![Your AI client sends tool calls to Polarion MCP, which turns them into REST requests against your Polarion](docs/assets/site-flow.png)
 
-**Your AI client → Polarion MCP → your Polarion REST API.** Ask a question; the assistant chooses tools, reads the returned data and proposes an answer or change.
+The server generates 304 operations from the Polarion API definition: work items, LiveDocs and pages, test management, plans, collections, projects, users and configuration ([tool catalog](src/tools.ts)). Some need a newer [Polarion release](docs/polarion-versioning.md).
 
-- **Find answers:** search requirements and defects, read LiveDocs and inspect traceability links.
-- **Prepare work:** draft test cases, prepare runs and record the test outcomes your team supplies.
-- **Change data, safely:** by default, reads and writes are allowed without server confirmation. Your MCP client may still ask before a tool call. Set `MCP_PROFILE=readonly` to block writes without prompts. Preview writes with `dry_run: true`; supported Work Item and LiveDoc writes also verify attributes by reading them back. Set approval rules in your AI client; previews do not create an approval lock.
-- **Inspect what you run:** MIT source, build provenance and signed container images. See [supply-chain verification](docs/quality/supply-chain.md).
-- **Built-in skills:** the server ships three skills — Polarion query syntax, requirement authoring and traceability audit. Clients that support [Skills over MCP](https://modelcontextprotocol.io/specification/2026-07-28) (SEP-2640) discover them through `skills/list` and read the full guides from the server, with no extra setup.
+On top of the plain REST calls:
 
-![Topic cards: work items, test management, plans, documents and more, covering every Polarion REST operation](docs/assets/site-coverage.png)
+- Higher-level tools search work items by structured filters, lint queries, trace links, read LiveDocs as Markdown, change status after checking required fields, upload attachments and wait for jobs ([usage](docs/usage.md#composite-tools)).
+- Wrong enum values, custom-field keys and user references on work items are refused before the call. After creating or updating a work item, or updating a LiveDoc, the server reads the result back and reports it as verified, mismatch or uncertain.
+- The model gets guided prompts and offline query guides ([details](docs/resources-and-prompts.md)). Clients that support [Skills over MCP](https://modelcontextprotocol.io/specification/2026-07-28) also get three skills: query syntax, requirement authoring and traceability audit.
+- Operators get HTTP proxy and private CA support, JSON logs, upload allowlists ([configuration](docs/configuration.md)), MIT source, build provenance and signed container images ([supply chain](docs/quality/supply-chain.md)).
 
-| Domain | Outcome |
-|---|---|
-| Work items | Find requirements, triage defects, prepare field updates. |
-| Documents and pages | Read LiveDocs, inspect parts, manage attachments and supported pages. |
-| Test management | Prepare runs and record supplied results. |
-| Plans and collections | Review release scope and document collections. |
-| Projects, people and configuration | Discover accessible projects, users, allowed field values and metadata. |
+## Supported clients
 
-The [landing page](https://polarion-mcp.boesger.com/#features) shows counts by domain, computed from `src/tools.ts`. The **304 tools** count covers generated REST operations; additional helpers change the exposed catalog. Selected Work Item writes validate enumeration values, custom-field keys and user references. [Features and limits](docs/features.md) describe the scope. To keep the tool list small for large catalogs, see [Code Mode](docs/code-mode.md). Polarion 2612 has a built-in MCP server too: [how the two compare](docs/comparison.md).
-
-## Get connected
-
-Python users can use the [Python launcher](python/README.md) (`uvx polarion-alm-mcp` or `pip install polarion-alm-mcp`), which starts the matching npm release and requires Node.js 22+ and npm/npx. The PyPI package named `polarion-mcp` belongs to another project.
-
-Two setups, pick by where your client runs. You need a REST-enabled Polarion instance and a PAT. Every guide starts from nothing and ends with a check.
-
-| Setup | Use it when | Guide |
-|---|---|---|
-| **Local (npm / npx)** | Your desktop or coding client runs on your computer and starts MCP servers. | [Local setup](docs/guides/local-npm.md) |
-| **Server (Docker)** | Your client runs in the cloud (claude.ai, ChatGPT) or your team shares one server. | [Server setup](docs/guides/server-docker.md) |
-
-Then open the guide for your client:
+Each name opens its setup guide.
 
 <!-- clients:start -->
-| Client | Local | Server | Guide |
-|---|---|---|---|
-| Claude Desktop | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-desktop.md) |
-| claude.ai | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-web-desktop.md) |
-| Claude Code | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-code.md) |
-| Claude API | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-api.md) |
-| ChatGPT connector | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/chatgpt-apps.md) |
-| Custom GPT Actions | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/custom-gpt.md) |
-| OpenAI Responses API | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-api.md) |
-| OpenAI Agents SDK | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-agents.md) |
-| Codex | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/codex-cli.md) |
-| Microsoft Copilot Studio | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/copilot-studio.md) |
-| GitHub Copilot | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/github-copilot.md) |
-| Antigravity (CLI + IDE) | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/antigravity.md) |
-| Gemini (Enterprise) | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/gemini-enterprise.md) |
-| Cursor | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/cursor.md) |
-| Windsurf / Cascade | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/windsurf.md) |
-| JetBrains AI Assistant | Yes (docs) | No | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/jetbrains-ai.md) |
-| Docker team server | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/docker.md) |
-| Other MCP client (starts a local program) | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/generic-stdio.md) |
-| Other MCP client (connects by URL) | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/generic-http.md) |
-| REST wrapper / OpenAPI | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/rest-wrapper.md) |
-| n8n REST workflow | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/n8n.md) |
-| Microsoft 365 Copilot / Teams | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/m365-copilot.md) |
-| Mistral Le Chat | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/mistral-le-chat.md) |
-| Open WebUI or LibreChat with your own models | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/self-hosted.md) |
-| Ollama with Open WebUI or LibreChat | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/ollama.md) |
-| vLLM with Open WebUI or LibreChat | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/vllm.md) |
-| OpenRouter with Open WebUI or LibreChat | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openrouter.md) |
+| You use | Runs on your computer | Needs a server |
+|---|---|---|
+| **Claude** | [Claude Desktop](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-desktop.md) · [Claude Code](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-code.md) | [claude.ai](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-web-desktop.md) · [API](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-api.md) |
+| **ChatGPT / OpenAI** | [Agents SDK](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-agents.md) · [Codex](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/codex-cli.md) | [ChatGPT](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/chatgpt-apps.md) · [Custom GPT](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/custom-gpt.md) · [OpenAI API](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-api.md) |
+| **Microsoft** | [GitHub Copilot](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/github-copilot.md) | [Copilot Studio](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/copilot-studio.md) · [M365 Copilot](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/m365-copilot.md) |
+| **Google** | [Antigravity](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/antigravity.md) | [Gemini (Enterprise)](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/gemini-enterprise.md) |
+| **Mistral** | none | [Le Chat](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/mistral-le-chat.md) |
+| **Editors and IDEs** | [Cursor](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/cursor.md) · [Windsurf](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/windsurf.md) · [JetBrains](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/jetbrains-ai.md) | none |
+| **Self-hosted, automation, custom** | [MCP, local](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/generic-stdio.md) | [Docker](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/docker.md) · [MCP, by URL](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/generic-http.md) · [REST / OpenAPI](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/rest-wrapper.md) · [n8n](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/n8n.md) · [Open WebUI](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/self-hosted.md) · [Ollama](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/ollama.md) · [vLLM](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/vllm.md) · [OpenRouter](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openrouter.md) |
 <!-- clients:end -->
 
-For OpenAPI clients, Custom GPT Actions and n8n, run the separate REST wrapper (see the client guides). Keep credentials out of Git. There is no public Polarion relay. See also the [client index](docs/clients.md) and [deployment](docs/deployment.md).
-
-### Limit what the AI can do (optional)
-
-By default the assistant can read and write whatever your Polarion token allows, without a server prompt per call. To narrow that, add to the server's environment:
-
-| You want | Settings |
-|---|---|
-| Read only | `MCP_READ_ONLY=true` |
-| Only certain operations | `MCP_TOOLS=getWorkItem,search_work_items,patchWorkItem` |
-| Read everything, write only selected operations | `MCP_TOOLS=all-reads,patchWorkItem` |
-| Per-project or per-operation call rules (read-only, confirmation, block) | `MCP_POLICY` (path to a JSON file or inline JSON) |
-
-Both settings together mean an operation needs both. Misspelled names are ignored with a startup warning and never widen access. `MCP_POLICY` adds call rules (for example a read-only project or blocked deletes) and can only narrow what the other settings allow. [All rules](docs/configuration.md#restrict-what-the-ai-can-do).
+The [client index](docs/clients.md) shows local and server support per client and how each guide was verified. Any other MCP client works through the "MCP, local" or "MCP, by URL" guide.
 
 ## FAQ
 
@@ -147,6 +195,17 @@ Local: run `npx -y polarion-mcp` in a terminal with the same values to see the r
 More answers: [docs/clients.md](docs/clients.md#more-questions).
 <!-- faq:end -->
 
+## Documentation
+
+| I want to | Read |
+|---|---|
+| Set it up | [Local](docs/guides/local-npm.md) · [Server](docs/guides/server-docker.md) · [Clients](docs/clients.md) |
+| Configure or restrict it | [Configuration](docs/configuration.md) · [Code Mode](docs/code-mode.md) |
+| Run it for a team | [Deployment](docs/deployment.md) · [Security](docs/security.md) |
+| Fix a problem | [Troubleshooting](docs/troubleshooting.md) |
+| Understand or extend it | [Usage](docs/usage.md) · [Architecture](docs/architecture.md) · [Extensions](docs/extensions.md) · [Docs index](docs/README.md) |
+| Find releases and listings | [Releases](https://github.com/phillipboesger/polarion-mcp/releases) · [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.phillipboesger%2Fpolarion-mcp) · [Glama](https://glama.ai/mcp/servers/phillipboesger/polarion-mcp) · [Publishing](docs/publishing.md) |
+
 ## Feedback and community
 
 **Feedback and questions:** [open an issue](https://github.com/phillipboesger/polarion-mcp/issues). Include what you tried, your client and server mode, and what you expected. Leave credentials out.
@@ -154,12 +213,6 @@ More answers: [docs/clients.md](docs/clients.md#more-questions).
 Nothing documented for your case? Open an issue or PR on the repo and go wild. A clearer example, a small fix or a new integration can help the next team. Read [Contributing](.github/CONTRIBUTING.md) for source builds and checks. Report vulnerabilities through the [security policy](.github/SECURITY.md).
 
 Built by [Phillip Bösger](https://github.com/phillipboesger), building on [@Jonasdero](https://github.com/Jonasdero).
-
-## Documentation
-
-[Docs index](docs/README.md) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [Security](docs/security.md) · [Usage](docs/usage.md) · [Architecture](docs/architecture.md) · [Extensions](docs/extensions.md) · [Releases](https://github.com/phillipboesger/polarion-mcp/releases)
-
-[Publishing and discovery](docs/publishing.md) · [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.phillipboesger%2Fpolarion-mcp) · [Glama listing](https://glama.ai/mcp/servers/phillipboesger/polarion-mcp)
 
 ## License
 
