@@ -165,10 +165,10 @@ test('wrapper breakout cannot return a non-string or hide a timeout', async () =
   assert.match(breakout.error?.message ?? '', /not JSON-serializable/)
   const loop = await runInSandbox('}); return {toString(){ while(true){} }}; (async()=>{', {}, { limits: { timeoutMs: 300 } })
   assert.equal(loop.ok, false)
-})
+});
 
 test('an oversized host reply is rejected instead of crossing the bridge', async () => {
   const result = await runInSandbox('return await polarion.big({})', { big: async () => 'x'.repeat(2000) }, { limits: { maxResultBytes: 1000 } })
   assert.equal(result.ok, false)
   assert.match(result.error?.message ?? '', /too large/)
-})
+});
