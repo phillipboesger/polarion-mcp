@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderClientsBlock, renderGuides, renderReadmeFaq, renderFaqList } from './render-clients.mjs';
+import { renderReadmeClientsBlock, renderGuides, renderReadmeFaq, renderFaqList } from './render-clients.mjs';
 import { renderSite } from './render-site.mjs';
 import { ICON_PATHS } from './galaxy-logos.mjs';
 
@@ -82,7 +82,7 @@ function checker(root) {
   } else {
     try {
       const manifest = JSON.parse(read(root, 'docs/clients.json'));
-      const expected = `${startMarker}\n${renderClientsBlock(manifest)}\n${endMarker}`;
+      const expected = `${startMarker}\n${renderReadmeClientsBlock(manifest)}\n${endMarker}`;
       const actual = readme.slice(startAt, endAt + endMarker.length);
       if (actual !== expected) add('clients', 'README.md', lineAt(readme, startAt), 'client marker block differs from docs/clients.json; run npm run docs:clients');
       if (manifest.groups) {
