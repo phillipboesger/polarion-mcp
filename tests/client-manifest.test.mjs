@@ -280,3 +280,11 @@ test('verification labels: docs by default, developer only with a verified block
   assert.match(renderClientsBlock(copy), new RegExp(`${target.name} \\| Yes \\(developer\\)`));
   assert.match(renderClientGuide(copy, target), /Local: verified by developer/);
 });
+
+test('README overview lists every client exactly once', async () => {
+  const { renderReadmeClientsBlock, guideUrl } = await import('../scripts/render-clients.mjs');
+  const manifest = JSON.parse(fs.readFileSync(new URL('../docs/clients.json', import.meta.url), 'utf8'));
+  const stray = { ...manifest.clients[0], id: 'stray', label: 'Stray', provider: 'unknown-vendor' };
+  const block = renderReadmeClientsBlock({ clients: [...manifest.clients, stray] });
+  for (const client of [...manifest.clients, stray]) assert.equal(block.split(`](${guideUrl(client.id)})`).length - 1, 1, client.id);
+});
