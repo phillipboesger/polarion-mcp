@@ -84,7 +84,7 @@ Every `polarion.<operation>` call goes through the same pipeline as a direct too
 
 | Limit | Value |
 |---|---|
-| Wall time per `execute` | 30 s |
+| Wall time per `execute` | 60 s (change with `MCP_CODE_TIMEOUT_MS`) |
 | Memory | 64 MB |
 | Operation calls | 100 |
 | Write calls | 20 |

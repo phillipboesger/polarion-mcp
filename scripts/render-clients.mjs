@@ -24,6 +24,31 @@ export function renderClientsBlock(manifest) {
   ].join('\n');
 }
 
+// The README shows one short row per vendor; the full local/server matrix lives in docs/clients.md.
+const readmeRows = [
+  ['Claude', ['claude']],
+  ['ChatGPT / OpenAI', ['openai']],
+  ['Microsoft', ['microsoft']],
+  ['Google', ['google']],
+  ['Mistral', ['mistral']],
+  ['Editors and IDEs', ['tools']],
+  ['Self-hosted, automation, custom', ['custom', 'other']],
+];
+
+export function renderReadmeClientsBlock(manifest) {
+  const known = new Set(readmeRows.flatMap(([, providers]) => providers));
+  const link = client => `[${client.label ?? client.name}](${guideUrl(client.id)})`;
+  const rows = readmeRows.flatMap(([title, providers], index) => {
+    // Unknown providers land in the last row so no client silently disappears.
+    const last = index === readmeRows.length - 1;
+    const clients = manifest.clients.filter(client => providers.includes(client.provider) || (last && !known.has(client.provider)));
+    if (!clients.length) return [];
+    const cellFor = local => clients.filter(client => supported(client.local) === local).map(link).join(' · ') || 'none';
+    return [`| **${title}** | ${cellFor(true)} | ${cellFor(false)} |`];
+  });
+  return ['| You use | Runs on your computer | Needs a server |', '|---|---|---|', ...rows].join('\n');
+}
+
 function renderConnection(manifest, client, mode, part) {
   const connection = client[mode];
   const setup = manifest.setups.find(item => item.id === connection.setup);
@@ -100,12 +125,12 @@ export function updateReadme(rootDir = root) {
   const troubleMarker = /<!-- faq:start -->[\s\S]*?<!-- faq:end -->/;
   if (!troubleMarker.test(trouble)) throw new Error('docs/troubleshooting.md must contain one faq marker block');
   fs.writeFileSync(troublePath, trouble.replace(troubleMarker, () => `<!-- faq:start -->${eol(trouble)}${renderFaqList(manifest).replace(/\n/g, eol(trouble))}${eol(trouble)}<!-- faq:end -->`));
-  fs.writeFileSync(readmePath, readme.replace(marker, `<!-- clients:start -->\n${renderClientsBlock(manifest)}\n<!-- clients:end -->`).replace(faqMarker, () => `<!-- faq:start -->\n${renderReadmeFaq(manifest)}\n<!-- faq:end -->`));
+  fs.writeFileSync(readmePath, readme.replace(marker, `<!-- clients:start -->\n${renderReadmeClientsBlock(manifest)}\n<!-- clients:end -->`).replace(faqMarker, () => `<!-- faq:start -->\n${renderReadmeFaq(manifest)}\n<!-- faq:end -->`));
   for (const [file, content] of renderGuides(manifest)) {
     fs.mkdirSync(path.dirname(path.join(rootDir, file)), { recursive: true });
     fs.writeFileSync(path.join(rootDir, file), content);
   }
-  console.log('Updated README client table and generated client guides');
+  console.log('Updated README client overview and generated client guides');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
