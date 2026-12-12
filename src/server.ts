@@ -27,7 +27,7 @@ import { executeApiTool, capToolResponseText, DEFAULT_MAX_RESPONSE_CHARS } from 
 import { lenientOutputSchema } from './output-schema.js';
 import { listVirtualTools, virtualToolRevision, type VirtualTool } from './virtual-tools.js';
 import { createDefaultExtensions, hashAuditValue, type PolarionExtensions } from './extensions.js';
-import { API_BASE_URL, getBearerToken, tokenScope } from './config.js';
+import { API_BASE_URL, getBearerToken, tokenScope, requestCallerRole } from './config.js';
 import { parseToolFilter } from './tool-filter.js';
 import { renderRichTextFieldsAsMarkdown } from './markdown.js';
 import { randomUUID, createHash } from 'node:crypto';
@@ -271,7 +271,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             // Dependencies bypass the name list, but only a composite that may write reaches a write. Read-only
             // deployments and sessions list read-only composites only, so this also enforces their restriction.
             const definition = dependencyTools.get(name);
-            if (definition && virtual.annotations?.readOnlyHint === true && definition.annotations?.readOnlyHint !== true) return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
+            if (definition && (virtual.annotations?.readOnlyHint === true || requestCallerRole.getStore() === 'read') && definition.annotations?.readOnlyHint !== true) return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
             if (!definition) return { content: [{ type: 'text', text: `Error: Unknown tool requested: ${name}` }], isError: true };
             return executeToolWithPagination(name, definition, callArgs, securitySchemes, executeApiTool, {
               apiBaseUrl: resolved.apiBaseUrl, maxResponseChars: options.maxResponseChars, signal: options.signal, beforeMutatingSend, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits,
@@ -330,6 +330,11 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     if (retryAfter !== undefined) {
       outcome = 'denied';
       result = { content: [{ type: 'text', text: `Tool call rate limit exceeded. Retry in ${retryAfter} seconds.` }], isError: true };
+      return result;
+    }
+    if (requestCallerRole.getStore() === 'read' && annotations?.readOnlyHint !== true) {
+      outcome = 'denied';
+      result = { content: [{ type: 'text', text: 'Error: Read-only caller cannot invoke write tools.' }], isError: true };
       return result;
     }
     const decision = await options.extensions.policyHook.beforeCall({

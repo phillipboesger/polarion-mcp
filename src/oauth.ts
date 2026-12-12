@@ -36,6 +36,18 @@ export type { TokenDiagnostic, TokenDiagnosticCategory, TokenProbeResult } from 
 
 /** Scope advertised by this server; the PAT itself carries the real permissions. */
 export const POLARION_SCOPE = 'polarion';
+export const POLARION_READ_SCOPE = 'polarion:read';
+export const POLARION_WRITE_SCOPE = 'polarion:write';
+export const POLARION_SCOPES = [POLARION_SCOPE, POLARION_READ_SCOPE, POLARION_WRITE_SCOPE];
+
+export function roleForScopes(scopes: readonly string[]): 'read' | 'write' {
+  return scopes.includes(POLARION_SCOPE) || scopes.includes(POLARION_WRITE_SCOPE) ? 'write' : 'read';
+}
+
+function acceptedScopes(scopes: readonly string[]): string[] {
+  const supported = scopes.filter(scope => POLARION_SCOPES.includes(scope));
+  return supported.length ? supported : [POLARION_SCOPE];
+}
 
 /** Path of the form target that receives the pasted Polarion token. */
 export const LOGIN_PATH = '/polarion-login';
@@ -500,7 +512,7 @@ export function setLoginPageHeaders(res: Response): void {
  * @param error - Message to show after a rejected attempt.
  * @returns A complete HTML document.
  */
-export function renderLoginPage(loginId: string, polarionUrl: string, clientName: string, returnTo: string, error?: string): string {
+export function renderLoginPage(loginId: string, polarionUrl: string, clientName: string, returnTo: string, error?: string, readOnly = false): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -600,6 +612,7 @@ export function renderLoginPage(loginId: string, polarionUrl: string, clientName
 <main>
   <h1>Connect to Polarion</h1>
   <p class="lede">${escapeHtml(clientName)} wants to work with Polarion as you. Connecting sends you back to <strong>${escapeHtml(returnTo)}</strong>; continue only if that is where you came from.</p>
+  ${readOnly ? '<p>This connection is read-only.</p>' : ''}
   ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
   <form method="post" action="${LOGIN_PATH}">
     <input type="hidden" name="login_id" value="${escapeHtml(loginId)}">
@@ -673,7 +686,7 @@ export class PolarionOAuthProvider implements OAuthServerProvider {
       && normalizeResource(params.resource.href) !== normalizeResource(this.resourceAudience)) {
       throw new InvalidRequestError('The requested resource does not match this MCP server');
     }
-    const supportedScopes = params.scopes?.filter(scope => scope === POLARION_SCOPE) ?? [];
+    const supportedScopes = acceptedScopes(params.scopes ?? []);
     this.beginLogin(
       {
         flow: 'mcp',
@@ -683,7 +696,7 @@ export class PolarionOAuthProvider implements OAuthServerProvider {
         state: params.state,
         codeChallenge: params.codeChallenge,
         // The SDK passes [] when the client asks for no scope.
-        scopes: supportedScopes.length ? supportedScopes : [POLARION_SCOPE],
+        scopes: supportedScopes,
         resource: params.resource?.href,
       },
       res
@@ -700,8 +713,8 @@ export class PolarionOAuthProvider implements OAuthServerProvider {
    * @param state - State to echo back to ChatGPT.
    * @param res - Response to render the login page into.
    */
-  authorizeGpt(clientId: string, redirectUri: string, state: string, res: Response): void {
-    this.beginLogin({ flow: 'gpt', clientId, clientName: 'ChatGPT', redirectUri, state, scopes: [POLARION_SCOPE] }, res);
+  authorizeGpt(clientId: string, redirectUri: string, state: string, res: Response, scope = ''): void {
+    this.beginLogin({ flow: 'gpt', clientId, clientName: 'ChatGPT', redirectUri, state, scopes: acceptedScopes(scope.split(/\s+/)) }, res);
   }
 
   /**
@@ -717,7 +730,7 @@ export class PolarionOAuthProvider implements OAuthServerProvider {
     const loginId = randomBytes(24).toString('base64url');
     this.pendingLogins.set(loginId, { ...login, expiresAt: Date.now() + PENDING_LOGIN_TTL_MS });
     setLoginPageHeaders(res);
-    res.send(renderLoginPage(loginId, this.polarionUrl, login.clientName, new URL(login.redirectUri).host));
+    res.send(renderLoginPage(loginId, this.polarionUrl, login.clientName, new URL(login.redirectUri).host, undefined, roleForScopes(login.scopes) === 'read'));
   }
 
   /**
@@ -731,13 +744,13 @@ export class PolarionOAuthProvider implements OAuthServerProvider {
   async completeLogin(
     loginId: string,
     polarionToken: string
-  ): Promise<{ ok: true; redirectTo: string } | { ok: false; reason: string; pending?: { loginId: string; clientName: string; returnTo: string } }> {
+  ): Promise<{ ok: true; redirectTo: string } | { ok: false; reason: string; pending?: { loginId: string; clientName: string; returnTo: string; readOnly: boolean } }> {
     const pending = this.pendingLogins.get(loginId);
     if (!pending || pending.expiresAt < Date.now()) {
       this.pendingLogins.delete(loginId);
       return { ok: false, reason: 'This login has expired. Start again from your MCP client.' };
     }
-    const retry = { loginId, clientName: pending.clientName, returnTo: new URL(pending.redirectUri).host };
+    const retry = { loginId, clientName: pending.clientName, returnTo: new URL(pending.redirectUri).host, readOnly: roleForScopes(pending.scopes) === 'read' };
     // A PAT has no whitespace; a line break picked up while copying would
     // otherwise make Apache answer 400, shown as "could not be reached".
     polarionToken = polarionToken.replace(/\s+/g, '');
@@ -938,6 +951,11 @@ export class PolarionOAuthProvider implements OAuthServerProvider {
    * @param token - A sealed access token.
    * @returns The Polarion PAT, or undefined if the token is invalid or expired.
    */
+  accessRoleFor(token: string): 'read' | 'write' | undefined {
+    const entry = this.openAccessToken(token);
+    return entry ? roleForScopes(entry.s) : undefined;
+  }
+
   polarionTokenFor(token: string): string | undefined {
     return this.openAccessToken(token)?.p;
   }

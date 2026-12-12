@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import type { AddressInfo } from "node:net"
+import { createServer } from "node:http"
 import { createHash, randomBytes } from "node:crypto"
 
 import { createMcpHttpApp } from "../src/mcp-http-server.js"
@@ -9,10 +10,11 @@ const PUBLIC_URL = "http://127.0.0.1"
 const VALID_PAT = "a-real-looking-polarion-pat"
 
 /** Starts the app with the OAuth login enabled and a stubbed Polarion check. */
-async function startApp() {
+async function startApp(extra: Partial<Parameters<typeof createMcpHttpApp>[0]> = {}) {
   const { app, closeAllSessions } = createMcpHttpApp({
     publicUrl: new URL(PUBLIC_URL),
     validateToken: async (token) => token === VALID_PAT,
+    ...extra,
   })
   const server = app.listen(0, "127.0.0.1")
   await new Promise<void>((resolve) => server.once("listening", () => resolve()))
@@ -255,5 +257,69 @@ test("/health does not disclose the internal Polarion URL", async () => {
     assert.equal("apiBaseUrl" in body, false)
   } finally {
     await stop()
+  }
+})
+
+
+test("read OAuth sessions cannot be widened or reused by a write caller", async () => {
+  const { base, stop } = await startApp()
+  try {
+    const read = await loginTokens(base, "polarion:read")
+    const write = await loginTokens(base, "polarion:write")
+    assert.equal(read.scope, "polarion:read")
+    assert.equal(write.scope, "polarion:write")
+    const headers = { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${read.access_token}`, "X-MCP-Readonly": "false" }
+    const init = await fetch(`${base}/mcp`, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } }) })
+    assert.equal(init.status, 200)
+    const session = init.headers.get("mcp-session-id") as string
+    assert.ok(session)
+    const reused = await fetch(`${base}/mcp`, { method: "POST", headers: { ...headers, authorization: `Bearer ${write.access_token}`, "mcp-session-id": session }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) })
+    assert.equal(reused.status, 404)
+    const reusedPat = await fetch(`${base}/mcp`, { method: "POST", headers: { ...headers, authorization: `Bearer ${VALID_PAT}`, "mcp-session-id": session }, body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list" }) })
+    assert.equal(reusedPat.status, 404)
+    const forged = await fetch(`${base}/mcp`, { method: "POST", headers: { ...headers, authorization: `Bearer ${read.access_token.slice(0, -1)}!` }, body: "{}" })
+    assert.equal(forged.status, 401)
+  } finally { await stop() }
+})
+
+
+test("read OAuth callers cannot execute writes in full or code mode", async () => {
+  const methods: string[] = []
+  const upstream = createServer((req, res) => { methods.push(req.method ?? ""); res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ data: [] })) })
+  await new Promise<void>(resolve => upstream.listen(0, "127.0.0.1", resolve))
+  const oldMode = process.env.MCP_MODE
+  try {
+    for (const mode of ["full", "code"]) {
+      process.env.MCP_MODE = mode
+      const { base, stop } = await startApp({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}` })
+      try {
+        const token = await loginTokens(base, "polarion:read")
+        const headers = { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token.access_token}`, "X-MCP-Readonly": "false" }
+        const init = await fetch(`${base}/mcp`, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } }) })
+        const session = init.headers.get("mcp-session-id") as string
+        assert.ok(session)
+        const request = async (id: number, method: string, params: object = {}) => {
+          const response = await fetch(`${base}/mcp`, { method: "POST", headers: { ...headers, "mcp-session-id": session }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) })
+          const body = await response.text()
+          const line = body.split("\n").find(value => value.startsWith("data:"))
+          return JSON.parse(line ? line.slice(5) : body)
+        }
+        const list = await request(2, "tools/list")
+        assert.equal(JSON.stringify(list).includes('"name":"patchWorkItems"'), false)
+        if (mode === "full") {
+          const call = await request(3, "tools/call", { name: "patchWorkItems", arguments: { dry_run: true } })
+          assert.ok(call.result?.isError || call.error)
+        } else {
+          const search = await request(3, "tools/call", { name: "search", arguments: { query: "patchWorkItems" } })
+          assert.equal(JSON.stringify(search).includes('"name":"patchWorkItems"'), false)
+          const call = await request(4, "tools/call", { name: "execute", arguments: { code: 'return await polarion.patchWorkItems({projectId:"P", dry_run:true})' } })
+          assert.match(JSON.stringify(call), /patchWorkItems|not a function|error/i)
+        }
+      } finally { await stop() }
+    }
+    assert.deepEqual(methods.filter(method => method !== "GET"), [])
+  } finally {
+    if (oldMode === undefined) delete process.env.MCP_MODE; else process.env.MCP_MODE = oldMode
+    await new Promise<void>(resolve => upstream.close(() => resolve()))
   }
 })
