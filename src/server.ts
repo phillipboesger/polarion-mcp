@@ -239,6 +239,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
   })();
     let beforeMutatingSend: (() => void) | undefined;
     let modernExecuteConfirmation = false;
+    let outerConfirmed = false;
     // Resolved once per call, so an approval is checked against the same instance the call is sent to.
     let instance: Promise<{ apiBaseUrl: string }> | undefined;
     const resolveInstance = () => instance ??= Promise.resolve(options.extensions.instanceResolver.resolve(principal));
@@ -289,7 +290,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
               dryRunCapable: definition.inputSchema?.properties?.dry_run !== undefined,
             });
             if (dependencyDecision.action === 'deny') return { content: [{ type: 'text', text: dependencyDecision.reason }], isError: true };
-            if (dependencyDecision.action === 'requireConfirmation') return { content: [{ type: 'text', text: `Error: ${name} requires confirmation by MCP_POLICY, which cannot be granted inside a composite call, so it was not sent. Write the rule for the composite instead.` }], isError: true };
+            if (dependencyDecision.action === 'requireConfirmation' && !outerConfirmed) return { content: [{ type: 'text', text: `Error: ${name} requires confirmation by MCP_POLICY, which cannot be granted inside a composite call, so it was not sent. Write the rule for the composite instead.` }], isError: true };
             return executeToolWithPagination(name, definition, callArgs, securitySchemes, executeApiTool, {
               apiBaseUrl: resolved.apiBaseUrl, maxResponseChars: options.maxResponseChars, signal: options.signal, beforeMutatingSend, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits,
               beforeNextPage: () => {
@@ -533,6 +534,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             const previous = beforeMutatingSend;
             beforeMutatingSend = () => { if (expired.aborted) { heldBack = true; throw new Error(SCRIPT_ENDED); } previous?.(); };
           }
+          outerConfirmed = true;
           await execute();
           if (heldBack) outcome = 'confirmation-required';
         }

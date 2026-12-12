@@ -130,14 +130,8 @@ export function createPolicyHook(policy: PolicyFile): PolicyHook {
   }));
   return {
     beforeCall(input) {
-      // A project rule matches when ANY touched project matches: the projectId
-      // argument, a nested target or body id, or a PROJECT/... composite id
-      // anywhere in the arguments.
       const projects = input.readOnly && (input.tool === 'getAllWorkItems' || input.tool === 'getProjects')
         ? [] : deriveTouchedProjects(input.args, input.tool);
-      // Code Mode runs the policy on each inner call, so `search` and
-      // `execute` themselves only see rules that name them exactly; a
-      // catch-all or project rule must not block the wrapper.
       const wrapper = CODE_MODE_WRAPPERS.has(input.tool);
       const candidates = compiled.filter(entry => entry.tool?.test(input.tool) ?? true);
       const projectRules = candidates.filter(entry => entry.rule.project !== undefined);
@@ -146,20 +140,22 @@ export function createPolicyHook(policy: PolicyFile): PolicyHook {
           return { action: 'deny', reason: 'Blocked by MCP_POLICY: the call is not scoped to a derivable project.' };
         }
       }
-      const match = candidates.find(entry =>
+      const matches = (projects.length && !wrapper ? projects : [undefined]).map(project => candidates.find(entry =>
         (wrapper ? entry.rule.tool === input.tool && entry.rule.project === undefined : true)
-        && (entry.project ? projects.some(project => entry.project!.test(project)) : true));
+        && (entry.project ? project !== undefined && entry.project.test(project) : true)));
+      const rank = { allow: 0, requireConfirmation: 1, readOnly: 2, block: 3 } as const;
+      const effectiveRank = (entry: NonNullable<typeof matches[number]>): number =>
+        entry.rule.action === 'readOnly' && (input.readOnly || isDryRunPreview(input)) ? 0 : rank[entry.rule.action];
+      const match = matches.reduce<typeof matches[number]>((best, entry) =>
+        entry && (!best || effectiveRank(entry) > effectiveRank(best)) ? entry : best, undefined);
       if (match) {
         switch (match.rule.action) {
-          case 'requireConfirmation':
-            return { action: 'requireConfirmation' };
-          case 'block':
-            return { action: 'deny', reason: match.rule.reason ?? `Blocked by MCP_POLICY: ${describeRule(match.rule)}` };
+          case 'requireConfirmation': return { action: 'requireConfirmation' };
+          case 'block': return { action: 'deny', reason: match.rule.reason ?? `Blocked by MCP_POLICY: ${describeRule(match.rule)}` };
           case 'readOnly':
             if (input.readOnly || isDryRunPreview(input)) return { action: 'allow' };
             return { action: 'deny', reason: match.rule.reason ?? `Blocked by MCP_POLICY (read-only): ${describeRule(match.rule)}` };
-          default:
-            return { action: 'allow' };
+          default: return { action: 'allow' };
         }
       }
       return { action: 'allow' };

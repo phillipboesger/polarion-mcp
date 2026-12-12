@@ -200,8 +200,8 @@ test('project rules fail closed across nested and unscoped calls', async () => {
   const hook = createPolicyHook(parsePolicy('[{"project":"X","action":"readOnly"},{"tool":"*","action":"allow"}]'))
   for (const [tool, args] of [
     ['upload_attachment', { target: { projectId: 'X' } }],
-    ['patchAllWorkItems', { requestBody: { data: [{ id: 'X/WI-1' }] } }],
-    ['patchWorkItems', { projectId: 'Y', requestBody: { data: [{ id: 'X/WI-1' }] } }],
+    ['patchAllWorkItems', { requestBody: { data: [{ type: 'workitems', id: 'X/WI-1' }] } }],
+    ['patchWorkItems', { projectId: 'Y', requestBody: { data: [{ type: 'workitems', id: 'X/WI-1' }] } }],
     ['createProject', { requestBody: { data: { id: 'X' } } }],
     ['patchThing', { requestBody: { data: { relationships: { target: { projectId: 'X' } } } } }],
     ['executeJob', {}],
@@ -235,4 +235,76 @@ test('composite dependencies apply their own policy before any upstream write', 
     assert.equal(result.isError, true)
     assert.equal(requests, 0)
   } finally { unregister(); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
+})
+
+test('project policy uses structured targets and applies every touched project', async () => {
+  const policy = createPolicyHook(parsePolicy('[{"project":"SANDBOX","action":"allow"},{"project":"*","action":"block"}]'))
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ['postWorkItems', { projectId: 'PROD', requestBody: { data: [{ type: 'workitems', attributes: { title: 'see SANDBOX/WI-1' } }] } }],
+    ['deleteAllWorkItems', { requestBody: { data: [{ type: 'workitems', id: 'PROD/WI-1' }, { type: 'workitems', id: 'SANDBOX/WI-1' }] } }],
+    ...['copyDocument', 'branchDocument', 'reuseCollection', 'branchDocuments'].map((name): [string, Record<string, unknown>] => [name, { projectId: 'SANDBOX', requestBody: { targetProjectId: 'PROD' } }]),
+  ]
+  for (const [tool, args] of cases) assert.equal((await policy.beforeCall(hookCall(tool, args))).action, 'deny', tool)
+  const readOnly = createPolicyHook(parsePolicy('[{"project":"PROD","action":"readOnly"}]'))
+  assert.equal((await readOnly.beforeCall(hookCall('executeJob', { requestBody: { scope: 'project:PROD', params: { param1: 'a/b' } } }))).action, 'deny')
+  assert.equal((await readOnly.beforeCall(hookCall('postGlobalEnumeration', { requestBody: { data: { attributes: { option: 'and/or' } } } }))).action, 'deny')
+  assert.equal((await readOnly.beforeCall(hookCall('postWorkItems', { projectId: 'SANDBOX', requestBody: { data: [{ type: 'workitems', attributes: { description: { type: 'text/html', value: 'PROD/x' } } }] } }))).action, 'allow')
+})
+
+test('a confirmed composite authorizes dependency confirmation only', async () => {
+  const previousToken = process.env.BEARER_TOKEN
+  process.env.BEARER_TOKEN = 'fixture-token'
+  let requests = 0
+  const upstream = createServer((_req, res) => { requests++; res.setHeader('content-type', 'application/json'); res.end('{"data":{}}') })
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const unregister = registerVirtualTool({ name: 'confirmed_composite_probe', title: 'Probe', description: 'Probe', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true }, toolset: 'composites', handler: (_args, ctx) => ctx.callPolarionTool('getWorkItem', { projectId: 'PROD', workItemId: 'WI-1' }) })
+  const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, policy: createPolicyHook(parsePolicy('[{"project":"PROD","action":"requireConfirmation"}]')) })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'policy-test', version: '1' })
+  try {
+    await server.connect(b); await client.connect(a)
+    const result = await client.callTool({ name: 'confirmed_composite_probe', arguments: { projectId: 'PROD', confirm: true } })
+    assert.notEqual(result.isError, true)
+    assert.equal(requests, 1)
+  } finally { if (previousToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = previousToken; unregister(); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
+})
+
+test('test case project identifiers are evaluated separately', async () => {
+  const hook = createPolicyHook(parsePolicy('[{"project":"SANDBOX","action":"allow"},{"project":"PROD","action":"block"}]'))
+  assert.equal((await hook.beforeCall(hookCall('deleteTestRecord', { projectId: 'SANDBOX', testCaseProjectId: 'PROD' }))).action, 'deny')
+})
+
+test('confirmed named read composites reach their dependencies', async () => {
+  const previousToken = process.env.BEARER_TOKEN
+  process.env.BEARER_TOKEN = 'fixture-token'
+  let requests = 0
+  const upstream = createServer((req, res) => {
+    requests++
+    res.setHeader('content-type', 'application/json')
+    const single = /\/workitems\/WI-1(?:\?|$)/.test(req.url ?? '')
+    res.end(JSON.stringify({ data: single ? { id: 'PROD/WI-1', type: 'workitems', attributes: { title: 'Item', status: 'open' } } : [] }))
+  })
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, policy: createPolicyHook(parsePolicy('[{"project":"PROD","action":"requireConfirmation"}]')) })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'policy-test', version: '1' })
+  try {
+    await server.connect(b); await client.connect(a)
+    for (const [name, args] of [
+      ['get_workitem_actions', { projectId: 'PROD', workItemId: 'WI-1' }],
+      ['read_document_markdown', { projectId: 'PROD', spaceId: 'S', document: 'D' }],
+      ['trace_links', { projectId: 'PROD', workItemId: 'WI-1' }],
+      ['search_work_items', { projectId: 'PROD' }],
+    ] as Array<[string, Record<string, unknown>]>) {
+      const before = requests
+      const result = await client.callTool({ name, arguments: { ...args, confirm: true } })
+      assert.notEqual(result.isError, true, `${name}: ${JSON.stringify(result.content)}`)
+      assert.ok(requests > before, name)
+    }
+  } finally { if (previousToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = previousToken; await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
+})
+
+test('read-only project does not remove another project confirmation', async () => {
+  const hook = createPolicyHook(parsePolicy('[{"project":"A","action":"readOnly"},{"project":"B","action":"requireConfirmation"}]'))
+  assert.equal((await hook.beforeCall(hookCall('getWorkItem', { projectId: 'A', targetProjectId: 'B' }, true))).action, 'requireConfirmation')
 })
