@@ -117,7 +117,7 @@ const NON_TOOL_TOKENS = new Set([
 /** Extracts the tool names a skill mentions in backticks: camelCase identifiers with an uppercase letter. */
 function toolReferencesIn(markdown: string): string[] {
   const tokens = [...markdown.matchAll(/`([^`\n]+)`/g)].map(match => match[1]!)
-  return [...new Set(tokens.filter(token => /^[a-z][a-z0-9]*([A-Z][a-zA-Z0-9]*)+$/.test(token) && !NON_TOOL_TOKENS.has(token)))]
+  return [...new Set(tokens.filter(token => /^[a-z][a-z0-9]*[A-Z][a-zA-Z0-9]*$/.test(token) && !NON_TOOL_TOKENS.has(token)))]
 }
 
 function assertKnownToolReferences(markdown: string, label: string) {
