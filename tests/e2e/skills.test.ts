@@ -23,7 +23,16 @@ const { loadBundledSkills } = await import("../../src/skills.js")
 
 after(async () => { await fake.close() })
 
-const SKILL_URIS = ["skill://polarion-query-syntax/SKILL.md", "skill://requirement-authoring/SKILL.md", "skill://traceability-audit/SKILL.md"]
+const SKILL_URIS = [
+  "skill://polarion-query-syntax/SKILL.md",
+  "skill://reporting-and-bulk-queries/SKILL.md",
+  "skill://requirement-authoring/SKILL.md",
+  "skill://safe-writes/SKILL.md",
+  "skill://test-management/SKILL.md",
+  "skill://traceability-audit/SKILL.md",
+  "skill://work-item-and-document-editing/SKILL.md",
+  "skill://workflow-actions-and-status/SKILL.md",
+]
 const EXTENSION = { tools: {}, resources: {}, prompts: {}, extensions: { "io.modelcontextprotocol/skills": { directoryRead: true } } }
 
 /** A raw JSON-RPC client over the built stdio entry point (an old, 2025-era client). */
@@ -128,8 +137,8 @@ test("HTTP, modern client: SkillsClient over Streamable HTTP", async () => {
   try {
     await c.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }))
     const { skills } = await host.list()
-    assert.equal(skills.length, 3)
-    assert.ok((await host.get(SKILL_URIS[1])).skill.frontmatter.name === "requirement-authoring")
+    assert.equal(skills.length, SKILL_URIS.length)
+    assert.ok((await host.get(SKILL_URIS[2])).skill.frontmatter.name === "requirement-authoring")
   } finally { await c.close(); await server.close() }
 })
 

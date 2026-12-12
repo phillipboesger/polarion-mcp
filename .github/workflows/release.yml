@@ -51,6 +51,15 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Generate CycloneDX SBOM
+        id: sbom
+        run: |
+          set -euo pipefail
+          SBOM="polarion-mcp-${GITHUB_REF_NAME#v}.cdx.json"
+          npx --yes @cyclonedx/cyclonedx-npm --package-lock-only --output-file "${SBOM}" --output-format JSON
+          node -e "const bom = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')); if (bom.bomFormat !== 'CycloneDX' || !Array.isArray(bom.components)) { throw new Error('unexpected SBOM shape'); } console.log('CycloneDX', bom.specVersion + ':', bom.components.length, 'components')" "${SBOM}"
+          echo "sbom=${SBOM}" >> "$GITHUB_OUTPUT"
+
       - name: Assemble release ZIP
         id: pack
         run: |
@@ -133,6 +142,7 @@ jobs:
           subject-path: |
             ${{ steps.mcpb.outputs.bundle }}
             ${{ steps.pack.outputs.zip }}
+            ${{ steps.sbom.outputs.sbom }}
 
       - name: Publish to npm
         if: startsWith(github.ref, 'refs/tags/v')
@@ -153,9 +163,9 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" --clobber
+            gh release upload "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" "${{ steps.sbom.outputs.sbom }}" --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" \
+            gh release create "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" "${{ steps.sbom.outputs.sbom }}" \
               --title "${GITHUB_REF_NAME}" \
               --generate-notes
           fi

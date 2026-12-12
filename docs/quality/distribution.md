@@ -39,6 +39,10 @@ Dependabot checks npm, GitHub Actions and the Docker base image daily. Minor and
 
 Each version-tag release also carries `polarion-mcp-vVERSION.zip` (build, `package.json`, `package-lock.json`, `sdk/`, plugin skills). Server operators install from it with `npm ci --omit=dev`; the `.mcpb` has no lockfile, so `npm ci` and `npm audit` cannot run on it. The workflow installs and starts the ZIP before uploading it.
 
+## CycloneDX SBOM
+
+Each version-tag release also carries `polarion-mcp-VERSION.cdx.json`, a CycloneDX bill of materials generated from the lockfile (`npx --yes @cyclonedx/cyclonedx-npm --package-lock-only`). It lists the exact dependency versions a release depends on, so vulnerability scanners and procurement checks can audit a release without installing it. The workflow validates the document shape and the file is attested together with the ZIP and the `.mcpb`.
+
 ## Claude Desktop Extension
 
 The MCPB manifest is `mcpb/manifest.json`. On a version-tag release, GitHub Actions stages the built server with production dependencies, runs `npx --yes @anthropic-ai/mcpb pack`, and uploads the `.mcpb` file as a release asset. The manifest prompts for the REST API URL and a sensitive PAT.

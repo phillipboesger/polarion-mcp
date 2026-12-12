@@ -141,7 +141,7 @@ On top of the plain REST calls:
 
 - Higher-level tools search work items by structured filters, lint queries, trace links, read LiveDocs as Markdown, change status after checking required fields, upload attachments and wait for jobs ([usage](docs/usage.md#composite-tools)).
 - Wrong enum values, custom-field keys and user references on work items are refused before the call. After creating or updating a work item, or updating a LiveDoc, the server reads the result back and reports it as verified, mismatch or uncertain.
-- The model gets guided prompts and offline query guides ([details](docs/resources-and-prompts.md)). Clients that support [Skills over MCP](https://modelcontextprotocol.io/specification/2026-07-28) also get three skills: query syntax, requirement authoring and traceability audit.
+- The model gets guided prompts and offline query guides ([details](docs/resources-and-prompts.md)). Clients that support [Skills over MCP](https://modelcontextprotocol.io/specification/2026-07-28) also get eight bundled skills, among them query syntax, requirement authoring, traceability audit, test management and safe writes.
 - Operators get HTTP proxy and private CA support, JSON logs, upload allowlists ([configuration](docs/configuration.md)), MIT source, build provenance and signed container images ([supply chain](docs/quality/supply-chain.md)).
 
 ## Supported clients
