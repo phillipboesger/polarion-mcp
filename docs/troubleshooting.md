@@ -33,6 +33,9 @@ Direct PAT initialization, OAuth login, and refresh check authentication against
 HTTP 200 with a usable metadata response allows connection. HTTP 401 rejects the PAT; HTTP 403 denies access. The probe reads `/metadata` (2512+, no global REST GET needed). On Polarion 2506 it falls back to `GET /projects`, which needs global REST GET.
 
 <!-- faq:start -->
+**Can an OAuth client be read-only?**
+Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write.
+
 **It says 401 "Polarion did not accept this token".**
 The token was cut off, has expired, or belongs to another Polarion. Test the token with the `/metadata` request in the setup guide (docs/guides/local-npm.md or docs/troubleshooting.md) and create a new token.
 
