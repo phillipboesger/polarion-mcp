@@ -86,7 +86,7 @@ In your personal client settings or an environment variable, never in a file ins
 
 ### Which Polarion versions work?
 
-Live integration tests run against Polarion 2506, 2512 and 2606, including HTTP/OAuth. The full tool set is targeted at the newest release; 2506 and 2512 stay usable with the limits in Polarion versions. The tools are generated from a Polarion OpenAPI definition, which does not guarantee every operation on every release. Verify the operations you rely on against your own instance.
+Live integration tests run against Polarion 2506, 2512, 2606 and 2612, including HTTP/OAuth. The full tool set targets 2612. 2606 and 2512 are supported and 2506 is best effort, with the limits listed in Polarion versions. The tools are generated from a Polarion OpenAPI definition, which does not guarantee every operation on every release. Verify the operations you rely on against your own instance.
 
 ### Which AI clients can I use?
 
