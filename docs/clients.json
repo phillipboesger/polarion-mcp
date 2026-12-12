@@ -2805,6 +2805,7 @@
     }
   ],
   "faqMore": [
+    {"id": "oauth-read-only", "q": "Can an OAuth client be read-only?", "a": "Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write."},
     {
       "id": "pat-401",
       "q": "It says 401 \"Polarion did not accept this token\".",

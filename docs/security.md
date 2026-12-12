@@ -14,6 +14,8 @@ The REST HTTP wrapper (`build/http-server.js`) authenticates callers with `HTTP_
 - Rotate `MCP_TOKEN_SECRET` by setting the new key and listing the old key in `MCP_TOKEN_SECRET_PREVIOUS`. Previous keys are used to open old sealed values; newly issued values use the current key. Remove the old key after clients have renewed.
 - Changing the secret without a previous-key entry invalidates OAuth tokens and requires users to sign in again. Changing the public resource audience also requires a new login.
 
+OAuth clients may request `polarion:read` for read-only access or `polarion:write` for read and write access. The legacy `polarion` scope and requests without a recognized scope retain write access. Scopes only narrow deployment and session filters; refresh preserves the original scopes. Direct PAT, stdio and API-key connections keep their existing behavior. Clients that request all advertised scopes get write access; configure the client to request only `polarion:read` for a read-only connection. After rollback to an older version, read tokens signed with the same `MCP_TOKEN_SECRET` regain write access. Rotate the secret without retaining the old key to invalidate them.
+
 ## OAuth and revocation
 
 OAuth authorization responses include the authorization server issuer as the `iss` parameter (RFC 9207), matching the issuer in its metadata.
@@ -46,7 +48,7 @@ Limits are in-memory per process. OAuth authorization is 100 requests per IP per
 
 `MCP_TOOLS` and `MCP_READ_ONLY` are enforced by the server: an operation they remove is not listed, not offered inside `execute`, and refused when called by name, on every transport. This also holds against a prompt-injected request. `X-MCP-Readonly` can only narrow one HTTP session further. Settings and exact rules: [Restrict what the AI can do](configuration.md#restrict-what-the-ai-can-do).
 
-`MCP_POLICY` adds call rules on top: per tool name and per project, a call is allowed, requires confirmation, runs read-only (only reads and `dry_run: true` previews), or is blocked. Rules apply in order, the first match wins for each touched project, and the most restrictive result applies across projects. A call no rule matches is allowed, subject to the project safeguards described below. The policy can only narrow: it never re-enables an operation removed by `MCP_TOOLS`, `MCP_READ_ONLY` or `X-MCP-Readonly`, and it never lifts a confirmation required by `MCP_CONFIRM_DESTRUCTIVE`. An invalid policy stops startup. Two examples: `{"rules": [{"project": "X", "action": "readOnly"}, {"tool": "*", "action": "allow"}]}` makes project `X` read-only and allows calls to other identifiable projects, and `{"rules": [{"tool": "delete*", "action": "block", "reason": "Deletes are done in Polarion"}]}` blocks every `delete*` operation everywhere. Full rules: [Rules for `MCP_POLICY`](configuration.md#rules-for-mcp_policy).
+`MCP_POLICY` adds rules per tool, not per project. The first matching rule allows, requires confirmation, restricts calls to reads and supported `dry_run` previews, or blocks the call. Use a restricted Polarion token to limit access to projects. The policy only narrows existing tool and confirmation restrictions; invalid policies, including project rules, stop startup. See [Rules for `MCP_POLICY`](configuration.md#rules-for-mcp_policy).
 
 Know the limits:
 

@@ -121,6 +121,7 @@ export function deprecatedConfigWarnings(env: NodeJS.ProcessEnv): string[] {
  * instead of being threaded through every executor/guard signature.
  */
 export const requestBearerToken = new AsyncLocalStorage<string>();
+export const requestCallerRole = new AsyncLocalStorage<'read' | 'write'>();
 
 /**
  * Get the Bearer token for the current Polarion REST call.

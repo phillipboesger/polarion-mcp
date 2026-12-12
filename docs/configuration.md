@@ -1,5 +1,7 @@
 # Configuration
 
+OAuth clients may request `polarion:read` for read-only access or `polarion:write` for read and write access. The legacy `polarion` scope and requests without a recognized scope retain write access. Scopes only narrow deployment and session filters; refresh preserves the original scopes. Direct PAT, stdio and API-key connections keep their existing behavior. Clients that request all advertised scopes get write access; configure the client to request only `polarion:read` for a read-only connection. After rollback to an older version, read tokens signed with the same `MCP_TOKEN_SECRET` regain write access. Rotate the secret without retaining the old key to invalidate them.
+
 ## What you need
 
 **Using the server on your computer (stdio):** two variables, your Polarion REST URL (`API_BASE_URL`, ending in `/polarion/rest/v1`) and your personal access token (`BEARER_TOKEN`).
@@ -58,7 +60,7 @@ After a change, read the startup log: warnings start with `[WARN]`, and `Tool fi
 
 ### Rules for `MCP_POLICY`
 
-`MCP_POLICY` adds call-level rules on top of the operation list. The value is a path to a JSON file or inline JSON: an array of rules, or an object with a `rules` array. Each rule matches tool names and/or Polarion project ids and picks what happens to a matching call:
+`MCP_POLICY` adds call-level rules on top of the operation list. The value is a path to a JSON file or inline JSON: an array of rules, or an object with a `rules` array. Each rule matches tool names and picks what happens to a matching call. Rules apply per tool, not per project. Use a restricted Polarion token to limit access to projects:
 
 | Action | Effect |
 |---|---|
@@ -67,21 +69,11 @@ After a change, read the startup log: warnings start with `[WARN]`, and `Tool fi
 | `readOnly` | Only read-only operations and `dry_run: true` previews may run; any other matching call is denied. |
 | `block` | The call is denied; `reason` replaces the default denial text. |
 
-- Tool names and project ids are globs: `*` matches any characters, `?` exactly one, and matching is case-insensitive. Omitted `tool` and `project` mean every tool and every project; empty values are invalid.
-- Rules apply in order, and the **first match wins for each touched project**. The most restrictive result applies across projects: block, readOnly, requireConfirmation, then allow. A call no rule matches is allowed, subject to the project safeguards below. Projects are derived from structured project IDs, resource identifiers, composite ID fields, and project job scopes. End a policy with `{"tool": "*", "action": "block"}` to deny everything the earlier rules did not match.
-- When project rules apply to a tool, writes with no derivable project are denied. Cross-project reads with no derivable project are denied if a project block rule applies. Lucene queries are not parsed. Project detection cannot infer project IDs from arbitrary free text, so use Polarion permissions as the final access boundary.
-- Code Mode evaluates rules on each inner operation; only rules naming `search` or `execute` exactly apply to those wrappers. Composite dependencies are evaluated individually. A dependency requiring confirmation proceeds only when the outer composite was confirmed; blocks and read-only restrictions still apply. A `dry_run` flag counts only when the tool supports it.
+- Tool names are case-insensitive globs: `*` matches any characters and `?` matches exactly one. Omitted `tool` matches every tool; an empty value is invalid.
+- Rules apply in order, and the first match wins. A call no rule matches is allowed. End a policy with `{"tool": "*", "action": "block"}` to deny unmatched calls.
+- Code Mode evaluates rules on the wrapper and each inner operation. Composite dependencies are evaluated individually; a dependency requiring confirmation cannot run inside a composite. A `dry_run` flag counts only when the tool supports it.
 - An invalid policy stops startup with an error naming `MCP_POLICY`.
 - The policy can only narrow. Operations removed by `MCP_TOOLS`, `MCP_READ_ONLY` or `X-MCP-Readonly` are not callable at all, so no rule can bring them back, and a policy `allow` never lifts a confirmation required by `MCP_CONFIRM_DESTRUCTIVE`.
-
-Make one project read-only while allowing other calls whose projects can be derived:
-
-```
-{"rules": [
-  {"project": "X", "action": "readOnly"},
-  {"tool": "*", "action": "allow"}
-]}
-```
 
 Block every delete everywhere, whatever a later rule says:
 
@@ -130,7 +122,7 @@ The server loads `.env` in local runs. Secret values belong in the deployment's 
 | `MCP_LOG` | `text,info` | `src/index.ts`, `src/mcp-http-server.ts` | No | Tool-call logging as comma-separated words: a format (`text` or `json`, structured JSON lines on stderr) and a minimum level (`debug`, `info`, `warn`, `error`), for example `json,debug`. |
 | `MCP_AUDIT_LOG` | Unset (off) | `src/index.ts`, `src/mcp-http-server.ts`, `src/http-server.ts` | No | Path of an audit file; one JSON line is appended per tool call with timestamp, correlation ID, tool, outcome (`success`, `error`, `denied`, `confirmation-required`), duration, `dry_run` flag, derived project id, the caller's token-scope hash, and the hashed arguments and user id. Metadata only: never request or response bodies, tokens, or field values. A write failure never fails the tool call; the log warns once until a write succeeds. See [Audit log](#audit-log). |
 | `MCP_CONFIRM_DESTRUCTIVE` | `false` | `src/index.ts`, `src/mcp-http-server.ts` | No | Set to `true` (or `1`, `yes`, `on`) to require confirmation for calls classified as destructive, including deletes, `patchAll*`, and names containing `bulk`. This does not cover every bulk write. Elicitation-capable clients receive a prompt; other clients may provide `confirm: true` on the first call, which is not human approval. For 2026-07-28 clients with form elicitation, Code Mode pauses at destructive calls and resumes the same script after approval, with up to 9 inner approvals per execute. See [security](security.md#destructive-tool-confirmation) for both protocol eras. Previewing with `dry_run: true` is recommended, not enforced. |
-| `MCP_POLICY` | Unset (no call rules) | `src/index.ts`, `src/mcp-http-server.ts`, `src/http-server.ts` | No | Path to a JSON policy file or inline JSON with call rules per tool and project: `allow`, `requireConfirmation`, `readOnly` or `block`. Rules apply in order, the first match wins for each touched project, and the most restrictive result applies, subject to the project safeguards described below. The policy can only narrow what `MCP_TOOLS`, `MCP_READ_ONLY` and `X-MCP-Readonly` already restrict. An invalid value stops startup with an error. See [Rules for `MCP_POLICY`](#rules-for-mcp_policy). |
+| `MCP_POLICY` | Unset (no call rules) | `src/index.ts`, `src/mcp-http-server.ts`, `src/http-server.ts` | No | JSON file path or inline JSON with per-tool rules: `allow`, `requireConfirmation`, `readOnly` or `block`. First match wins. Project rules are unsupported; use a restricted Polarion token to limit projects. Invalid policies stop startup. See [Rules for `MCP_POLICY`](#rules-for-mcp_policy). |
 | `MCP_MODE` | `code` | `src/server.ts` | No | `code` (default) lists two tools, `search` and `execute`, and reaches every Polarion operation through them. `full` lists the whole catalogue; use it only for a client that cannot approve `execute` (for example `codex exec` with approval policy "never"). `auto` and `discover` are removed and run as `code` with a startup warning. |
 | `MCP_CODE_TIMEOUT_MS` | `60000` | `src/server.ts` | No | Code Mode script time limit in milliseconds, a positive integer up to `600000`. Invalid values use the default. Programmatic `codeModeLimits.timeoutMs` takes precedence. |
 | `MCP_PROFILE` | `standard` | `src/profile.ts` | No | One word for the safety switches. `standard` changes nothing. `safe` turns on `MCP_CONFIRM_DESTRUCTIVE` and `MCP_MARK_UNTRUSTED`. `readonly` is `safe` plus `MCP_READ_ONLY`. A switch you set explicitly (also to `false`) wins over the profile. An unknown value stops startup. |

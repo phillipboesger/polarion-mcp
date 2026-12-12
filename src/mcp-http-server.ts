@@ -41,7 +41,7 @@ import { randomBytes } from 'node:crypto';
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/server-legacy/auth';
 import { OAuthError, ServerError, InvalidRequestError } from '@modelcontextprotocol/server-legacy/auth';
 
-import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings, requestBearerToken, getPolarionBaseUrl, callerCacheScope, tokenScope, flagOn } from './config.js';
+import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings, requestBearerToken, requestCallerRole, getPolarionBaseUrl, callerCacheScope, tokenScope, flagOn } from './config.js';
 import { createPolarionServer, createToolCaller, disposePausedRuns } from './server.js';
 import { loadBundledSkills } from './skills.js';
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
@@ -54,7 +54,7 @@ import { registerCompositeTools } from './composite-search.js';
 import { listVirtualTools } from './virtual-tools.js';
 import type { McpToolDefinition } from './types.js';
 import { DEFAULT_MAX_RESPONSE_CHARS, parseMaxResponseChars } from './executor.js';
-import { PolarionOAuthProvider, probePolarionToken, normalizeTokenProbeResult, formatTokenDiagnostic, renderLoginPage, parseRedirectAllowlist, isRedirectAllowed, isRedirectListed, isCimdClientIdentifier, REDIRECT_PRESET_URIS, setLoginPageHeaders, withCimdClientMemo, LOGIN_PATH, POLARION_SCOPE, type TokenCheckFunction, type TokenValidator } from './oauth.js';
+import { PolarionOAuthProvider, probePolarionToken, normalizeTokenProbeResult, formatTokenDiagnostic, renderLoginPage, parseRedirectAllowlist, isRedirectAllowed, isRedirectListed, isCimdClientIdentifier, REDIRECT_PRESET_URIS, setLoginPageHeaders, withCimdClientMemo, LOGIN_PATH, POLARION_SCOPE, POLARION_READ_SCOPE, POLARION_WRITE_SCOPE, POLARION_SCOPES, type TokenCheckFunction, type TokenValidator } from './oauth.js';
 import { fetchClientMetadata, type CimdMetadataFetcher } from './cimd.js';
 import { Sealer, isSealed, safeEqual } from './sealed.js';
 import { createRestToolsRouter } from './rest-api.js';
@@ -322,7 +322,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
    * recently used. `owner` is a hash of the caller's Polarion token: a session
    * id alone must not let another user end or hijack the stream of a session.
    */
-  const sessions = new Map<string, { transport: NodeStreamableHTTPServerTransport; owner: string; lastSeen: number; openStreams: number }>();
+  const sessions = new Map<string, { transport: NodeStreamableHTTPServerTransport; owner: string; role: 'read' | 'write'; lastSeen: number; openStreams: number }>();
 
   /**
    * @param id - Session id.
@@ -340,7 +340,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
    */
   const useSession = (sessionId: string): NodeStreamableHTTPServerTransport | undefined => {
     const session = sessions.get(sessionId);
-    if (!session || session.owner !== callerCacheScope()) return undefined;
+    if (!session || session.owner !== callerCacheScope() || session.role !== (requestCallerRole.getStore() ?? 'write')) return undefined;
     if (session.openStreams === 0 && Date.now() - session.lastSeen > sessionIdleMs) {
       closeSession(sessionId, session);
       return undefined;
@@ -507,6 +507,14 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         withCimdClientMemo(client, next);
       });
     }
+    app.use('/authorize', express.urlencoded({ extended: false }), (req: Request, res: Response, next: NextFunction) => {
+      const scope = (req.method === 'POST' ? req.body : req.query)?.scope;
+      if (scope !== undefined && (typeof scope !== 'string' || scope.split(/\s+/).some((token: string) => /^polarion/i.test(token) && !POLARION_SCOPES.includes(token)))) {
+        res.status(400).json({ error: 'invalid_scope', error_description: 'Unsupported or repeated scope' });
+        return;
+      }
+      next();
+    });
     // The SDK only redirects OAuth errors after validating the client and callback.
     app.use('/authorize', express.urlencoded({ extended: false }), (req: Request, res: Response, next: NextFunction) => {
       const redirect = res.redirect.bind(res);
@@ -546,7 +554,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         // skip successful exchanges; the SDK's default limiter would count
         // successes and impose a second, conflicting budget.
         tokenOptions: { rateLimit: false },
-        scopesSupported: [POLARION_SCOPE],
+        scopesSupported: POLARION_SCOPES,
       })
     );
 
@@ -581,7 +589,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         return;
       }
       if (result.pending) {
-        res.status(400).send(renderLoginPage(result.pending.loginId, getPolarionBaseUrl(), result.pending.clientName, result.pending.returnTo, result.reason));
+        res.status(400).send(renderLoginPage(result.pending.loginId, getPolarionBaseUrl(), result.pending.clientName, result.pending.returnTo, result.reason, result.pending.readOnly));
         return;
       }
       // No pending login left to retry into — the form would post into nothing.
@@ -655,7 +663,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
         res.status(401).json(jsonRpcError('Unauthorized: the access token is invalid or expired'));
         return;
       }
-      requestBearerToken.run(pat, next);
+      requestCallerRole.run(oauth.accessRoleFor(value) ?? 'read', () => requestBearerToken.run(pat, next));
       return;
     }
     // A Polarion PAT sent directly. Only a token Polarion accepts may open a
@@ -663,15 +671,15 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
     // tokens and push every real user's session out.
     const sessionId = req.header('mcp-session-id');
     const session = sessionId ? sessions.get(sessionId) : undefined;
-    if (session && session.owner === tokenScope(value)) {
-      requestBearerToken.run(value, next);
+    if (session && session.owner === tokenScope(value) && session.role === 'write') {
+      requestCallerRole.run('write', () => requestBearerToken.run(value, next));
       return;
     }
     patIpFailureLimit(req, res, () => patFailureLimit(req, res, () => {
       void checkDirectPat(value).then(failure => {
         if (!failure) {
           res.locals.patAccepted = true;
-          requestBearerToken.run(value, next);
+          requestCallerRole.run('write', () => requestBearerToken.run(value, next));
           return;
         }
         if (failure.status === 401 && resourceMetadataUrl) {
@@ -750,7 +758,7 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
    * @throws Error when the header is neither true nor false.
    */
   const requestToolFilter = (req: Request): ToolFilter => ({
-    readOnly: parseFlag('X-MCP-Readonly', req.get('X-MCP-Readonly')),
+    readOnly: parseFlag('X-MCP-Readonly', req.get('X-MCP-Readonly')) || requestCallerRole.getStore() === 'read',
   });
 
   /** Reject an invalid X-MCP-Readonly header while leaving existing session filters immutable. */
@@ -845,10 +853,11 @@ export function createMcpHttpApp(options: McpHttpAppOptions = {}): {
       transport = existing;
     } else if (!sessionId && isInitializeRequest(req.body)) {
       const owner = callerCacheScope();
+      const role = requestCallerRole.getStore() ?? 'write';
       transport = new NodeStreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
         onsessioninitialized: (sid) => {
-          sessions.set(sid, { transport, owner, lastSeen: Date.now(), openStreams: 0 });
+          sessions.set(sid, { transport, owner, role, lastSeen: Date.now(), openStreams: 0 });
           evictSessions(owner);
         },
         ...(allowedHosts && allowedHosts.length > 0
@@ -985,7 +994,12 @@ function mountCustomGpt(
       res.status(400).type('text/plain').send('Expected response_type=code and a state parameter.');
       return;
     }
-    oauth.authorizeGpt(gptClient.clientId, redirectUri, param('state'), res);
+    const scope = req.query.scope;
+    if (scope !== undefined && (typeof scope !== 'string' || scope.split(/\s+/).some(token => /^polarion/i.test(token) && !POLARION_SCOPES.includes(token)))) {
+      res.status(400).json({ error: 'invalid_scope', error_description: 'Unsupported or repeated scope' });
+      return;
+    }
+    oauth.authorizeGpt(gptClient.clientId, redirectUri, param('state'), res, param('scope'));
   });
 
   app.post(GPT_TOKEN_PATH, express.urlencoded({ extended: false }), tokenIpLimit, tokenLimit, async (req: Request, res: Response) => {
@@ -1022,7 +1036,7 @@ function mountCustomGpt(
       res.status(401).json({ success: false, error: 'Authentication required', message: 'Log in through the GPT again.' });
       return;
     }
-    requestBearerToken.run(pat, next);
+    requestCallerRole.run(oauth.accessRoleFor(credential) ?? 'read', () => requestBearerToken.run(pat, next));
   };
 
   app.use(createRestToolsRouter({
@@ -1036,7 +1050,7 @@ function mountCustomGpt(
         authorizationCode: {
           authorizationUrl: new URL(GPT_AUTHORIZE_PATH, publicUrl).href,
           tokenUrl: new URL(GPT_TOKEN_PATH, publicUrl).href,
-          scopes: { [POLARION_SCOPE]: 'Act in Polarion as the signed-in user' },
+          scopes: { [POLARION_SCOPE]: 'Act in Polarion as the signed-in user', [POLARION_READ_SCOPE]: 'Read Polarion data', [POLARION_WRITE_SCOPE]: 'Read and write Polarion data' },
         },
       },
     },

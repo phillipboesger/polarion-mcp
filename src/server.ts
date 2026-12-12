@@ -28,7 +28,7 @@ import { lenientOutputSchema } from './output-schema.js';
 import { listVirtualTools, virtualToolRevision, type VirtualTool } from './virtual-tools.js';
 import { createDefaultExtensions, auditProjectId, hashAuditValue, type PolarionExtensions, type PolicyHook } from './extensions.js';
 import { composePolicyHook } from './policy.js';
-import { API_BASE_URL, getBearerToken, tokenScope } from './config.js';
+import { API_BASE_URL, getBearerToken, tokenScope, requestCallerRole } from './config.js';
 import { parseToolFilter } from './tool-filter.js';
 import { renderRichTextFieldsAsMarkdown } from './markdown.js';
 import { randomUUID, createHash } from 'node:crypto';
@@ -239,7 +239,6 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
   })();
     let beforeMutatingSend: (() => void) | undefined;
     let modernExecuteConfirmation = false;
-    let outerConfirmed = false;
     // Resolved once per call, so an approval is checked against the same instance the call is sent to.
     let instance: Promise<{ apiBaseUrl: string }> | undefined;
     const resolveInstance = () => instance ??= Promise.resolve(options.extensions.instanceResolver.resolve(principal));
@@ -278,7 +277,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             // Dependencies bypass the name list, but only a composite that may write reaches a write. Read-only
             // deployments and sessions list read-only composites only, so this also enforces their restriction.
             const definition = dependencyTools.get(name);
-            if (definition && virtual.annotations?.readOnlyHint === true && definition.annotations?.readOnlyHint !== true) return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
+            if (definition && (virtual.annotations?.readOnlyHint === true || requestCallerRole.getStore() === 'read') && definition.annotations?.readOnlyHint !== true) return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
             if (!definition) return { content: [{ type: 'text', text: `Error: Unknown tool requested: ${name}` }], isError: true };
             // Every dependency call runs the policy with its own name and arguments;
             // anything but allow is denied, so a blocked operation cannot be reached
@@ -290,7 +289,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
               dryRunCapable: definition.inputSchema?.properties?.dry_run !== undefined,
             });
             if (dependencyDecision.action === 'deny') return { content: [{ type: 'text', text: dependencyDecision.reason }], isError: true };
-            if (dependencyDecision.action === 'requireConfirmation' && !outerConfirmed) return { content: [{ type: 'text', text: `Error: ${name} requires confirmation by MCP_POLICY, which cannot be granted inside a composite call, so it was not sent. Write the rule for the composite instead.` }], isError: true };
+            if (dependencyDecision.action === 'requireConfirmation') return { content: [{ type: 'text', text: `Error: ${name} requires confirmation by MCP_POLICY, which cannot be granted inside a composite call, so it was not sent. Write the rule for the composite instead.` }], isError: true };
             return executeToolWithPagination(name, definition, callArgs, securitySchemes, executeApiTool, {
               apiBaseUrl: resolved.apiBaseUrl, maxResponseChars: options.maxResponseChars, signal: options.signal, beforeMutatingSend, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits,
               beforeNextPage: () => {
@@ -348,6 +347,11 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     if (retryAfter !== undefined) {
       outcome = 'denied';
       result = { content: [{ type: 'text', text: `Tool call rate limit exceeded. Retry in ${retryAfter} seconds.` }], isError: true };
+      return result;
+    }
+    if (requestCallerRole.getStore() === 'read' && annotations?.readOnlyHint !== true) {
+      outcome = 'denied';
+      result = { content: [{ type: 'text', text: 'Error: Read-only caller cannot invoke write tools.' }], isError: true };
       return result;
     }
     const decision = await options.extensions.policyHook.beforeCall({
@@ -534,7 +538,6 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             const previous = beforeMutatingSend;
             beforeMutatingSend = () => { if (expired.aborted) { heldBack = true; throw new Error(SCRIPT_ENDED); } previous?.(); };
           }
-          outerConfirmed = true;
           await execute();
           if (heldBack) outcome = 'confirmation-required';
         }
@@ -553,8 +556,8 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     const project = auditProjectId(args);
     await options.extensions.auditSink.record({
       timestamp: new Date().toISOString(), correlationId,
-      // An unregistered name is recorded as unknown; the raw client-supplied string is not audit data.
-      tool: (virtual ?? generated) ? toolName : 'unknown',
+      // An unknown name is recorded as unknown; the raw client-supplied string is not audit data.
+      tool: virtual || generated || dependencyTools.has(toolName) ? toolName : 'unknown',
       argsHash: hashAuditValue(args),
       userIdHash: createHash('sha256').update(principal.id).digest('hex'),
       outcome, durationMs,

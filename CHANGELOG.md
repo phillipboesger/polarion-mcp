@@ -2,6 +2,8 @@
 
 ## 1.9.5
 
+- OAuth clients can request the `polarion:read` scope to restrict their calls to read-only tools.
+
 Dependency updates (automatic release):
 
 - @modelcontextprotocol/core 2.4.0 -> 2.5.0

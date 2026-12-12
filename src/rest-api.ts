@@ -21,7 +21,7 @@ import { executeTool as executeToolWithPagination, PaginationArgumentError } fro
 import { toolDefinitionMap, securitySchemes } from './tools.js';
 import { enabledTools } from './tool-filter.js';
 import { logSafe, redact, sanitizeInputSchema } from './utils.js';
-import { API_BASE_URL, SERVER_VERSION } from './config.js';
+import { API_BASE_URL, SERVER_VERSION, requestCallerRole } from './config.js';
 import { ESSENTIAL_GPT_TOOLS } from './gpt-tools.js';
 import type { JsonObject, McpToolDefinition } from './types.js';
 import type { WriteLimits } from './write-verification.js';
@@ -202,7 +202,7 @@ export function createRestToolsRouter(options: RestToolsOptions): express.Router
    * Returns tool names, descriptions, and input schemas
    */
   router.get('/api/tools', authenticate, (req: Request, res: Response) => {
-    const tools = Array.from(exposedTools.values()).map(def => {
+    const tools = Array.from(exposedTools.values()).filter(def => requestCallerRole.getStore() !== 'read' || def.annotations?.readOnlyHint === true).map(def => {
       const nameMap = {};
       const sanitizedSchema = sanitizeInputSchema(def.inputSchema, nameMap);
 

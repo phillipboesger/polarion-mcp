@@ -65,17 +65,10 @@ const PROJECT_ARG_KEYS = ['project', 'projectId', 'project_id'] as const;
 const PROJECT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 
 
-function addProjectValue(projects: Set<string>, value: unknown): void {
-  if (typeof value === 'string' || typeof value === 'number') {
-    const text = String(value).trim();
-    if (PROJECT_ID.test(text)) projects.add(text);
-  }
-}
-
 /**
  * Derives the Polarion project id from tool arguments when one of the common
  * argument keys carries it as a string or number. Returns undefined otherwise;
- * the value is audit and policy metadata, never a request or response body.
+ * the value is audit metadata, never a request or response body.
  */
 export function deriveProjectId(args: Record<string, unknown>): string | undefined {
   for (const key of PROJECT_ARG_KEYS) {
@@ -96,36 +89,4 @@ export function deriveProjectId(args: Record<string, unknown>): string | undefin
 export function auditProjectId(args: Record<string, unknown>): string | undefined {
   const project = deriveProjectId(args);
   return project !== undefined && PROJECT_ID.test(project) ? project : undefined;
-}
-
-/** Derives projects only from structured project and resource identifiers. */
-export function deriveTouchedProjects(args: Record<string, unknown>, tool?: string): string[] {
-  const projects = new Set<string>();
-  for (const key of PROJECT_ARG_KEYS) addProjectValue(projects, args[key]);
-  if (tool === 'createProject') {
-    const body = args.requestBody as { id?: unknown; data?: { id?: unknown } } | undefined;
-    addProjectValue(projects, body?.id);
-    addProjectValue(projects, body?.data?.id);
-  }
-  const seen = new WeakSet<object>();
-  const composite = (value: unknown): void => {
-    if (Array.isArray(value)) { value.forEach(composite); return; }
-    if (typeof value !== 'string' || !value.includes('/')) return;
-    addProjectValue(projects, value.split('/')[0]);
-  };
-  const scan = (value: unknown, resource = false): void => {
-    if (value === null || typeof value !== 'object' || seen.has(value)) return;
-    seen.add(value);
-    if (Array.isArray(value)) { value.forEach(item => scan(item, resource)); return; }
-    const object = value as Record<string, unknown>;
-    if (resource && typeof object.type === 'string') composite(object.id);
-    for (const [key, item] of Object.entries(object)) {
-      if (key === 'projectId' || key === 'targetProjectId' || key === 'testCaseProjectId') addProjectValue(projects, item);
-      else if (key === 'scope' && typeof item === 'string' && item.startsWith('project:')) addProjectValue(projects, item.slice(8));
-      else if (/Ids?$/.test(key) && key !== 'id') composite(item);
-      scan(item, key === 'data' || key === 'relationships' || resource && key !== 'attributes');
-    }
-  };
-  scan(args);
-  return [...projects];
 }

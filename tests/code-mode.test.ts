@@ -278,14 +278,11 @@ test('search is compact, deduplicates detail and ranks status transition', async
 })
 
 
-test('project allow followed by catch-all block permits execute only for the allowed project', async () => {
-  const policy = createPolicyHook(parsePolicy('[{"project":"X","action":"allow"},{"tool":"*","action":"block"}]'))
+test('Code Mode checks policy on each inner operation', async () => {
+  const policy = createPolicyHook(parsePolicy('[{"tool":"getProject","action":"block"}]'))
   await withCodeMode({ policy }, async (client, seen) => {
-    const allowed = await run(client, 'return await polarion.getProject({ projectId: "X" })')
-    assert.equal(allowed.isError, undefined)
-    const denied = await run(client, 'return await polarion.getProject({ projectId: "Y" })')
+    const denied = await run(client, 'return await polarion.getProject({ projectId: "X" })')
     assert.equal(denied.isError, true)
-    assert.equal(seen.length, 1)
-    assert.match(seen[0].url, /\/projects\/X/)
+    assert.equal(seen.length, 0)
   })
 })
