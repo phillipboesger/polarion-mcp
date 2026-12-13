@@ -27,6 +27,7 @@ test('additional resource identifiers authorize every project segment', () => {
       ['teststep_results', 'A/run/B/case/0/1'],
       ['externallylinkedworkitems', 'A/item/role/host/B/item'],
     ]) assert.throws(() => check(type, id))
+    assert.throws(() => check('teststep_results', 'ambiguous'))
     assert.doesNotThrow(() => check('document_comments', 'A/space/doc/comment'))
   } finally { setProjectPolicy(undefined) }
 })

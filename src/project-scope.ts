@@ -100,6 +100,7 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
         const indexes = resourceProjects[value.type];
         if (value.type === 'projects' && parts.length !== 1) return deny('invalid resource id');
         if (indexes.length && parts.length === 1 && value.type !== 'projects') {
+          if (indexes.length > 1) return deny('invalid resource id');
           if (!urlProject) return deny('missing URL project');
           authorize(urlProject, topData || (!!relationship && /target|destination/i.test(relationship) && relationship !== 'sourceDocument'));
         } else {
