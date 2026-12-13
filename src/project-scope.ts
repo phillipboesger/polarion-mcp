@@ -2,7 +2,8 @@
 import type { AxiosRequestConfig } from 'axios';
 import { globToRegExp, type PolicyFile } from './policy.js';
 import { toolDefinitionMap } from './tools.js';
-import { allowedAttributes, bodyFields, refusedTools, requiredEntryFields, resourceProjects, type BodyFieldKind } from './project-scope-fields.js';
+import { parseMultipart } from './multipart.js';
+import { allowedAttributes, bodyFields, multipartParts, parameterFields, refusedTools, requiredEntryFields, resourceProjects, type BodyFieldKind } from './project-scope-fields.js';
 
 export interface EgressContext {
   tool: string;
@@ -75,7 +76,8 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
   const body = config.data as unknown;
   const plain = (value: unknown): value is Record<string, unknown> =>
     value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
-  if (!plain(body)) return deny('unsupported request body');
+  const upload = Object.hasOwn(multipartParts, context.tool) ? multipartParts[context.tool] : undefined;
+  if (upload ? !Buffer.isBuffer(body) : !plain(body)) return deny('unsupported request body');
   const urlProject = segments[0] === 'projects' ? decodeURIComponent(segments[1]) : undefined;
   const authorize = (project: string, write: boolean): void => {
     if (!project || /[\\/?#%]/.test(project) || project === '.' || project === '..') return deny('unsafe body project');
@@ -120,12 +122,7 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
       }
     }
   };
-  if (Object.hasOwn(bodyFields, context.tool)) {
-    // Without a URL project the list is the only thing that names one.
-    if (bodyScoped && !Object.hasOwn(body, 'documentConfigurations')) return deny('missing body project');
-    return fields(bodyFields[context.tool], body, '');
-  }
-  if (!Object.hasOwn(body, 'data')) return deny('unsupported request body');
+  let document: unknown = body;
   const visit = (value: unknown, attributes: boolean, relationship: string | undefined, topData: boolean): void => {
     if (Array.isArray(value)) { for (const item of value) visit(item, attributes, relationship, topData); return; }
     if (value === null || typeof value !== 'object') return;
@@ -159,13 +156,49 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
       }
     } else if (Object.hasOwn(value, 'id')) return deny('resource id without type');
     for (const [key, child] of Object.entries(value)) {
+      // `lid` only pairs upload metadata with its file.
+      if (key === 'lid' && upload && typeof child === 'string') continue;
       if (!bodyKeys.has(key)) return deny('unsupported request body key');
       if (key === 'relationships') {
         if (!plain(child)) return deny('invalid relationships');
         for (const [name, rel] of Object.entries(child)) visit(rel, false, name, false);
       } else if (key === 'attributes') visit(child, true, relationship, false);
-      else if (key !== 'type' && key !== 'id') visit(child, false, relationship, value === body && key === 'data');
+      else if (key !== 'type' && key !== 'id') visit(child, false, relationship, value === document && key === 'data');
     }
   };
+  if (upload) {
+    const header = Object.entries(config.headers ?? {}).find(([name]) => name.toLowerCase() === 'content-type')?.[1];
+    const parts = parseMultipart(body as Buffer, String(header));
+    if (!parts?.length) return deny('unsupported multipart body');
+    const seen = new Set<string>();
+    for (const part of parts) {
+      const kind = Object.hasOwn(upload, part.name) ? upload[part.name] : undefined;
+      if (!kind || part.file !== (kind === 'file')) return deny('unsupported multipart part');
+      if (kind === 'file') continue;
+      if (seen.has(part.name)) return deny('repeated multipart part');
+      seen.add(part.name);
+      const raw = part.content.toString();
+      let value: unknown;
+      try { value = JSON.parse(raw); } catch { return deny('unsupported multipart metadata'); }
+      // Polarion may read duplicate keys differently, so only the canonical form is checked and sent.
+      if (!plain(value) || JSON.stringify(value) !== raw) return deny('unsupported multipart metadata');
+      if (kind === 'parameters') {
+        for (const [key, field] of Object.entries(value)) {
+          if (!parameterFields.includes(key) || typeof field !== 'string' || field.includes('/')) return deny('unsupported multipart parameter');
+        }
+        continue;
+      }
+      if (!Object.hasOwn(value, 'data')) return deny('unsupported multipart metadata');
+      document = value;
+      visit(value, false, undefined, false);
+    }
+    return;
+  }
+  if (Object.hasOwn(bodyFields, context.tool)) {
+    // Without a URL project the list is the only thing that names one.
+    if (bodyScoped && !Object.hasOwn(body as object, 'documentConfigurations')) return deny('missing body project');
+    return fields(bodyFields[context.tool], body, '');
+  }
+  if (!Object.hasOwn(body as object, 'data')) return deny('unsupported request body');
   visit(body, false, undefined, false);
 }

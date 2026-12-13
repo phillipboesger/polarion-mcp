@@ -67,3 +67,26 @@ export const allowedAttributes: Record<string, string[]> = {
 export const refusedTools = new Set([
   'executeJob', 'generateCompletion', 'setLicense', 'mergeDocumentFromMaster', 'mergeDocumentToMaster',
 ]);
+
+/** `json` is classified like a request body, `parameters` by its own field list; `file` content is not inspected. */
+export type PartKind = 'json' | 'parameters' | 'file';
+
+const uploads = (tools: string[], parts: Record<string, PartKind>): Record<string, Record<string, PartKind>> =>
+  Object.fromEntries(tools.map(tool => [tool, parts]));
+
+/** Multipart tools and their permitted part names. Unlisted tools and parts are refused. */
+export const multipartParts: Record<string, Record<string, PartKind>> = {
+  ...uploads([
+    'postWorkItemAttachments', 'postTestRunAttachments', 'postDocumentItemAttachments', 'postPageAttachments',
+    'postTestRecordAttachments', 'postTestStepResultAttachments', 'postProjectIcons',
+  ], { resource: 'json', files: 'file' }),
+  ...uploads([
+    'patchWorkItemAttachment', 'patchTestRunAttachment', 'patchDocumentAttachment',
+    'patchPageAttachment', 'patchTestRecordAttachment', 'patchTestStepResultAttachment',
+  ], { resource: 'json', content: 'file' }),
+  importWordDocument: { parameters: 'parameters', file: 'file' },
+  importExcelTestResults: { resource: 'json', file: 'file' },
+};
+
+/** Fields of the `parameters` part: names inside the URL space, none of them a path or project. */
+export const parameterFields = ['documentName', 'title', 'documentType', 'type', 'configurationId'];
