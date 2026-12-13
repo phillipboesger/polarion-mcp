@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `MCP_POLICY` supports case-sensitive project rules that check outgoing requests and refuse unmatched projects and SQL queries. Project rules do not filter GET responses; use a restricted Polarion token as the access boundary.
+
 ## 1.9.5
 
 - OAuth clients can request the `polarion:read` scope to restrict their calls to read-only tools.
