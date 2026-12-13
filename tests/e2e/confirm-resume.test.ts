@@ -644,4 +644,4 @@ test('unconfirmed reads execute in parallel with confirmation enabled', async ()
     const result = await client.callTool({ name: 'execute', arguments: { code: "return await Promise.all(['a','b','c','d','e'].map(projectId=>polarion.getProject({projectId})));" } })
     assert.equal(result.isError, undefined, JSON.stringify(result)); assert.equal(maxInFlight, 5)
   } finally { clearTimeout(timer); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
-})
+});
