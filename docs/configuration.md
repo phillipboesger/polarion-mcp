@@ -58,6 +58,32 @@ Restart the server (or the client that starts it) after a change.
 
 After a change, read the startup log: warnings start with `[WARN]`, and `Tool filter: N/M tools enabled` shows how many generated operations remain (composites are not counted there).
 
+### Rules for `MCP_POLICY`
+
+`MCP_POLICY` adds call-level rules on top of the operation list. The value is a path to a JSON file or inline JSON: an array of rules, or an object with a `rules` array. Each rule matches tool names and picks what happens to a matching call. Rules apply per tool, not per project. Use a restricted Polarion token to limit access to projects:
+
+| Action | Effect |
+|---|---|
+| `allow` | The call proceeds. This never re-enables a removed operation. |
+| `requireConfirmation` | The call goes through the destructive confirmation flow (a prompt for elicitation-capable clients, `confirm: true` otherwise). |
+| `readOnly` | Only read-only operations and `dry_run: true` previews may run; any other matching call is denied. |
+| `block` | The call is denied; `reason` replaces the default denial text. |
+
+- Tool names are case-insensitive globs: `*` matches any characters and `?` matches exactly one. Omitted `tool` matches every tool; an empty value is invalid.
+- Rules apply in order, and the first match wins. A call no rule matches is allowed. End a policy with `{"tool": "*", "action": "block"}` to deny unmatched calls.
+- Code Mode applies rules naming `search` or `execute` exactly to those wrappers; other rules apply to inner operations. Composite dependencies are evaluated individually. An approved composite also approves read-only dependencies matched by the same confirmation rule; other dependencies requiring confirmation are refused. A `dry_run` flag counts only when the tool supports it.
+- An invalid policy stops startup with an error naming `MCP_POLICY`.
+- The policy can only narrow. Operations removed by `MCP_TOOLS`, `MCP_READ_ONLY` or `X-MCP-Readonly` are not callable at all, so no rule can bring them back, and a policy `allow` never lifts a confirmation required by `MCP_CONFIRM_DESTRUCTIVE`.
+
+Block every delete everywhere, whatever a later rule says:
+
+```
+{"rules": [
+  {"tool": "delete*", "action": "block", "reason": "Deletes are done in Polarion, not through the assistant"},
+  {"tool": "*", "action": "allow"}
+]}
+```
+
 ## Environment variables
 
 The server loads `.env` in local runs. Secret values belong in the deployment's secret manager or environment, never in committed files.
@@ -94,7 +120,9 @@ The server loads `.env` in local runs. Secret values belong in the deployment's 
 | `MCP_RATE_LIMIT_TOOLS` | `0` (off) | `src/index.ts`, `src/mcp-http-server.ts` | No | Maximum tool calls per user in a rolling minute. Non-negative integer; over-limit calls return an MCP error with a retry hint. |
 | `MCP_MARK_UNTRUSTED` | `false` | `src/index.ts`, `src/mcp-http-server.ts` | No | Wrap likely user-authored Polarion text fields in `<polarion-untrusted>` markers after neutralizing embedded closing markers. The response then also carries a top-level `_notice` telling the model to treat Polarion content as data. With the default (`false`) results are returned unchanged. Accepts `1`, `true`, `yes` or `on`. |
 | `MCP_LOG` | `text,info` | `src/index.ts`, `src/mcp-http-server.ts` | No | Tool-call logging as comma-separated words: a format (`text` or `json`, structured JSON lines on stderr) and a minimum level (`debug`, `info`, `warn`, `error`), for example `json,debug`. |
+| `MCP_AUDIT_LOG` | Unset (off) | `src/index.ts`, `src/mcp-http-server.ts`, `src/http-server.ts` | No | Path of an audit file; one JSON line is appended per tool call with timestamp, correlation ID, tool, outcome (`success`, `error`, `denied`, `confirmation-required`), duration, `dry_run` flag, derived project id, the caller's token-scope hash, and the hashed arguments and user id. Metadata only: never request or response bodies, tokens, or field values. A write failure never fails the tool call; the log warns once until a write succeeds. See [Audit log](#audit-log). |
 | `MCP_CONFIRM_DESTRUCTIVE` | `false` | `src/index.ts`, `src/mcp-http-server.ts` | No | Set to `true` (or `1`, `yes`, `on`) to require confirmation for calls classified as destructive, including deletes, `patchAll*`, and names containing `bulk`. This does not cover every bulk write. Elicitation-capable clients receive a prompt; other clients may provide `confirm: true` on the first call, which is not human approval. For 2026-07-28 clients with form elicitation, Code Mode pauses at destructive calls and resumes the same script after approval, with up to 9 inner approvals per execute. See [security](security.md#destructive-tool-confirmation) for both protocol eras. Previewing with `dry_run: true` is recommended, not enforced. |
+| `MCP_POLICY` | Unset (no call rules) | `src/index.ts`, `src/mcp-http-server.ts`, `src/http-server.ts` | No | JSON file path or inline JSON with per-tool rules: `allow`, `requireConfirmation`, `readOnly` or `block`. First match wins. Project rules are unsupported; use a restricted Polarion token to limit projects. Invalid policies stop startup. See [Rules for `MCP_POLICY`](#rules-for-mcp_policy). |
 | `MCP_MODE` | `code` | `src/server.ts` | No | `code` (default) lists two tools, `search` and `execute`, and reaches every Polarion operation through them. `full` lists the whole catalogue; use it only for a client that cannot approve `execute` (for example `codex exec` with approval policy "never"). `auto` and `discover` are removed and run as `code` with a startup warning. |
 | `MCP_CODE_TIMEOUT_MS` | `60000` | `src/server.ts` | No | Code Mode script time limit in milliseconds, a positive integer up to `600000`. Invalid values use the default. Programmatic `codeModeLimits.timeoutMs` takes precedence. |
 | `MCP_PROFILE` | `standard` | `src/profile.ts` | No | One word for the safety switches. `standard` changes nothing. `safe` turns on `MCP_CONFIRM_DESTRUCTIVE` and `MCP_MARK_UNTRUSTED`. `readonly` is `safe` plus `MCP_READ_ONLY`. A switch you set explicitly (also to `false`) wins over the profile. An unknown value stops startup. |
@@ -110,6 +138,12 @@ The Streamable HTTP MCP endpoint accepts an `X-MCP-Readonly: true` header that n
 `MCP_ALLOWED_ORIGINS` protects MCP and OAuth routes from browser-origin abuse and DNS rebinding. The request path is matched case-insensitively. The public origin in `MCP_PUBLIC_URL` is always accepted; otherwise configure trusted origins. Requests without an Origin header are not rejected. The REST wrapper uses the separate `HTTP_CORS_ORIGINS` setting.
 
 Other settings that narrowed the tool list or toggled single features in older versions are removed (`MCP_TOOLS` is supported again). They are ignored, and the startup log names each one that is still set. This includes the fixed limits (10 items read back per bulk write, 100 registrations per IP per hour, 500 failed token requests per IP per 15 minutes, 60 minute idle sessions, 1000 sessions, 14 day refresh tokens), the separate log format and level settings, and the per-scheme credential variables: Polarion takes one token. To restrict access, use `MCP_TOOLS` and `MCP_READ_ONLY=true`.
+
+## Audit log
+
+Set `MCP_AUDIT_LOG` to a file path to record one JSON line per tool call: timestamp, correlation ID, tool name, outcome (`success`, `error`, `denied`, `confirmation-required`), duration, the `dry_run` flag, the project id when the arguments carry one, the caller's token-scope hash, and the hashed arguments and user id. The log holds metadata only; it never contains request or response bodies, tokens, or field values. Unset, nothing is written.
+
+The file must be in an existing directory and is appended to. When a write fails, the tool call still proceeds and the startup log warns once. The audit file reveals who called which operation when, so keep it in a protected location and rotate it like other operational logs.
 
 ## Network paths
 

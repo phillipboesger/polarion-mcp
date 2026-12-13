@@ -186,3 +186,17 @@ test('MIME inference is case insensitive and falls back for unknown extensions',
   assert.equal(mimeTypeForFile('report.unknown'), 'application/octet-stream');
   assert.equal(mimeTypeForFile('report'), 'application/octet-stream');
 });
+
+test('URL previews fetch the source and are not marked as sending nothing', async () => {
+  let requests = 0;
+  const fixture = await localServer((_req, res) => { requests++; res.end('preview'); });
+  try {
+    const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const tool = createUploadAttachmentTool(() => ({ urlHosts: 'localhost', allowHttp: 'true' }), { allowPrivateIps: true, resolver: async () => [{ address: '127.0.0.1', family: 4 }] });
+    const result = await tool.handler({ target, url: fixture.url, dry_run: true }, context('http', calls));
+    assert.notEqual(result.isError, true);
+    assert.equal(requests, 1);
+    assert.equal(calls.length, 0);
+    assert.notEqual(tool.dryRunSafe, true);
+  } finally { await fixture.close(); }
+});

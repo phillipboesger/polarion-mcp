@@ -565,3 +565,83 @@ test('35 seconds waiting for a decision do not count against execution time', as
   } finally { Date.now = originalNow; await client.close(); await server.close(); }
 });
 test.after(async () => { await fake.close(); });
+
+test('policy confirmation on an inner call pauses without outer destructive confirmation', async () => {
+  const policy = { beforeCall: ({ tool }: { tool: string }) => tool === 'deleteProject' ? { action: 'requireConfirmation' as const } : { action: 'allow' as const } };
+  const server = await app(undefined, { confirmDestructive: false, policy });
+  const client = new Client({ name: 'policy-confirm-test', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' } });
+  let prompts = 0;
+  client.setRequestHandler('elicitation/create', async () => { prompts++; return { action: 'decline' }; });
+  const before = fake.calls('DELETE');
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }));
+    await client.callTool({ name: 'execute', arguments: { code: "return await polarion.deleteProject({projectId:'demo'});" } });
+    assert.equal(prompts, 1);
+    assert.equal(fake.calls('DELETE'), before);
+  } finally { await client.close(); await server.close(); }
+});
+
+test('parallel policy-confirmed reads serialize and release slots after approval and decline', async () => {
+  const { createPolicyHook, parsePolicy } = await import('../../src/policy.js');
+  const server = await app(undefined, { confirmDestructive: false, policy: createPolicyHook(parsePolicy('[{"tool":"getProject","action":"requireConfirmation"}]')) });
+  const client = new Client({ name: 'parallel-reads', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' } });
+  let prompts = 0; let decline = false;
+  client.setRequestHandler('elicitation/create', async () => { prompts++; return decline && prompts % 2 === 0 ? { action: 'decline' } : { action: 'accept', content: { confirm: true } }; });
+  const code = "return await Promise.all(['a','b'].map(projectId=>polarion.getProject({projectId})));";
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }));
+    const start = fake.requests.length;
+    for (let i = 0; i < 3; i++) {
+      const result = await client.callTool({ name: 'execute', arguments: { code } });
+      assert.equal(result.isError, undefined, JSON.stringify(result));
+    }
+    assert.equal(prompts, 6);
+    assert.equal(fake.requests.slice(start).filter(r => r.method === 'GET').length, 6);
+    decline = true;
+    const before = fake.requests.length;
+    await client.callTool({ name: 'execute', arguments: { code } });
+    assert.equal(fake.requests.slice(before).filter(r => r.method === 'GET').length, 1);
+    decline = false;
+    const result = await client.callTool({ name: 'execute', arguments: { code } });
+    assert.equal(result.isError, undefined, JSON.stringify(result));
+  } finally { await client.close(); await server.close(); }
+});
+
+test('MCP HTTP policy blocks tools and project resources before upstream and audits them', async () => {
+  const { createPolicyHook, parsePolicy } = await import('../../src/policy.js');
+  const events: Array<{ tool: string; outcome: string }> = [];
+  const server = await app(undefined, { confirmDestructive: false, policy: createPolicyHook(parsePolicy('[{"tool":"getProject","action":"block"},{"tool":"deleteProject","action":"readOnly"}]')), extensions: { auditSink: { record: event => { events.push(event); } } } });
+  const client = new Client({ name: 'policy-transport', version: '1' }, { versionNegotiation: { mode: 'auto' } });
+  const before = fake.requests.length;
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }));
+    const result = await client.callTool({ name: 'execute', arguments: { code: "return await polarion.deleteProject({projectId:'P'});" } });
+    assert.match(JSON.stringify(result), /Blocked by MCP_POLICY/);
+    await assert.rejects(client.readResource({ uri: 'polarion://project/P' }), /Blocked by MCP_POLICY/);
+    assert.equal(fake.requests.length, before);
+    assert.ok(events.some(e => e.tool === 'deleteProject' && e.outcome === 'denied'));
+    assert.ok(events.some(e => e.tool === 'getProject' && e.outcome === 'denied'));
+  } finally { await client.close(); await server.close(); }
+});
+
+
+test('unconfirmed reads execute in parallel with confirmation enabled', async () => {
+  let inFlight = 0; let maxInFlight = 0
+  let release!: () => void
+  const barrier = new Promise<void>(resolve => { release = resolve })
+  const timer = setTimeout(() => release(), 3000)
+  const upstream = createServer((_req, res) => {
+    inFlight++; maxInFlight = Math.max(maxInFlight, inFlight)
+    if (inFlight === 5) release()
+    void barrier.then(() => { inFlight--; res.setHeader('content-type', 'application/json'); res.end('{"data":{}}') })
+  })
+  upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening')
+  const server = await app(undefined, { apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, confirmDestructive: true })
+  const client = new Client({ name: 'parallel-unconfirmed-reads', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' } })
+  client.setRequestHandler('elicitation/create', async () => ({ action: 'accept', content: { confirm: true } }))
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }))
+    const result = await client.callTool({ name: 'execute', arguments: { code: "return await Promise.all(['a','b','c','d','e'].map(projectId=>polarion.getProject({projectId})));" } })
+    assert.equal(result.isError, undefined, JSON.stringify(result)); assert.equal(maxInFlight, 5)
+  } finally { clearTimeout(timer); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
+});

@@ -6,6 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createPolarionServer, type PolarionServerOptions } from '../src/server.js'
 import { declarationFor, schemaToType } from '../src/code-mode.js'
+import { createPolicyHook, parsePolicy } from '../src/policy.js'
 
 interface Seen { method: string; url: string; body: string }
 async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Record<string, string> }, run: (client: Client, seen: Seen[], events: any[]) => Promise<T>): Promise<T> {
@@ -274,4 +275,26 @@ test('search is compact, deduplicates detail and ranks status transition', async
     const detail = await search({ detail: ['getProjects', 'getProjects'] })
     assert.equal((detail.match(/polarion\.getProjects\(args:/g) ?? []).length, 1)
   })
+})
+
+
+test('Code Mode checks policy on each inner operation', async () => {
+  const policy = createPolicyHook(parsePolicy('[{"tool":"getProject","action":"block"}]'))
+  await withCodeMode({ policy }, async (client, seen) => {
+    const denied = await run(client, 'return await polarion.getProject({ projectId: "X" })')
+    assert.equal(denied.isError, true)
+    assert.equal(seen.length, 0)
+  })
+})
+
+test('catch-all policies apply to inner operations, not Code Mode wrappers', async () => {
+  for (const rules of ['[{"action":"readOnly"}]', '[{"tool":"get*","action":"allow"},{"tool":"*","action":"block"}]']) {
+    await withCodeMode({ policy: createPolicyHook(parsePolicy(rules)) }, async (client, seen) => {
+      assert.equal((await run(client, 'return await polarion.getProjects({})')).isError, undefined)
+      assert.equal(seen.length, 1)
+      const denied = await run(client, "return await polarion.deleteProject({projectId:'P'})")
+      assert.match(text(denied), /Blocked by MCP_POLICY/)
+      assert.equal(seen.length, 1)
+    })
+  }
 })

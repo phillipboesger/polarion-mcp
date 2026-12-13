@@ -48,6 +48,8 @@ Limits are in-memory per process. OAuth authorization is 100 requests per IP per
 
 `MCP_TOOLS` and `MCP_READ_ONLY` are enforced by the server: an operation they remove is not listed, not offered inside `execute`, and refused when called by name, on every transport. This also holds against a prompt-injected request. `X-MCP-Readonly` can only narrow one HTTP session further. Settings and exact rules: [Restrict what the AI can do](configuration.md#restrict-what-the-ai-can-do).
 
+`MCP_POLICY` adds rules per tool, not per project. The first matching rule allows, requires confirmation, restricts calls to reads and supported `dry_run` previews, or blocks the call. Use a restricted Polarion token to limit access to projects. The policy only narrows existing tool and confirmation restrictions; invalid policies, including project rules, stop startup. See [Rules for `MCP_POLICY`](configuration.md#rules-for-mcp_policy).
+
 Know the limits:
 
 - A listed composite may use the operations it is built from. Review which writes your list allows through composites (`transition_workitem_status`, `run_job_and_wait`, `upload_attachment`).
@@ -68,6 +70,8 @@ With confirmation enabled and writes allowed, Code Mode prompts once for `execut
 ## Logging and telemetry
 
 Set `MCP_LOG=json` to emit structured tool-call records to stderr. Records include a validated or generated correlation ID, tool, outcome, duration, and timestamp. Credential-like values and the current caller token are scrubbed before writing. Keep any custom log sinks private and avoid recording tool arguments. `MCP_LOG=json,warn` also sets the minimum level.
+
+`MCP_AUDIT_LOG` writes one JSON line per tool call to a file: timestamp, correlation ID, tool, outcome, duration, the `dry_run` flag, the derived project id when the arguments carry one, the caller's token-scope hash, and the hashed arguments and user id. It is an audit trail, not application logging: it contains metadata only, never request or response bodies, tokens, or field values. A failed write never blocks the tool call; a warning recurs after a successful write if a later write fails. New files use owner-only permissions; existing non-regular paths are refused. The file shows who called which operation when, so store it in a protected location.
 
 Telemetry callbacks receive span start and end metadata through the optional extension hook; the default implementation is no-op and adds no SDK dependency.
 

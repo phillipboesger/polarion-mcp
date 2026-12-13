@@ -26,7 +26,8 @@ import { withVerifyProperty, type WriteLimits } from './write-verification.js';
 import { executeApiTool, capToolResponseText, DEFAULT_MAX_RESPONSE_CHARS } from './executor.js';
 import { lenientOutputSchema } from './output-schema.js';
 import { listVirtualTools, virtualToolRevision, type VirtualTool } from './virtual-tools.js';
-import { createDefaultExtensions, hashAuditValue, type PolarionExtensions } from './extensions.js';
+import { createDefaultExtensions, auditProjectId, hashAuditValue, type PolarionExtensions, type PolicyHook } from './extensions.js';
+import { composePolicyHook } from './policy.js';
 import { API_BASE_URL, getBearerToken, tokenScope, requestCallerRole } from './config.js';
 import { parseToolFilter } from './tool-filter.js';
 import { renderRichTextFieldsAsMarkdown } from './markdown.js';
@@ -149,6 +150,8 @@ interface ToolCallPipelineOptions {
   reportProgress?: (progress: { progress: number; total?: number; message?: string }) => Promise<void>;
   /** Set in code mode: the SDK behind `execute`. Inner calls run with these composites and without this field. */
   codeMode?: { ops: readonly SdkOperation[]; config: CodeModeConfig; composites: readonly VirtualTool[] };
+  /** True when a policy hook is configured, so an inner Code Mode call can require confirmation even when the outer call does not. */
+  policyActive?: boolean;
 }
 
 function requiresConfirmation(toolName: string, annotations: import('./types.js').McpToolAnnotations | undefined): boolean {
@@ -211,12 +214,6 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       return callToolPipeline(target, (args.arguments ?? {}) as Record<string, unknown>, options);
     }
   }
-  if (options.codeMode && !options.virtualTools.some(tool => tool.name === toolName)) {
-    const unknown: CallToolResult = { content: [{ type: 'text', text: `Error: Unknown tool requested: ${toolName}. Code Mode exposes only search and execute.` }], isError: true };
-    const stranded = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, tokenScope(getBearerToken()));
-    if (stranded) await stopPendingRun(stranded, unknown);
-    return unknown;
-  }
   const started = Date.now();
   const correlationId = options.correlationId ?? randomUUID();
   const virtual = options.virtualTools.find(tool => tool.name === toolName);
@@ -236,6 +233,8 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
   })();
     let beforeMutatingSend: (() => void) | undefined;
     let modernExecuteConfirmation = false;
+    let approvedRule: object | undefined;
+    let dependencyDenied = false;
     // Resolved once per call, so an approval is checked against the same instance the call is sent to.
     let instance: Promise<{ apiBaseUrl: string }> | undefined;
     const resolveInstance = () => instance ??= Promise.resolve(options.extensions.instanceResolver.resolve(principal));
@@ -248,7 +247,10 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       }
       if (virtual) {
         const resolved = await resolveInstance();
-        const innerRun: InnerConfirmationRun | undefined = modernExecuteConfirmation && options.codeMode && options.modernElicitation === true && options.modernConfirmation
+        // The inner run exists whenever a policy is configured: a rule can demand
+        // confirmation for an inner call even when the outer `execute` call itself
+        // was allowed without one.
+        const innerRun: InnerConfirmationRun | undefined = (modernExecuteConfirmation || options.policyActive === true) && options.codeMode && options.modernElicitation === true && options.modernConfirmation
           ? { outerArgs: args, outerCaller: await confirmationCaller(), callerId: principal.id, tokenScope: userScope, catalogKey: options.catalogKey, paused: false, sentWrites: 0, approvals: 0, queue: Promise.resolve(), id: randomUUID(), pause: new SandboxPause(), controller: new AbortController(), publish: () => undefined, next: Promise.resolve({ content: [] }) }
           : undefined;
         if (innerRun) { resetEvent(innerRun); attachRequest(innerRun, options); }
@@ -261,8 +263,9 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
                 modernConfirmation: options.modernConfirmation ? { store: options.modernConfirmation.store, inner: true } : undefined,
               });
             };
-            const op = options.codeMode!.ops.find(item => item.name === name);
-            if (!innerRun || op?.readOnly) return call();
+            if (!innerRun) return call();
+            const op = options.codeMode!.ops.find(i => i.name === name);
+            if (op?.readOnly && (await options.extensions.policyHook.beforeCall({ tool: name, args: innerArgs, user: principal, readOnly: true, destructive: false, dryRunCapable: op.dryRunCapable })).action !== 'requireConfirmation') return call();
             const queued = innerRun.queue.then(call);
             innerRun.queue = queued.then(() => undefined, () => undefined);
             return queued;
@@ -271,8 +274,29 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             // Dependencies bypass the name list, but only a composite that may write reaches a write. Read-only
             // deployments and sessions list read-only composites only, so this also enforces their restriction.
             const definition = dependencyTools.get(name);
-            if (definition && (virtual.annotations?.readOnlyHint === true || requestCallerRole.getStore() === 'read') && definition.annotations?.readOnlyHint !== true) return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
+            if (definition && (virtual.annotations?.readOnlyHint === true || requestCallerRole.getStore() === 'read') && definition.annotations?.readOnlyHint !== true) {
+              dependencyDenied = true;
+              const project = auditProjectId(callArgs);
+              await options.extensions.auditSink.record({ timestamp: new Date().toISOString(), correlationId, tool: name, argsHash: hashAuditValue(callArgs), userIdHash: createHash('sha256').update(principal.id).digest('hex'), outcome: 'denied', durationMs: 0, ...(project !== undefined ? { project } : {}), caller: userScope });
+              return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
+            }
             if (!definition) return { content: [{ type: 'text', text: `Error: Unknown tool requested: ${name}` }], isError: true };
+            // Every dependency call runs the policy with its own name and arguments;
+            // anything but allow is denied, so a blocked operation cannot be reached
+            // through a composite that the rule does not name.
+            const dependencyDecision = await options.extensions.policyHook.beforeCall({
+              tool: name, args: callArgs, user: principal,
+              readOnly: definition.annotations?.readOnlyHint === true,
+              destructive: requiresConfirmation(name, definition.annotations),
+              dryRunCapable: definition.inputSchema?.properties?.dry_run !== undefined,
+            });
+            if (dependencyDecision.action === 'deny' || (dependencyDecision.action === 'requireConfirmation' && !(definition.annotations?.readOnlyHint === true && approvedRule !== undefined && dependencyDecision.rule === approvedRule))) {
+              dependencyDenied = true;
+              const project = auditProjectId(callArgs);
+              await options.extensions.auditSink.record({ timestamp: new Date().toISOString(), correlationId, tool: name, argsHash: hashAuditValue(callArgs), userIdHash: createHash('sha256').update(principal.id).digest('hex'), outcome: 'denied', durationMs: 0, ...(project !== undefined ? { project } : {}), caller: userScope });
+              const reason = dependencyDecision.action === 'deny' ? dependencyDecision.reason : `Error: ${name} requires confirmation by MCP_POLICY, which cannot be granted inside a composite call, so it was not sent. Write the rule for the composite instead.`;
+              return { content: [{ type: 'text', text: reason }], isError: true };
+            }
             return executeToolWithPagination(name, definition, callArgs, securitySchemes, executeApiTool, {
               apiBaseUrl: resolved.apiBaseUrl, maxResponseChars: options.maxResponseChars, signal: options.signal, beforeMutatingSend, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits,
               beforeNextPage: () => {
@@ -298,7 +322,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
           outcome = 'confirmation-required';
           return;
         }
-        outcome = result.isError ? 'error' : 'success';
+        outcome = dependencyDenied ? 'denied' : result.isError ? 'error' : 'success';
       } else if (generated) {
         const resolved = await resolveInstance();
         result = await executeToolWithPagination(toolName, generated, callArgs, securitySchemes, executeApiTool, {
@@ -316,6 +340,11 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       }
     };
   try {
+    if (options.codeMode && !options.virtualTools.some(tool => tool.name === toolName)) {
+      result = { content: [{ type: 'text', text: `Error: Unknown tool requested: ${toolName}. Code Mode exposes only search and execute.` }], isError: true };
+      outcome = 'denied';
+      return result;
+    }
     const pendingRun = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, userScope);
     if (pendingRun) {
       const refusal = pendingRun.catalogKey !== options.catalogKey ? 'The tool restrictions differ from those used to start the paused script.'
@@ -341,6 +370,8 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       tool: toolName, args, user: principal,
       readOnly: annotations?.readOnlyHint === true,
       destructive,
+      // A readOnly rule may trust dry_run only when the tool actually supports it.
+      dryRunCapable: generated?.inputSchema?.properties?.dry_run !== undefined || virtual?.dryRunSafe === true,
     });
     modernExecuteConfirmation = decision.action === 'requireConfirmation';
     const suppliedState = options.modernConfirmation?.state;
@@ -519,6 +550,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             const previous = beforeMutatingSend;
             beforeMutatingSend = () => { if (expired.aborted) { heldBack = true; throw new Error(SCRIPT_ENDED); } previous?.(); };
           }
+          approvedRule = decision.rule;
           await execute();
           if (heldBack) outcome = 'confirmation-required';
         }
@@ -533,11 +565,18 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     const run = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, userScope);
     if (!resumed && run) await stopPendingRun(run, result);
     const durationMs = Math.max(0, Date.now() - started);
+    const dryRunFlag = (() => { try { return normalizeDryRun(args.dry_run); } catch { return undefined; } })();
+    const project = auditProjectId(args);
     await options.extensions.auditSink.record({
-      timestamp: new Date().toISOString(), correlationId, tool: toolName,
+      timestamp: new Date().toISOString(), correlationId,
+      // An unknown name is recorded as unknown; the raw client-supplied string is not audit data.
+      tool: virtual || generated || dependencyTools.has(toolName) ? toolName : 'unknown',
       argsHash: hashAuditValue(args),
       userIdHash: createHash('sha256').update(principal.id).digest('hex'),
       outcome, durationMs,
+      ...(dryRunFlag !== undefined ? { dryRun: dryRunFlag } : {}),
+      ...(project !== undefined ? { project } : {}),
+      caller: userScope,
     });
     try { options.telemetry.onSpanEnd(span, { correlationId, tool: toolName, outcome, durationMs }); } catch { /* telemetry must not change the tool result */ }
     options.logger.toolCall?.({ correlationId, tool: toolName, outcome, durationMs, msg: outcome === 'success' ? 'Tool call completed' : 'Tool call ended', secrets: bearerToken ? [bearerToken] : [] });
@@ -578,6 +617,8 @@ export interface PolarionServerOptions {
   telemetry?: TelemetryHooks;
   /** Require policy confirmation before calls classified as destructive. Defaults off. */
   confirmDestructive?: boolean;
+  /** Deployment call policy from `MCP_POLICY`; composes on the built-in hook and can only narrow it. */
+  policy?: PolicyHook;
   /** Overrides Code Mode sandbox limits (timeoutMs, memoryBytes, maxHostCalls, ...); unset fields keep the defaults. */
   codeModeLimits?: Partial<SandboxLimits>;
   /** Calls per user per rolling minute; zero disables the limiter. */
@@ -598,6 +639,23 @@ export interface PolarionServerOptions {
 }
 
 /**
+ * Builds the extension set for a server or tool caller. `options.policy`
+ * (from `MCP_POLICY`) composes on top of the built-in or injected hook and can
+ * only narrow its decision, never widen it.
+ */
+function resolveExtensions(apiBaseUrl: string, options: PolarionServerOptions): PolarionExtensions {
+  const builtin = createDefaultExtensions(apiBaseUrl, options.confirmDestructive ?? false);
+  const extensions = { ...builtin, ...options.extensions };
+  if (options.policy) extensions.policyHook = composePolicyHook(options.extensions?.policyHook ?? builtin.policyHook, options.policy);
+  return extensions;
+}
+
+/** True when any policy hook is configured, so Code Mode must be ready to confirm inner calls. */
+function policyActive(options: PolarionServerOptions): boolean {
+  return options.confirmDestructive === true || options.policy !== undefined || options.extensions?.policyHook !== undefined;
+}
+
+/**
  * Builds a caller that runs tools through the same pipeline as MCP tools/call
  * (auth, rate limit, policy, confirmation, audit, marking) for transports with
  * no MCP client, such as the Custom GPT REST routes. With no client to prompt,
@@ -607,7 +665,7 @@ export function createToolCaller(options: PolarionServerOptions & { tools: Reado
   (name: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<CallToolResult> {
   const logger: PipelineLogger = options.logger ?? createLogger({ format: options.logFormat, level: options.logLevel });
   const apiBaseUrl = options.apiBaseUrl ?? API_BASE_URL;
-  const extensions = { ...createDefaultExtensions(apiBaseUrl, options.confirmDestructive ?? false), ...options.extensions };
+  const extensions = resolveExtensions(apiBaseUrl, options);
   const rateLimiter = options.rateLimiter ?? new ToolCallRateLimiter(options.rateLimitTools ?? 0, options.now);
   const noClient = { getClientCapabilities: () => undefined } as unknown as Server;
   return (name, args, signal) => callToolPipeline(name, args, {
@@ -615,6 +673,7 @@ export function createToolCaller(options: PolarionServerOptions & { tools: Reado
     maxResponseChars: options.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS,
     logger, signal, rateLimiter, markUntrusted: options.markUntrusted ?? false,
     telemetry: options.telemetry ?? NOOP_TELEMETRY, transport: 'http', server: noClient, verifyWrites: options.verifyWrites ?? true, writeLimits: options.writeLimits,
+    policyActive: policyActive(options),
   });
 }
 
@@ -694,9 +753,10 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
   }
   const { clientTools, guidanceNames, mode, codeMode, virtualTools, listedTools } = catalog;
   const apiBaseUrl = options.apiBaseUrl ?? API_BASE_URL;
-  const extensions = { ...createDefaultExtensions(apiBaseUrl, options.confirmDestructive ?? false), ...options.extensions };
+  const extensions = resolveExtensions(apiBaseUrl, options);
   const rateLimiter = options.rateLimiter ?? new ToolCallRateLimiter(options.rateLimitTools ?? 0, options.now);
   const confirmationState = options.confirmationState ?? new ConfirmationState();
+  const activePolicy = policyActive(options);
   /**
    * The high-level {@link McpServer} hosts the Skills over MCP extension: the
    * catalog's `attach` registers the skills methods and the `skill://` resource
@@ -782,6 +842,7 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
         transport: options.transport ?? 'http',
         verifyWrites: options.verifyWrites,
         writeLimits: options.writeLimits,
+        policyActive: activePolicy,
         correlationId: correlationIdFrom(typeof requestHeader === 'string' ? requestHeader : undefined), server,
         modernElicitation,
         modernConfirmation: options.protocolEra === 'modern' ? { store: confirmationState, state: extra.mcpReq.requestState<VerifiedConfirmation>(), responses: extra.mcpReq.inputResponses } : undefined,

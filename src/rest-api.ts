@@ -17,7 +17,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import express, { type Request, type RequestHandler, type Response } from 'express';
 import { executeApiTool } from './executor.js';
-import { executeTool as executeToolWithPagination, PaginationArgumentError } from './tool-execution.js';
+import { executeTool as executeToolWithPagination, PaginationArgumentError, validatePagination } from './tool-execution.js';
 import { toolDefinitionMap, securitySchemes } from './tools.js';
 import { enabledTools } from './tool-filter.js';
 import { logSafe, redact, sanitizeInputSchema } from './utils.js';
@@ -241,6 +241,13 @@ export function createRestToolsRouter(options: RestToolsOptions): express.Router
           message: `Unknown tool: ${toolName}`,
           availableTools: `/api/tools`
         });
+      }
+
+      try {
+        validatePagination(toolDefinition, toolArgs);
+      } catch (error) {
+        if (error instanceof PaginationArgumentError && options.callTool) await options.callTool(toolName, toolArgs);
+        throw error;
       }
 
       // Execute the tool

@@ -121,6 +121,7 @@ By default it can read and write whatever your PAT allows, without a server prom
 | Read only | `MCP_READ_ONLY=true` |
 | Only selected operations | `MCP_TOOLS=getWorkItem,search_work_items,patchWorkItem` |
 | Read everything, write selected operations | `MCP_TOOLS=all-reads,patchWorkItem` |
+| Call rules per tool (read-only, confirmation, block; use a restricted Polarion token to limit projects) | `MCP_POLICY` (JSON file or inline JSON) |
 | Confirmation for destructive calls, Polarion text marked as untrusted | `MCP_PROFILE=safe` |
 | A limit on tool calls per user and minute | `MCP_RATE_LIMIT_TOOLS=60` |
 | A preview of one write without saving | `dry_run: true` on the call |

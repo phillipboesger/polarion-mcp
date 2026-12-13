@@ -330,3 +330,22 @@ test("GPT authorize rejects malformed and repeated Polarion scopes", async () =>
     assert.equal((await response.json() as { error: string }).error, "invalid_scope")
   } finally { await stop() }
 })
+
+test('Custom GPT REST enforces policy and audits denials before upstream', async () => {
+  const { createPolicyHook, parsePolicy } = await import('../src/policy.js')
+  let requests = 0
+  const upstream = createServer((_req, res) => { requests++; res.end('{}') })
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  try {
+    for (const action of ['block', 'readOnly']) {
+      const events: Array<{ tool: string; outcome: string }> = []
+      const { base, stop } = await startApp(true, { apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, policy: createPolicyHook(parsePolicy(`[{"tool":"deleteProject","action":"${action}"}]`)), extensions: { auditSink: { record: event => { events.push(event) } } } })
+      try {
+        const result = await restCall(base, await gptAccess(base), 'deleteProject', { projectId: 'P' })
+        assert.equal(result.success, false)
+        assert.equal(requests, 0)
+        assert.ok(events.some(e => e.tool === 'deleteProject' && e.outcome === 'denied'))
+      } finally { await stop() }
+    }
+  } finally { await new Promise<void>(resolve => upstream.close(() => resolve())) }
+})
