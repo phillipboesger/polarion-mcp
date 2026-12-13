@@ -25,3 +25,26 @@ test('project egress is fail closed and matches each project and tool', async ()
     assert.equal(sent, false)
   } finally { setProjectPolicy(undefined) }
 })
+
+test('tool-only policy leaves HTTP behavior unchanged and ordered project rules apply', async () => {
+  setProjectPolicy(parsePolicy('[{"tool":"*","action":"block"}]'))
+  let sent = 0
+  try {
+    await sendWithRetry({ url: base + '/projects/A', method: 'GET' }, { minIntervalMs: 0, httpClient: async config => { sent++; assert.equal(config.maxRedirects, undefined); return { data: {}, status: 200, statusText: 'OK', headers: {}, config: {} as never } } })
+    assert.equal(sent, 1)
+    setProjectPolicy(parsePolicy('[{"project":"A","tool":"GET*","action":"block"},{"project":"*","action":"allow"}]'))
+    assert.throws(() => check('/projects/A/workitems/X'))
+    assert.doesNotThrow(() => check('/projects/B/workitems/X'))
+  } finally { setProjectPolicy(undefined) }
+})
+
+test('pre-write guard lookup cannot send to a disallowed project', async () => {
+  const { checkWorkItemEnumFields } = await import('../src/guards.js')
+  setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"}]'))
+  let sent = 0
+  try {
+    const result = await checkWorkItemEnumFields('B', 'WI-1', { status: 'open' }, { baseUrl: base, headers: {}, rejectUnauthorized: true }, { egress: context, minIntervalMs: 0, httpClient: async () => { sent++; throw Error('sent') } }, 0)
+    assert.equal(result.ok, false)
+    assert.equal(sent, 0)
+  } finally { setProjectPolicy(undefined) }
+})

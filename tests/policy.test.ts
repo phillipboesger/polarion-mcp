@@ -270,3 +270,27 @@ test('project rules do not block the pre-call hook', async () => {
   const hook = createPolicyHook(parsePolicy('[{"project":"A","action":"block"}]'))
   assert.equal((await hook.beforeCall(hookCall('getWorkItems'))).action, 'allow')
 })
+
+test('project egress rejects a composite dependency before HTTP', async () => {
+  const { setProjectPolicy } = await import('../src/project-scope.js')
+  const saved = process.env.BEARER_TOKEN
+  process.env.BEARER_TOKEN = 'test-token'
+  setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"}]'))
+  let requests = 0
+  const upstream = createServer((_req, res) => { requests++; res.end('{}') })
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const unregister = registerVirtualTool({ name: 'project_egress_composite', title: 'Probe', description: 'Probe', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true }, toolset: 'composites', handler: (_args, ctx) => ctx.callPolarionTool('getWorkItem', { projectId: 'B', workItemId: 'WI-1' }) })
+  const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}` })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'project-egress-test', version: '1' })
+  try {
+    await server.connect(b); await client.connect(a)
+    const result = await client.callTool({ name: 'project_egress_composite', arguments: {} })
+    assert.equal(result.isError, true)
+    assert.equal(requests, 0)
+  } finally {
+    unregister(); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve()))
+    setProjectPolicy(undefined)
+    if (saved === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = saved
+  }
+})

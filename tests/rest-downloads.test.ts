@@ -6,7 +6,9 @@ import express from "express"
 
 // Own process: point API_BASE_URL at a stub Polarion before the executor reads it.
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff])
+let upstreamRequests = 0
 const polarion = createServer((req, res) => {
+  upstreamRequests++
   if (req.url?.includes("/attachments/1-a.png/content")) {
     res.writeHead(200, { "content-type": "application/octet-stream" })
     res.end(PNG)
@@ -49,4 +51,18 @@ test("REST wrapper: a tool error is reported as success: false", async () => {
   const body = await call("getWorkItem", { projectId: "P", workItemId: "missing" })
   assert.equal(body.success, false)
   assert.match(body.result, /Work item not found/)
+})
+
+
+test("REST wrapper: project policy refuses before contacting Polarion", async () => {
+  const { setProjectPolicy } = await import("../src/project-scope.js")
+  const { parsePolicy } = await import("../src/policy.js")
+  setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"}]'))
+  try {
+    const before = upstreamRequests
+    const result = await call("getWorkItem", { projectId: "B", workItemId: "WI-1" })
+    assert.equal(result.success, false)
+    assert.match(result.result, /MCP_POLICY project scope/)
+    assert.equal(upstreamRequests, before)
+  } finally { setProjectPolicy(undefined) }
 })
