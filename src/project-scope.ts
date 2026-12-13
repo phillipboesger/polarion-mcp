@@ -35,6 +35,20 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
   if (!projectRules) return;
   const deny = (detail: string): never => { throw new Error(`Blocked by MCP_POLICY project scope: ${detail}`); };
   if (!context) return deny('missing egress context');
+  const rejectSql = (value: unknown): void => {
+    if (value instanceof URLSearchParams) {
+      for (const [key, child] of value) if (key === 'query' && /\bsql\s*:/i.test(child)) return deny('SQL query is not permitted');
+    } else if (Array.isArray(value)) {
+      value.forEach(rejectSql);
+    } else if (value && typeof value === 'object' && !Buffer.isBuffer(value)) {
+      for (const [key, child] of Object.entries(value)) {
+        if (key === 'query' && (Array.isArray(child) ? child : [child]).some(item => typeof item === 'string' && /\bsql\s*:/i.test(item))) return deny('SQL query is not permitted');
+        rejectSql(child);
+      }
+    }
+  };
+  rejectSql(config.params);
+  rejectSql(config.data);
   const raw = config.url;
   if (typeof raw !== 'string' || /[\\?#]/.test(raw) || /%(?:25|2f|5c|3f|23|2e)/i.test(raw)) return deny('unsafe URL');
   let base: URL;
@@ -180,6 +194,7 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
       const raw = part.content.toString();
       let value: unknown;
       try { value = JSON.parse(raw); } catch { return deny('unsupported multipart metadata'); }
+      rejectSql(value);
       // Polarion may read duplicate keys differently, so only the canonical form is checked and sent.
       if (!plain(value) || JSON.stringify(value) !== raw) return deny('unsupported multipart metadata');
       if (kind === 'parameters') {

@@ -85,3 +85,21 @@ test('mutation bodies enforce project access before sending', async () => {
     }
   } finally { setProjectPolicy(undefined) }
 })
+
+test('SQL query parameters are refused before sending only under project rules', async () => {
+  const requests = [
+    { method: 'GET', url: base + '/projects/A/workitems', params: { query: 'type:x OR SQL : select *' } },
+    { method: 'POST', url: base + '/projects/A/workitems', data: { data: { type: 'workitems', attributes: { query: 'sQl:\nselect *' } } } },
+  ]
+  let sent = 0
+  const options = { egress: context, minIntervalMs: 0, postMutationDelayMs: 0, httpClient: async () => { sent++; return { data: {}, status: 200, statusText: 'OK', headers: {}, config: {} as never } } }
+  setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"}]'))
+  try {
+    for (const request of requests) await assert.rejects(sendWithRetry(request, options), /SQL query/)
+    assert.equal(sent, 0)
+    assert.doesNotThrow(() => checkProjectEgress({ url: base + '/projects/A/workitems', params: { query: 'type:sqlserver' } }, context))
+    setProjectPolicy(undefined)
+    for (const request of requests) await assert.doesNotReject(sendWithRetry(request, options))
+    assert.equal(sent, 2)
+  } finally { setProjectPolicy(undefined) }
+})
