@@ -12,6 +12,9 @@ test('project egress is fail closed and matches each project and tool', async ()
   setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"},{"project":"B","tool":"get*","action":"readOnly"}]'))
   try {
     assert.doesNotThrow(() => check('/projects/A/workitems/X'))
+    assert.doesNotThrow(() => check('/metadata'))
+    assert.throws(() => check('/projects', 'POST'))
+    assert.throws(() => check('/jobs/actions/execute', 'POST'))
     assert.doesNotThrow(() => check('/projects/B/workitems/X'))
     for (const path of ['/projects/AB/workitems/X', '/projects/a/workitems/X', '/projects', '/all/workitems', '/jobs/actions/execute', '/projects/A/workitems/X/linkedworkitems/relates_to/C/Y', '/projects/A/testruns/T/testrecords/C/Y/0', '/projects/A%2FB/workitems/X', '/projects/A%252FB/workitems/X', '/projects/../workitems/X', '/projects/%2e%2e/workitems/X', '/projects//workitems/X', '/projects/A\\B/workitems/X', '/projects/A%3Ffoo/workitems/X']) {
       assert.throws(() => check(path), path)
