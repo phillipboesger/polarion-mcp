@@ -63,6 +63,7 @@ import type { PolarionExtensions, PolicyHook } from './extensions.js';
 import { parseLogSetting, type LogFormat, type LogLevel } from './logger.js';
 import { parseAuditLogPath, createFileAuditSink } from './audit-file.js';
 import { createPolicyHook, parsePolicy } from './policy.js';
+import { setProjectPolicy } from './project-scope.js';
 import type { TelemetryHooks } from './telemetry.js';
 import { ToolCallRateLimiter } from './tool-rate-limit.js';
 export { parseTrustProxy } from './utils.js';
@@ -1160,6 +1161,7 @@ export function startMcpHttpServer(options: { logger?: Pick<Console, 'warn'> } =
   // Startup configuration: environment is read here, the app receives options.
   const auditLogPath = parseAuditLogPath(process.env.MCP_AUDIT_LOG);
   const policyFile = parsePolicy(process.env.MCP_POLICY);
+    setProjectPolicy(policyFile);
 
   const { app, closeAllSessions } = createMcpHttpApp({
     allowedHosts, publicUrl, tokenSecret, previousTokenSecrets, gptClient, trustProxy, allowedOrigins: configuredAllowedOrigins.length ? configuredAllowedOrigins : undefined, allowedRedirectUris, allowedRedirectPresets, cimdEnabled, maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools, markUntrusted, logFormat, logLevel, confirmDestructive, apiBaseUrl: API_BASE_URL,

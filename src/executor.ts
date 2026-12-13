@@ -25,6 +25,7 @@ import type { JsonObject, McpToolDefinition } from "./types.js";
 import { readArg, encodeSegment, formatApiError, getZodSchemaFromJsonSchema, logSafe, normalizeDryRun, sanitizeInputSchema, mimeTypeForFile, describeByteLimit, DEFAULT_UPLOAD_MAX_BYTES } from "./utils.js";
 import { DEFAULT_VERIFY_MAX_ITEMS, isSingleResourceRoute, isVerifiableRoute, readBackFields, verificationMessage, verifyTargets, type VerifyTarget, type WriteLimits, type WriteVerification } from "./write-verification.js";
 import { API_BASE_URL, getBearerToken, shouldRejectUnauthorized } from "./config.js";
+import { checkProjectEgress } from "./project-scope.js";
 import { MUTATING_METHODS, sendWithRetry, httpsAgent, type SendWithRetryOpts } from "./httpClient.js";
 import {
   checkWorkItemsEnumFields,
@@ -656,6 +657,7 @@ export async function executeApiTool(
     let dryRun: boolean | undefined;
     try { dryRun = normalizeDryRun(rawDryRun); }
     catch { return { content: [{ type: 'text', text: `Invalid arguments for tool '${toolName}': dry_run must be true or false` }], isError: true }; }
+    sendOpts = { ...sendOpts, egress: { tool: toolName, apiBaseUrl, body: undefined, dryRun: dryRun === true } };
     let verify: boolean | undefined;
     try { verify = normalizeDryRun(rawVerify); }
     catch { return { content: [{ type: 'text', text: `Invalid arguments for tool '${toolName}': verify must be true or false` }], isError: true }; }
@@ -893,6 +895,8 @@ export async function executeApiTool(
       ...(download ? { responseType: 'arraybuffer' as const, maxContentLength: MAX_DOWNLOAD_BYTES + 1 } : {}),
       httpsAgent: httpsAgent(shouldRejectUnauthorized()),
     };
+    sendOpts.egress!.body = requestBodyData;
+    checkProjectEgress(config, sendOpts.egress, true);
     // Appended to upstream errors that carry no body, so an empty 400 stays diagnosable. Names and sizes only: no credentials, no file content.
     const parts = dryRunBodyPreview && definition.requestBodyContentType === 'multipart/form-data'
       ? Object.entries(dryRunBodyPreview as Record<string, unknown>).map(([name, value]) => `${name}: ${name === 'files' || name === 'file' || name === 'content' ? JSON.stringify(value) : 'present'}`).join(', ')

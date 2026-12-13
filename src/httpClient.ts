@@ -10,6 +10,7 @@
 import https from 'node:https';
 import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios';
 import { ProxyTunnelAgent, proxyFromEnv } from './proxy.js';
+import { checkProjectEgress, projectPolicyInstalled, type EgressContext } from './project-scope.js';
 
 // axios would send an HTTPS request to the proxy as a plain forward request. The agent tunnels instead.
 // Only switched off when HTTPS_PROXY is set, so http:// Polarion URLs keep axios's own HTTP_PROXY handling otherwise.
@@ -95,6 +96,7 @@ export function httpsAgent(rejectUnauthorized: boolean, env: NodeJS.ProcessEnv =
 }
 
 export interface SendWithRetryOpts {
+  egress?: EgressContext;
   httpClient?: (c: AxiosRequestConfig) => Promise<AxiosResponse>;
   maxRetries?: number;
   initialBackoffMs?: number;
@@ -129,11 +131,12 @@ export async function sendWithRetry(
     signal,
   } = opts;
   signal?.throwIfAborted();
+  checkProjectEgress(config, opts.egress);
   const method = String(config.method ?? 'get').toLowerCase();
   await paceRequest(opts.minIntervalMs ?? (READ_METHODS.has(method) ? DEFAULT_READ_INTERVAL_MS : DEFAULT_MIN_REQUEST_INTERVAL_MS));
   if (MUTATING_METHODS.has(method) && !mayHaveSucceeded) opts.beforeMutatingSend?.();
   try {
-    const response = await httpClient({ timeout: DEFAULT_TIMEOUT_MS, ...(signal ? { signal } : {}), ...config });
+    const response = await httpClient({ timeout: DEFAULT_TIMEOUT_MS, ...(signal ? { signal } : {}), ...config, ...(projectPolicyInstalled() ? { maxRedirects: 0 } : {}) });
     if (MUTATING_METHODS.has(method) && postMutationDelayMs > 0) {
       await new Promise((r) => setTimeout(r, postMutationDelayMs));
     }

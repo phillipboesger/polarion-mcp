@@ -185,6 +185,7 @@ export async function probePolarionToken(token: string): Promise<TokenProbeResul
     console.error(`[WARN] Polarion token probe GET ${endpoint} failed: ${diagnostic.category}${status}${detail ? ` - ${detail}` : ''}`);
     return { valid: false, diagnostic };
   };
+  // Authentication probing precedes tool calls and cannot carry a project context.
   const get = (path: string) => axios.get(`${API_BASE_URL}${path}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     httpsAgent: httpsAgent(shouldRejectUnauthorized()),

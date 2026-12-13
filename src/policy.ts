@@ -20,6 +20,8 @@ export type PolicyAction = 'allow' | 'requireConfirmation' | 'readOnly' | 'block
 export interface PolicyRule {
   /** Glob for the tool name; unset or empty matches every tool. */
   tool?: string;
+  /** Case-sensitive project glob, enforced at HTTP egress. */
+  project?: string;
   /** What happens to matching calls. */
   action: PolicyAction;
   /** Text returned with a denial; defaults to a description of the rule. */
@@ -32,7 +34,7 @@ export interface PolicyFile {
 }
 
 const ACTIONS: readonly PolicyAction[] = ['allow', 'requireConfirmation', 'readOnly', 'block'];
-const RULE_KEYS: readonly string[] = ['tool', 'action', 'reason'];
+const RULE_KEYS: readonly string[] = ['tool', 'project', 'action', 'reason'];
 
 function parseJson(text: string, origin: string): unknown {
   try {
@@ -45,21 +47,24 @@ function parseJson(text: string, origin: string): unknown {
 function parseRule(entry: unknown, index: number): PolicyRule {
   if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) throw new Error(`MCP_POLICY rule ${index}: each rule must be an object`);
   const source = entry as Record<string, unknown>;
-  if (Object.hasOwn(source, 'project')) throw new Error(`MCP_POLICY rule ${index}: project rules are not supported`);
   for (const key of Object.keys(source)) {
     if (!RULE_KEYS.includes(key)) throw new Error(`MCP_POLICY rule ${index}: unknown key '${key}' (allowed keys: ${RULE_KEYS.join(', ')})`);
   }
   if (!ACTIONS.includes(source.action as PolicyAction)) throw new Error(`MCP_POLICY rule ${index}: action must be one of ${ACTIONS.join(', ')}`);
-  const strings = ['tool', 'reason'] as const;
+  const strings = ['tool', 'project', 'reason'] as const;
   for (const name of strings) {
     if (source[name] !== undefined && typeof source[name] !== 'string') throw new Error(`MCP_POLICY rule ${index}: ${name} must be a string`);
   }
   const tool = source.tool as string | undefined;
   const reason = source.reason as string | undefined;
+  const project = source.project as string | undefined;
+  if (project !== undefined && project.trim() === '') throw new Error(`MCP_POLICY rule ${index}: project must not be an empty string`);
+  if (project !== undefined && source.action === 'requireConfirmation') throw new Error(`MCP_POLICY rule ${index}: requireConfirmation is not supported with project`);
   // Empty strings would silently mean every tool; reject them so the policy says what it does.
   if (tool !== undefined && tool.trim() === '') throw new Error(`MCP_POLICY rule ${index}: tool must not be an empty string`);
   return {
     ...(tool ? { tool } : {}),
+    ...(project ? { project } : {}),
     action: source.action as PolicyAction,
     ...(reason ? { reason } : {}),
   };
@@ -93,9 +98,9 @@ export function parsePolicy(value: string | undefined): PolicyFile {
  * any characters (including none and `.`), `?` matches exactly one. Anchored,
  * so `delete*` matches `deleteWorkItems` but not `patchDeleteWorkItems`.
  */
-export function globToRegExp(pattern: string): RegExp {
+export function globToRegExp(pattern: string, caseSensitive = false): RegExp {
   const source = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[\\s\\S]*').replace(/\?/g, '[\\s\\S]');
-  return new RegExp(`^${source}$`, 'i');
+  return new RegExp(`^${source}$`, caseSensitive ? '' : 'i');
 }
 
 function describeRule(rule: PolicyRule): string {
@@ -121,7 +126,7 @@ export function createPolicyHook(policy: PolicyFile): PolicyHook {
   return {
     beforeCall(input) {
       const wrapper = input.tool === 'search' || input.tool === 'execute';
-      const match = compiled.find(entry => (!wrapper || entry.rule.tool?.toLowerCase() === input.tool.toLowerCase()) && (entry.tool?.test(input.tool) ?? true));
+      const match = compiled.find(entry => !entry.rule.project && (!wrapper || entry.rule.tool?.toLowerCase() === input.tool.toLowerCase()) && (entry.tool?.test(input.tool) ?? true));
       if (match) {
         switch (match.rule.action) {
           case 'requireConfirmation': return { action: 'requireConfirmation', rule: match.rule };
