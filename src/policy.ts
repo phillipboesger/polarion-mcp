@@ -121,7 +121,7 @@ export function createPolicyHook(policy: PolicyFile): PolicyHook {
   return {
     beforeCall(input) {
       const wrapper = input.tool === 'search' || input.tool === 'execute';
-      const match = compiled.find(entry => (!wrapper || entry.rule.tool === input.tool) && (entry.tool?.test(input.tool) ?? true));
+      const match = compiled.find(entry => (!wrapper || entry.rule.tool?.toLowerCase() === input.tool.toLowerCase()) && (entry.tool?.test(input.tool) ?? true));
       if (match) {
         switch (match.rule.action) {
           case 'requireConfirmation': return { action: 'requireConfirmation', rule: match.rule };
@@ -149,7 +149,7 @@ export function composePolicyHook(builtin: PolicyHook, policy: PolicyHook): Poli
       if (decision.action === 'deny') return decision;
       if (decision.action === 'requireConfirmation') {
         const builtinDecision = await builtin.beforeCall(input);
-        return builtinDecision.action === 'allow' ? decision : builtinDecision;
+        return builtinDecision.action === 'deny' ? builtinDecision : decision;
       }
       return builtin.beforeCall(input);
     },

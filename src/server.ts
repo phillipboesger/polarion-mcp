@@ -264,6 +264,8 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
               });
             };
             if (!innerRun) return call();
+            const op = options.codeMode!.ops.find(i => i.name === name);
+            if (op?.readOnly && (await options.extensions.policyHook.beforeCall({ tool: name, args: innerArgs, user: principal, readOnly: true, destructive: false, dryRunCapable: op.dryRunCapable })).action !== 'requireConfirmation') return call();
             const queued = innerRun.queue.then(call);
             innerRun.queue = queued.then(() => undefined, () => undefined);
             return queued;
@@ -272,7 +274,12 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             // Dependencies bypass the name list, but only a composite that may write reaches a write. Read-only
             // deployments and sessions list read-only composites only, so this also enforces their restriction.
             const definition = dependencyTools.get(name);
-            if (definition && (virtual.annotations?.readOnlyHint === true || requestCallerRole.getStore() === 'read') && definition.annotations?.readOnlyHint !== true) return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
+            if (definition && (virtual.annotations?.readOnlyHint === true || requestCallerRole.getStore() === 'read') && definition.annotations?.readOnlyHint !== true) {
+              dependencyDenied = true;
+              const project = auditProjectId(callArgs);
+              await options.extensions.auditSink.record({ timestamp: new Date().toISOString(), correlationId, tool: name, argsHash: hashAuditValue(callArgs), userIdHash: createHash('sha256').update(principal.id).digest('hex'), outcome: 'denied', durationMs: 0, ...(project !== undefined ? { project } : {}), caller: userScope });
+              return { content: [{ type: 'text', text: `Error: Read-only tool filter: ${name}` }], isError: true };
+            }
             if (!definition) return { content: [{ type: 'text', text: `Error: Unknown tool requested: ${name}` }], isError: true };
             // Every dependency call runs the policy with its own name and arguments;
             // anything but allow is denied, so a blocked operation cannot be reached
@@ -367,7 +374,6 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       dryRunCapable: generated?.inputSchema?.properties?.dry_run !== undefined || virtual?.dryRunSafe === true,
     });
     modernExecuteConfirmation = decision.action === 'requireConfirmation';
-    if (decision.action === 'requireConfirmation') approvedRule = decision.rule;
     const suppliedState = options.modernConfirmation?.state;
     if (suppliedState && decision.action !== 'deny') {
       const binding = confirmationBinding(await confirmationCaller(), toolName, args);
@@ -544,6 +550,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
             const previous = beforeMutatingSend;
             beforeMutatingSend = () => { if (expired.aborted) { heldBack = true; throw new Error(SCRIPT_ENDED); } previous?.(); };
           }
+          approvedRule = decision.rule;
           await execute();
           if (heldBack) outcome = 'confirmation-required';
         }

@@ -1,3 +1,4 @@
+import { createServer as createHttpServer } from 'node:http'
 import test from "node:test"
 import assert from "node:assert/strict"
 import type { AddressInfo } from "node:net"
@@ -218,7 +219,10 @@ test('REST policy and audit pipeline denies calls and preserves pagination error
   const { createPolicyHook, parsePolicy } = await import('../src/policy.js')
   for (const action of ['block', 'readOnly']) {
     const events: Array<{ tool: string; outcome: string }> = []
-    const callTool = createToolCaller({ tools: enabledTools, policy: createPolicyHook(parsePolicy(`[{"tool":"deleteProject","action":"${action}"}]`)), extensions: { auditSink: { record: event => { events.push(event) } } } })
+    let requests = 0
+    const upstream = createHttpServer((_req, res) => { requests++; res.end('{}') })
+    await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+    const callTool = createToolCaller({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, tools: enabledTools, policy: createPolicyHook(parsePolicy(`[{"tool":"deleteProject","action":"${action}"}]`)), extensions: { auditSink: { record: event => { events.push(event) } } } })
     const app = createHttpApp({ apiKey: 'key', env: {}, port: 3000, callTool })
     const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve))
     try {
@@ -228,6 +232,8 @@ test('REST policy and audit pipeline denies calls and preserves pagination error
       assert.equal(denied.success, false)
       assert.ok(events.some(e => e.tool === 'deleteProject' && e.outcome === 'denied'))
       assert.equal((await send('getWorkItems', { projectId: 'P', max_items: 0 })).status, 400)
-    } finally { await new Promise<void>(resolve => server.close(() => resolve())) }
+      assert.ok(events.some(e => e.tool === 'getWorkItems' && e.outcome === 'error'))
+      assert.equal(requests, 0)
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); await new Promise<void>(resolve => upstream.close(() => resolve())) }
   }
 })

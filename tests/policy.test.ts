@@ -219,8 +219,8 @@ test('approved composite covers only read dependencies matched by the same rule'
     ['getProject', '[{"tool":"getProject","action":"requireConfirmation"},{"tool":"*","action":"requireConfirmation"}]', false],
   ] as const) {
     const events: Array<{ tool: string; outcome: string }> = []
-    const unregister = registerVirtualTool({ name: 'policy_composite_approval', title: 'Probe', description: 'Probe', inputSchema: { type: 'object' }, toolset: 'composites', handler: (_args, ctx) => ctx.callPolarionTool(dependency, { projectId: 'X' }) })
-    const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, policy: createPolicyHook(parsePolicy(rules)), extensions: { auditSink: { record: event => { events.push(event) } } } })
+    const unregister = registerVirtualTool({ name: 'policy_composite_approval', title: 'Probe', description: 'Probe', inputSchema: { type: 'object' }, annotations: { destructiveHint: true }, toolset: 'composites', handler: (_args, ctx) => ctx.callPolarionTool(dependency, { projectId: 'X' }) })
+    const server = createPolarionServer({ confirmDestructive: true, apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, policy: createPolicyHook(parsePolicy(rules)), extensions: { auditSink: { record: event => { events.push(event) } } } })
     const [a, b] = InMemoryTransport.createLinkedPair(); const client = new Client({ name: 'policy-test', version: '1' })
     try {
       await server.connect(b); await client.connect(a)
@@ -233,4 +233,33 @@ test('approved composite covers only read dependencies matched by the same rule'
   }
   if (oldToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = oldToken
   await new Promise<void>(resolve => upstream.close(() => resolve()))
+})
+
+
+test('wrapper rule names are case insensitive', async () => {
+  for (const name of ['execute', 'search']) {
+    const hook = createPolicyHook(parsePolicy(JSON.stringify([{ tool: name.toUpperCase(), action: 'block' }])))
+    assert.equal((await hook.beforeCall(hookCall(name))).action, 'deny')
+  }
+})
+
+test('a dry-run composite does not inherit an unapproved rule', async () => {
+  let requests = 0
+  const upstream = createServer((_req, res) => { requests++; res.end('{}') })
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const oldToken = process.env.BEARER_TOKEN; process.env.BEARER_TOKEN = 'test-token'
+  const unregister = registerVirtualTool({ name: 'policy_preview_probe', title: 'Probe', description: 'Probe', inputSchema: { type: 'object' }, dryRunSafe: true, toolset: 'composites', handler: (_args, ctx) => ctx.callPolarionTool('getProject', { projectId: 'X' }) })
+  const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, policy: createPolicyHook(parsePolicy('[{"tool":"*","action":"requireConfirmation"}]')) })
+  const [a, b] = InMemoryTransport.createLinkedPair(); const client = new Client({ name: 'policy-test', version: '1' })
+  try { await server.connect(b); await client.connect(a); const result = await client.callTool({ name: 'policy_preview_probe', arguments: { dry_run: true } }); assert.equal(result.isError, true); assert.equal(requests, 0) }
+  finally { unregister(); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve())); if (oldToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = oldToken }
+})
+
+test('read-only composite filter audits a refused write dependency', async () => {
+  const events: Array<{ tool: string; outcome: string }> = []
+  const unregister = registerVirtualTool({ name: 'policy_filter_probe', title: 'Probe', description: 'Probe', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true }, toolset: 'composites', handler: (_args, ctx) => ctx.callPolarionTool('deleteProject', { projectId: 'X' }) })
+  const server = createPolarionServer({ extensions: { auditSink: { record: event => { events.push(event) } } } })
+  const [a, b] = InMemoryTransport.createLinkedPair(); const client = new Client({ name: 'policy-test', version: '1' })
+  try { await server.connect(b); await client.connect(a); const result = await client.callTool({ name: 'policy_filter_probe', arguments: {} }); assert.equal(result.isError, true); assert.ok(events.some(e => e.tool === 'deleteProject' && e.outcome === 'denied')) }
+  finally { unregister(); await client.close(); await server.close() }
 })

@@ -623,3 +623,25 @@ test('MCP HTTP policy blocks tools and project resources before upstream and aud
     assert.ok(events.some(e => e.tool === 'getProject' && e.outcome === 'denied'));
   } finally { await client.close(); await server.close(); }
 });
+
+
+test('unconfirmed reads execute in parallel with confirmation enabled', async () => {
+  let inFlight = 0; let maxInFlight = 0
+  let release!: () => void
+  const barrier = new Promise<void>(resolve => { release = resolve })
+  const timer = setTimeout(() => release(), 3000)
+  const upstream = createServer((_req, res) => {
+    inFlight++; maxInFlight = Math.max(maxInFlight, inFlight)
+    if (inFlight === 5) release()
+    void barrier.then(() => { inFlight--; res.setHeader('content-type', 'application/json'); res.end('{"data":{}}') })
+  })
+  upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening')
+  const server = await app(undefined, { apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, confirmDestructive: true })
+  const client = new Client({ name: 'parallel-unconfirmed-reads', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' } })
+  client.setRequestHandler('elicitation/create', async () => ({ action: 'accept', content: { confirm: true } }))
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }))
+    const result = await client.callTool({ name: 'execute', arguments: { code: "return await Promise.all(['a','b','c','d','e'].map(projectId=>polarion.getProject({projectId})));" } })
+    assert.equal(result.isError, undefined, JSON.stringify(result)); assert.equal(maxInFlight, 5)
+  } finally { clearTimeout(timer); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
+})

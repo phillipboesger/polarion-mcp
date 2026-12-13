@@ -243,7 +243,12 @@ export function createRestToolsRouter(options: RestToolsOptions): express.Router
         });
       }
 
-      validatePagination(toolDefinition, toolArgs);
+      try {
+        validatePagination(toolDefinition, toolArgs);
+      } catch (error) {
+        if (error instanceof PaginationArgumentError && options.callTool) await options.callTool(toolName, toolArgs);
+        throw error;
+      }
 
       // Execute the tool
       // A client that disconnects before the answer is written cancels the pagination loop.
