@@ -14,3 +14,19 @@ test('project-scoped work item writes authorize body resource IDs', () => {
     assert.doesNotThrow(() => check('A/WI-1'))
   } finally { setProjectPolicy(undefined) }
 })
+
+test('additional resource identifiers authorize every project segment', () => {
+  setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"}]'))
+  try {
+    const context = { tool: 'patchWorkItems', apiBaseUrl: base, body: undefined, dryRun: false }
+    const check = (type: string, id: string) => checkProjectEgress({ url: `${base}/projects/A/workitems`, method: 'PATCH', data: { data: { type, id } } }, context)
+    for (const [type, id] of [
+      ['document_comments', 'B/space/doc/comment'],
+      ['testrun_attachments', 'B/run/file'],
+      ['testrecord_attachments', 'A/run/B/case/0/file'],
+      ['teststep_results', 'A/run/B/case/0/1'],
+      ['externallylinkedworkitems', 'A/item/role/host/B/item'],
+    ]) assert.throws(() => check(type, id))
+    assert.doesNotThrow(() => check('document_comments', 'A/space/doc/comment'))
+  } finally { setProjectPolicy(undefined) }
+})

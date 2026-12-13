@@ -2,6 +2,7 @@
 import type { AxiosRequestConfig } from 'axios';
 import { globToRegExp, type PolicyFile } from './policy.js';
 import { toolDefinitionMap } from './tools.js';
+import { resourceProjects } from './project-scope-fields.js';
 
 export interface EgressContext {
   tool: string;
@@ -26,10 +27,6 @@ export function projectPolicyInstalled(): boolean { return projectRules !== unde
 
 const projectParams = new Set(['projectId', 'testCaseProjectId', 'targetProjectId']);
 const templates = [...toolDefinitionMap.values()].map(def => def.pathTemplate.split('/').slice(1));
-const resourceProjects: Record<string, number[]> = {
-  workitems: [0], linkedworkitems: [0, 3], testrecords: [0, 2],
-  documents: [0], plans: [0], users: [], enumerations: [], projects: [0],
-};
 const bodyKeys = new Set(['data', 'type', 'id', 'attributes', 'relationships', 'links', 'meta', 'revision']);
 const globalReads = /^\/(?:metadata|user|users(?:\/.*)?|enumerations(?:\/.*)?|customfields(?:\/.*)?|actions\/getFieldsMetadata|roles|usergroups|projecttemplates)$/;
 
