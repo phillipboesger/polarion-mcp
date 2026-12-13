@@ -17,7 +17,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import express, { type Request, type RequestHandler, type Response } from 'express';
 import { executeApiTool } from './executor.js';
-import { executeTool as executeToolWithPagination, PaginationArgumentError } from './tool-execution.js';
+import { executeTool as executeToolWithPagination, PaginationArgumentError, validatePagination } from './tool-execution.js';
 import { toolDefinitionMap, securitySchemes } from './tools.js';
 import { enabledTools } from './tool-filter.js';
 import { logSafe, redact, sanitizeInputSchema } from './utils.js';
@@ -242,6 +242,8 @@ export function createRestToolsRouter(options: RestToolsOptions): express.Router
           availableTools: `/api/tools`
         });
       }
+
+      validatePagination(toolDefinition, toolArgs);
 
       // Execute the tool
       // A client that disconnects before the answer is written cancels the pagination loop.

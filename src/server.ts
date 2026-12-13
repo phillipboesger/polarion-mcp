@@ -214,12 +214,6 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       return callToolPipeline(target, (args.arguments ?? {}) as Record<string, unknown>, options);
     }
   }
-  if (options.codeMode && !options.virtualTools.some(tool => tool.name === toolName)) {
-    const unknown: CallToolResult = { content: [{ type: 'text', text: `Error: Unknown tool requested: ${toolName}. Code Mode exposes only search and execute.` }], isError: true };
-    const stranded = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, tokenScope(getBearerToken()));
-    if (stranded) await stopPendingRun(stranded, unknown);
-    return unknown;
-  }
   const started = Date.now();
   const correlationId = options.correlationId ?? randomUUID();
   const virtual = options.virtualTools.find(tool => tool.name === toolName);
@@ -239,6 +233,8 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
   })();
     let beforeMutatingSend: (() => void) | undefined;
     let modernExecuteConfirmation = false;
+    let approvedRule: object | undefined;
+    let dependencyDenied = false;
     // Resolved once per call, so an approval is checked against the same instance the call is sent to.
     let instance: Promise<{ apiBaseUrl: string }> | undefined;
     const resolveInstance = () => instance ??= Promise.resolve(options.extensions.instanceResolver.resolve(principal));
@@ -267,8 +263,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
                 modernConfirmation: options.modernConfirmation ? { store: options.modernConfirmation.store, inner: true } : undefined,
               });
             };
-            const op = options.codeMode!.ops.find(item => item.name === name);
-            if (!innerRun || op?.readOnly) return call();
+            if (!innerRun) return call();
             const queued = innerRun.queue.then(call);
             innerRun.queue = queued.then(() => undefined, () => undefined);
             return queued;
@@ -288,8 +283,13 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
               destructive: requiresConfirmation(name, definition.annotations),
               dryRunCapable: definition.inputSchema?.properties?.dry_run !== undefined,
             });
-            if (dependencyDecision.action === 'deny') return { content: [{ type: 'text', text: dependencyDecision.reason }], isError: true };
-            if (dependencyDecision.action === 'requireConfirmation') return { content: [{ type: 'text', text: `Error: ${name} requires confirmation by MCP_POLICY, which cannot be granted inside a composite call, so it was not sent. Write the rule for the composite instead.` }], isError: true };
+            if (dependencyDecision.action === 'deny' || (dependencyDecision.action === 'requireConfirmation' && !(definition.annotations?.readOnlyHint === true && approvedRule !== undefined && dependencyDecision.rule === approvedRule))) {
+              dependencyDenied = true;
+              const project = auditProjectId(callArgs);
+              await options.extensions.auditSink.record({ timestamp: new Date().toISOString(), correlationId, tool: name, argsHash: hashAuditValue(callArgs), userIdHash: createHash('sha256').update(principal.id).digest('hex'), outcome: 'denied', durationMs: 0, ...(project !== undefined ? { project } : {}), caller: userScope });
+              const reason = dependencyDecision.action === 'deny' ? dependencyDecision.reason : `Error: ${name} requires confirmation by MCP_POLICY, which cannot be granted inside a composite call, so it was not sent. Write the rule for the composite instead.`;
+              return { content: [{ type: 'text', text: reason }], isError: true };
+            }
             return executeToolWithPagination(name, definition, callArgs, securitySchemes, executeApiTool, {
               apiBaseUrl: resolved.apiBaseUrl, maxResponseChars: options.maxResponseChars, signal: options.signal, beforeMutatingSend, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits,
               beforeNextPage: () => {
@@ -315,7 +315,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
           outcome = 'confirmation-required';
           return;
         }
-        outcome = result.isError ? 'error' : 'success';
+        outcome = dependencyDenied ? 'denied' : result.isError ? 'error' : 'success';
       } else if (generated) {
         const resolved = await resolveInstance();
         result = await executeToolWithPagination(toolName, generated, callArgs, securitySchemes, executeApiTool, {
@@ -333,6 +333,11 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       }
     };
   try {
+    if (options.codeMode && !options.virtualTools.some(tool => tool.name === toolName)) {
+      result = { content: [{ type: 'text', text: `Error: Unknown tool requested: ${toolName}. Code Mode exposes only search and execute.` }], isError: true };
+      outcome = 'denied';
+      return result;
+    }
     const pendingRun = matchingPendingRun(options.modernConfirmation?.store, options.modernConfirmation?.state, userScope);
     if (pendingRun) {
       const refusal = pendingRun.catalogKey !== options.catalogKey ? 'The tool restrictions differ from those used to start the paused script.'
@@ -362,6 +367,7 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
       dryRunCapable: generated?.inputSchema?.properties?.dry_run !== undefined || virtual?.dryRunSafe === true,
     });
     modernExecuteConfirmation = decision.action === 'requireConfirmation';
+    if (decision.action === 'requireConfirmation') approvedRule = decision.rule;
     const suppliedState = options.modernConfirmation?.state;
     if (suppliedState && decision.action !== 'deny') {
       const binding = confirmationBinding(await confirmationCaller(), toolName, args);

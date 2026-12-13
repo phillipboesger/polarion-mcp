@@ -120,10 +120,11 @@ export function createPolicyHook(policy: PolicyFile): PolicyHook {
   }));
   return {
     beforeCall(input) {
-      const match = compiled.find(entry => entry.tool?.test(input.tool) ?? true);
+      const wrapper = input.tool === 'search' || input.tool === 'execute';
+      const match = compiled.find(entry => (!wrapper || entry.rule.tool === input.tool) && (entry.tool?.test(input.tool) ?? true));
       if (match) {
         switch (match.rule.action) {
-          case 'requireConfirmation': return { action: 'requireConfirmation' };
+          case 'requireConfirmation': return { action: 'requireConfirmation', rule: match.rule };
           case 'block': return { action: 'deny', reason: match.rule.reason ?? `Blocked by MCP_POLICY: ${describeRule(match.rule)}` };
           case 'readOnly':
             if (input.readOnly || isDryRunPreview(input)) return { action: 'allow' };
@@ -148,7 +149,7 @@ export function composePolicyHook(builtin: PolicyHook, policy: PolicyHook): Poli
       if (decision.action === 'deny') return decision;
       if (decision.action === 'requireConfirmation') {
         const builtinDecision = await builtin.beforeCall(input);
-        return builtinDecision.action === 'deny' ? builtinDecision : { action: 'requireConfirmation' };
+        return builtinDecision.action === 'allow' ? decision : builtinDecision;
       }
       return builtin.beforeCall(input);
     },

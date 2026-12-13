@@ -5,7 +5,7 @@ export interface Principal {
   [key: string]: unknown;
 }
 
-export type PolicyDecision = { action: 'allow' } | { action: 'deny'; reason: string } | { action: 'requireConfirmation' };
+export type PolicyDecision = { action: 'allow' } | { action: 'deny'; reason: string } | { action: 'requireConfirmation'; rule?: object };
 
 export interface PolicyHook {
   beforeCall(input: { tool: string; args: Record<string, unknown>; user: Principal; readOnly: boolean; destructive: boolean; /** True when the called tool accepts `dry_run`, so a `readOnly` rule may trust a `dry_run: true` preview. */ dryRunCapable?: boolean }): Promise<PolicyDecision> | PolicyDecision;
@@ -65,28 +65,14 @@ const PROJECT_ARG_KEYS = ['project', 'projectId', 'project_id'] as const;
 const PROJECT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 
 
-/**
- * Derives the Polarion project id from tool arguments when one of the common
- * argument keys carries it as a string or number. Returns undefined otherwise;
- * the value is audit metadata, never a request or response body.
- */
-export function deriveProjectId(args: Record<string, unknown>): string | undefined {
+/** Returns a safe project identifier for audit metadata. */
+export function auditProjectId(args: Record<string, unknown>): string | undefined {
   for (const key of PROJECT_ARG_KEYS) {
     const value = args[key];
     if (typeof value === 'string' || typeof value === 'number') {
-      const text = String(value).trim();
-      if (text.length > 0 && text.length <= 200) return text;
+      const project = String(value).trim();
+      if (project.length > 0) return PROJECT_ID.test(project) ? project : undefined;
     }
   }
   return undefined;
-}
-
-/**
- * The project an audit event records: the derived project id, but only when it
- * looks like a Polarion project id (letters, digits, underscore, hyphen, at most
- * 100 characters). Anything else is left out rather than recorded as metadata.
- */
-export function auditProjectId(args: Record<string, unknown>): string | undefined {
-  const project = deriveProjectId(args);
-  return project !== undefined && PROJECT_ID.test(project) ? project : undefined;
 }

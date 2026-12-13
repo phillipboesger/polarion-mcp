@@ -42,6 +42,18 @@ function paginatedList(definition: McpToolDefinition): boolean {
     && Boolean(properties?.data?.items && properties?.links?.properties?.next && properties?.meta?.properties?.totalCount);
 }
 
+/** Validate pagination controls independently of the transport. */
+export function validatePagination(definition: McpToolDefinition, args: Record<string, unknown>): void {
+  const maxItems = args.max_items;
+  if (maxItems === undefined || !paginatedList(definition)) return;
+  if (!Number.isInteger(maxItems) || (maxItems as number) < 1 || (maxItems as number) > MAX_AUTO_ITEMS) {
+    throw new PaginationArgumentError(`max_items must be an integer from 1 to ${MAX_AUTO_ITEMS}`);
+  }
+  if (definition.inputSchema?.properties?.['page[size]'] && Number(args.page_size_) > MAX_AUTO_PAGE_SIZE) {
+    throw new PaginationArgumentError(`page_size_ must be at most ${MAX_AUTO_PAGE_SIZE} when max_items is set (Polarion's per-request limit).`);
+  }
+}
+
 /** Execute one API tool call, optionally collecting its generated list pages. */
 export async function executeTool(
   name: string,
@@ -56,22 +68,16 @@ export async function executeTool(
   const sendOpts: SendWithRetryOpts | undefined = signal || beforeMutatingSend
     ? { ...(signal ? { signal } : {}), ...(beforeMutatingSend ? { beforeMutatingSend } : {}) }
     : undefined;
+  validatePagination(definition, args);
   const maxItems = args.max_items;
   if (maxItems === undefined || !paginatedList(definition)) {
     return executor(name, definition, args, securitySchemes, sendOpts, options.maxResponseChars, options.apiBaseUrl, options.verifyWrites, options.writeLimits);
-  }
-  if (!Number.isInteger(maxItems) || (maxItems as number) < 1 || (maxItems as number) > MAX_AUTO_ITEMS) {
-    throw new PaginationArgumentError(`max_items must be an integer from 1 to ${MAX_AUTO_ITEMS}`);
   }
   const firstArgs = { ...args };
   delete firstArgs.max_items;
   const pageSizeKey = definition.inputSchema?.properties?.['page[size]'] ? 'page_size_' : undefined;
   if (pageSizeKey) {
     const suppliedSize = Number(firstArgs[pageSizeKey]);
-    // Clamping a larger size would silently shift the page window the caller asked for.
-    if (suppliedSize > MAX_AUTO_PAGE_SIZE) {
-      throw new PaginationArgumentError(`page_size_ must be at most ${MAX_AUTO_PAGE_SIZE} when max_items is set (Polarion's per-request limit).`);
-    }
     const requested = Number.isInteger(suppliedSize) && suppliedSize > 0 ? suppliedSize : maxItems as number;
     firstArgs[pageSizeKey] = Math.min(requested, maxItems as number, MAX_AUTO_PAGE_SIZE);
   }

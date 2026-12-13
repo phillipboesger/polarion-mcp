@@ -205,3 +205,32 @@ test('outer confirmation cannot authorize an unapproved dependency', async () =>
     assert.equal(requests, 0)
   } finally { unregister(); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve())) }
 })
+
+test('approved composite covers only read dependencies matched by the same rule', async () => {
+  let requests = 0
+  const upstream = createServer((_req, res) => { requests++; res.setHeader('content-type', 'application/json'); res.end('{"data":{}}') })
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const oldToken = process.env.BEARER_TOKEN
+  process.env.BEARER_TOKEN = 'test-token'
+  for (const [dependency, rules, allowed] of [
+    ['getProject', '[{"tool":"*","action":"requireConfirmation"}]', true],
+    ['deleteProject', '[{"tool":"*","action":"requireConfirmation"}]', false],
+    ['getProject', '[{"tool":"getProject","action":"block"},{"tool":"*","action":"requireConfirmation"}]', false],
+    ['getProject', '[{"tool":"getProject","action":"requireConfirmation"},{"tool":"*","action":"requireConfirmation"}]', false],
+  ] as const) {
+    const events: Array<{ tool: string; outcome: string }> = []
+    const unregister = registerVirtualTool({ name: 'policy_composite_approval', title: 'Probe', description: 'Probe', inputSchema: { type: 'object' }, toolset: 'composites', handler: (_args, ctx) => ctx.callPolarionTool(dependency, { projectId: 'X' }) })
+    const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, policy: createPolicyHook(parsePolicy(rules)), extensions: { auditSink: { record: event => { events.push(event) } } } })
+    const [a, b] = InMemoryTransport.createLinkedPair(); const client = new Client({ name: 'policy-test', version: '1' })
+    try {
+      await server.connect(b); await client.connect(a)
+      const before = requests
+      const result = await client.callTool({ name: 'policy_composite_approval', arguments: { confirm: true } })
+      assert.equal(!result.isError, allowed, JSON.stringify(result))
+      assert.equal(requests - before, allowed ? 1 : 0)
+      if (!allowed) assert.ok(events.some(e => e.tool === dependency && e.outcome === 'denied'))
+    } finally { unregister(); await client.close(); await server.close() }
+  }
+  if (oldToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = oldToken
+  await new Promise<void>(resolve => upstream.close(() => resolve()))
+})

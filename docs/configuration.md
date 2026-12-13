@@ -71,7 +71,7 @@ After a change, read the startup log: warnings start with `[WARN]`, and `Tool fi
 
 - Tool names are case-insensitive globs: `*` matches any characters and `?` matches exactly one. Omitted `tool` matches every tool; an empty value is invalid.
 - Rules apply in order, and the first match wins. A call no rule matches is allowed. End a policy with `{"tool": "*", "action": "block"}` to deny unmatched calls.
-- Code Mode evaluates rules on the wrapper and each inner operation. Composite dependencies are evaluated individually; a dependency requiring confirmation cannot run inside a composite. A `dry_run` flag counts only when the tool supports it.
+- Code Mode applies rules naming `search` or `execute` exactly to those wrappers; other rules apply to inner operations. Composite dependencies are evaluated individually. An approved composite also approves read-only dependencies matched by the same confirmation rule; other dependencies requiring confirmation are refused. A `dry_run` flag counts only when the tool supports it.
 - An invalid policy stops startup with an error naming `MCP_POLICY`.
 - The policy can only narrow. Operations removed by `MCP_TOOLS`, `MCP_READ_ONLY` or `X-MCP-Readonly` are not callable at all, so no rule can bring them back, and a policy `allow` never lifts a confirmation required by `MCP_CONFIRM_DESTRUCTIVE`.
 

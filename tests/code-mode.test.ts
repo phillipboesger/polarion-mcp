@@ -286,3 +286,15 @@ test('Code Mode checks policy on each inner operation', async () => {
     assert.equal(seen.length, 0)
   })
 })
+
+test('catch-all policies apply to inner operations, not Code Mode wrappers', async () => {
+  for (const rules of ['[{"action":"readOnly"}]', '[{"tool":"get*","action":"allow"},{"tool":"*","action":"block"}]']) {
+    await withCodeMode({ policy: createPolicyHook(parsePolicy(rules)) }, async (client, seen) => {
+      assert.equal((await run(client, 'return await polarion.getProjects({})')).isError, undefined)
+      assert.equal(seen.length, 1)
+      const denied = await run(client, "return await polarion.deleteProject({projectId:'P'})")
+      assert.match(text(denied), /Blocked by MCP_POLICY/)
+      assert.equal(seen.length, 1)
+    })
+  }
+})
