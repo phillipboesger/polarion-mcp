@@ -56,7 +56,6 @@ export const requiredEntryFields: Record<string, string[]> = {
 
 /** Attribute names that look project-bearing but name a resource type. */
 export const allowedAttributes: Record<string, string[]> = {
-  postProjectCustomFields: ['targetType'],
   postProjectEnumeration: ['targetType'],
 };
 
