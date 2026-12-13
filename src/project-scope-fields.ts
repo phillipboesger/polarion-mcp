@@ -56,7 +56,7 @@ export const requiredEntryFields: Record<string, string[]> = {
 
 /** Relationships that only point at a resource; every other relationship needs write access. */
 export const readOnlyRelationships = new Set([
-  'linkedWorkItems', 'testCase', 'defect', 'summaryDefect', 'template', 'document', 'sourceDocument',
+  'linkedWorkItems', 'testCase', 'template', 'document', 'sourceDocument',
 ]);
 
 /** Attribute names that look project-bearing but name a resource type. */

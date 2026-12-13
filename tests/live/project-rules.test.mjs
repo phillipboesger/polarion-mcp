@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROJECT, PROJECT_2, call, connectStdio, json } from "./helpers.mjs";
 
-test("project rules constrain live requests", { skip: !PROJECT_2 && "Set LIVE_PROJECT_2 to a second project" }, async (t) => {
+test("project rules constrain live requests", async (t) => {
   assert.notEqual(PROJECT, PROJECT_2);
   const policy = JSON.stringify([{ project: PROJECT, action: "allow" }]);
   const client = await connectStdio({ MCP_POLICY: policy });
