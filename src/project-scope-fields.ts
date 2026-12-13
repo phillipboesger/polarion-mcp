@@ -11,3 +11,59 @@ export const resourceProjects: Record<string, number[]> = {
   workitem_attachments: [0], workitem_comments: [0], teststeps: [0],
   workrecords: [0], externallylinkedworkitems: [0, 4],
 };
+
+/**
+ * How a bare body value is authorized:
+ * targetProject/targetDocument/part/workItem need write access (unqualified values take the URL project),
+ * sourceDocument needs read access, text/flag carry no project. Plural kinds are lists.
+ */
+export type BodyFieldKind =
+  | 'targetProject' | 'sourceDocument' | 'targetDocument' | 'part' | 'workItem'
+  | 'parts' | 'workItems' | 'texts' | 'text' | 'flag' | 'entries';
+
+const branchTarget: Record<string, BodyFieldKind> = {
+  targetProjectId: 'targetProject', targetSpaceId: 'text', targetDocumentName: 'text',
+};
+
+const bulkBranchEntry: Record<string, BodyFieldKind> = {
+  ...branchTarget, sourceDocument: 'sourceDocument', sourceRevision: 'text', targetDocumentTitle: 'text',
+  initializedFields: 'texts', copyWorkflowStatusAndSignatures: 'flag', overwriteWorkItems: 'flag', updateTitleHeading: 'flag',
+};
+
+/** Write tools whose JSON body is not a JSON:API document, by field path. Unlisted fields are refused. */
+export const bodyFields: Record<string, Record<string, BodyFieldKind>> = {
+  copyDocument: { ...branchTarget, linkOriginalItemsWithRole: 'text', removeOutgoingLinks: 'flag' },
+  // `query` is left out on purpose: its reach cannot be determined.
+  branchDocument: { ...branchTarget, copyWorkflowStatusAndSignatures: 'flag' },
+  branchDocuments: {
+    documentConfigurations: 'entries',
+    ...Object.fromEntries(Object.entries(bulkBranchEntry).map(([key, kind]) => [`documentConfigurations[].${key}`, kind])),
+  },
+  reuseCollection: { targetProjectId: 'targetProject', targetCollectionName: 'text' },
+  moveToDocument: { targetDocument: 'targetDocument', nextPart: 'part', previousPart: 'part' },
+  moveWorkItemsToDocument: {
+    targetDocument: 'targetDocument', workItemGroups: 'entries', 'workItemGroups[].nextPart': 'part',
+    'workItemGroups[].previousPart': 'part', 'workItemGroups[].workItemIds': 'workItems',
+  },
+  moveDocumentParts: { after: 'part', before: 'part', parent: 'part' },
+  overwriteDocumentParts: { partIds: 'parts' },
+};
+
+/** Fields every list entry must carry, because there is no URL project to fall back to. */
+export const requiredEntryFields: Record<string, string[]> = {
+  branchDocuments: ['sourceDocument', 'targetProjectId'],
+};
+
+/** Attribute names that look project-bearing but name a resource type. */
+export const allowedAttributes: Record<string, string[]> = {
+  postProjectCustomFields: ['targetType'],
+  postProjectEnumeration: ['targetType'],
+};
+
+/**
+ * Never permitted under project rules: the affected project is not in the request.
+ * Merging reads or writes the master document, which may live in any project.
+ */
+export const refusedTools = new Set([
+  'executeJob', 'generateCompletion', 'setLicense', 'mergeDocumentFromMaster', 'mergeDocumentToMaster',
+]);

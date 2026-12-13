@@ -2,7 +2,7 @@
 import type { AxiosRequestConfig } from 'axios';
 import { globToRegExp, type PolicyFile } from './policy.js';
 import { toolDefinitionMap } from './tools.js';
-import { resourceProjects } from './project-scope-fields.js';
+import { allowedAttributes, bodyFields, refusedTools, requiredEntryFields, resourceProjects, type BodyFieldKind } from './project-scope-fields.js';
 
 export interface EgressContext {
   tool: string;
@@ -60,7 +60,10 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
     }
   }
   const method = String(config.method ?? 'get').toLowerCase();
-  if (!projects.size) {
+  if (method !== 'get' && refusedTools.has(context.tool)) return deny('unsupported operation');
+  // The one global write whose projects are all named in the body.
+  const bodyScoped = context.tool === 'branchDocuments' && method === 'post' && path === '/all/documents/actions/branch' && config.data !== undefined;
+  if (!projects.size && !bodyScoped) {
     if (method !== 'get' || !globalReads.test(path)) return deny('global route is not permitted');
     return;
   }
@@ -69,17 +72,60 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
     if (!rule || rule.action === 'block' || (rule.action === 'readOnly' && method !== 'get' && !(preflight && context.dryRun))) return deny(rule?.reason ?? `project '${project}' is not permitted for ${context.tool}`);
   }
   if (method === 'get' || config.data === undefined) return;
-  if (['executeJob', 'generateCompletion', 'setLicense'].includes(context.tool)) return deny('unsupported operation');
   const body = config.data as unknown;
   const plain = (value: unknown): value is Record<string, unknown> =>
     value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
-  if (!plain(body) || !Object.hasOwn(body, 'data')) return deny('unsupported request body');
+  if (!plain(body)) return deny('unsupported request body');
   const urlProject = segments[0] === 'projects' ? decodeURIComponent(segments[1]) : undefined;
   const authorize = (project: string, write: boolean): void => {
     if (!project || /[\\/?#%]/.test(project) || project === '.' || project === '..') return deny('unsafe body project');
     const rule = projectRules!.find(entry => entry.project.test(project) && (!entry.tool || entry.tool.test(context.tool)));
     if (!rule || rule.action === 'block' || (write && rule.action === 'readOnly' && !(preflight && context.dryRun))) return deny('body project is not permitted');
   };
+  // A qualified reference has `length` segments, project first; a bare one stays in the URL project.
+  const reference = (value: unknown, length: number, write: boolean, bare: boolean): void => {
+    if (typeof value !== 'string') return deny('invalid body reference');
+    const parts = value.split('/');
+    if (parts.some(part => !part)) return deny('invalid body reference');
+    if (parts.length === length) return authorize(parts[0], write);
+    if (!bare || parts.length !== 1 || !urlProject) return deny('unqualified body reference');
+    authorize(urlProject, write);
+  };
+  const list = (value: unknown, check: (item: unknown) => void): void => {
+    if (!Array.isArray(value)) return deny('invalid body field');
+    value.forEach(check);
+  };
+  const text = (value: unknown): void => { if (typeof value !== 'string') return deny('invalid body field'); };
+  const fields = (table: Record<string, BodyFieldKind>, value: unknown, prefix: string): void => {
+    if (!plain(value)) return deny('unsupported request body');
+    if (prefix && requiredEntryFields[context.tool]?.some(key => !Object.hasOwn(value, key))) return deny('missing body project');
+    for (const [key, child] of Object.entries(value)) {
+      const field = prefix + key;
+      switch (Object.hasOwn(table, field) ? table[field] : undefined) {
+        case 'targetProject': if (typeof child !== 'string') return deny('invalid body field'); authorize(child, true); break;
+        case 'sourceDocument': reference(child, 3, false, false); break;
+        case 'targetDocument': reference(child, 3, true, true); break;
+        case 'part': reference(child, 4, true, true); break;
+        case 'parts': list(child, item => reference(item, 4, true, true)); break;
+        case 'workItem': reference(child, 2, true, true); break;
+        case 'workItems': list(child, item => reference(item, 2, true, true)); break;
+        case 'text': text(child); break;
+        case 'texts': list(child, text); break;
+        case 'flag': if (typeof child !== 'boolean') return deny('invalid body field'); break;
+        case 'entries':
+          if (!Array.isArray(child) || !child.length) return deny('invalid body field');
+          child.forEach(item => fields(table, item, `${field}[].`));
+          break;
+        default: return deny('unsupported request body key');
+      }
+    }
+  };
+  if (Object.hasOwn(bodyFields, context.tool)) {
+    // Without a URL project the list is the only thing that names one.
+    if (bodyScoped && !Object.hasOwn(body, 'documentConfigurations')) return deny('missing body project');
+    return fields(bodyFields[context.tool], body, '');
+  }
+  if (!Object.hasOwn(body, 'data')) return deny('unsupported request body');
   const visit = (value: unknown, attributes: boolean, relationship: string | undefined, topData: boolean): void => {
     if (Array.isArray(value)) { for (const item of value) visit(item, attributes, relationship, topData); return; }
     if (value === null || typeof value !== 'object') return;
@@ -87,7 +133,8 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
     if (attributes) {
       if (typeof value.type === 'string' && typeof value.id === 'string') return deny('resource reference in attributes');
       for (const [key, child] of Object.entries(value)) {
-        if (/project|query|path|source|target/i.test(key)) return deny('unsupported attribute');
+        const allowed = typeof child === 'string' && !!allowedAttributes[context.tool]?.includes(key);
+        if (!allowed && /project|query|path|source|target/i.test(key)) return deny('unsupported attribute');
         visit(child, true, relationship, false);
       }
       return;
