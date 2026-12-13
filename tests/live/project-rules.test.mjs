@@ -20,7 +20,8 @@ test("project rules constrain live requests", { skip: !PROJECT_2 && "Set LIVE_PR
   await refused(client, "getWorkItems", { projectId: PROJECT, query: "SQL: SELECT * FROM WORKITEM" });
   await refused(client, "getAllWorkItems", {});
   await refused(client, "getWorkItem", { projectId: PROJECT_2, workItemId: "WI-1" });
-  await refused(codeClient, "execute", { code: `return await polarion.getWorkItem(${JSON.stringify({ projectId: PROJECT_2, workItemId: "WI-1" })})` });
+  const codeResult = await call(codeClient, "execute", { code: `return await polarion.getWorkItem(${JSON.stringify({ projectId: PROJECT_2, workItemId: "WI-1" })})` });
+  assert.match(codeResult.text, /MCP_POLICY project scope/);
   await refused(client, "search_work_items", {});
   const write = { projectId: PROJECT_2, requestBody: { data: [{ type: "workitems", attributes: { type: "task", title: "Project policy test" } }] } };
   await refused(readOnly, "postWorkItems", write);
