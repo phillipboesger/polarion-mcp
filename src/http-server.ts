@@ -37,7 +37,6 @@ import { parseMaxResponseChars } from './executor.js';
 import { writeLimitsFromEnv } from './write-verification.js';
 import { parseAuditLogPath, createFileAuditSink } from './audit-file.js';
 import { createPolicyHook, parsePolicy } from './policy.js';
-import { setProjectPolicy } from './project-scope.js';
 import { createToolCaller } from './server.js';
 
 export interface HttpAppOptions {
@@ -189,7 +188,6 @@ for (const warning of toolFilterWarnings(listVirtualTools(), undefined, [])) con
 // Startup configuration: environment is read here, the app receives options.
 const auditLogPath = parseAuditLogPath(env.MCP_AUDIT_LOG);
 const policyFile = parsePolicy(env.MCP_POLICY);
-setProjectPolicy(policyFile);
 // The REST wrapper runs tools through the shared pipeline (policy, audit,
 // confirmation) whenever MCP_POLICY or MCP_AUDIT_LOG is configured, so both
 // variables apply to this entry point exactly as to stdio and the MCP HTTP

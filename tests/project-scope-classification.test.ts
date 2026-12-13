@@ -36,6 +36,7 @@ test('additional resource identifiers authorize every project segment', () => {
 
 /** Body strings of project-route write tools that are deliberately refused. An empty path is the whole body. */
 const refusedFields = new Set([
+  'postProjectIcons:',
   'branchDocument:query',
   'branchDocuments:documentConfigurations[].query',
   'postTestRuns:data[].attributes.query',

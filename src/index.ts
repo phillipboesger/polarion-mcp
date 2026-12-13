@@ -24,7 +24,6 @@ import { parseProfile } from './profile.js';
 import { toolFilterWarnings } from './tool-filter.js';
 import { parseAuditLogPath, createFileAuditSink } from './audit-file.js';
 import { createPolicyHook, parsePolicy } from './policy.js';
-import { setProjectPolicy } from './project-scope.js';
 import { registerCompositeTools } from './composite-search.js';
 import { listVirtualTools } from './virtual-tools.js';
 import { loadBundledSkills } from './skills.js';
@@ -65,7 +64,6 @@ async function main(): Promise<void> {
     // Startup configuration: environment is read here, the server receives options.
     const auditLogPath = parseAuditLogPath(process.env.MCP_AUDIT_LOG);
     const policyFile = parsePolicy(process.env.MCP_POLICY);
-    setProjectPolicy(policyFile);
     // Loaded once per process; stdout carries the protocol, so warnings go to stderr.
     const skills = await loadBundledSkills(message => console.error(`[WARN] ${message}`));
     const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined), skills,

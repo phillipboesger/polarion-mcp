@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { executeApiTool } from '../src/executor.js'
-import { setProjectPolicy } from '../src/project-scope.js'
-import { parsePolicy } from '../src/policy.js'
+import { projectPolicyInstalled, setProjectPolicy } from '../src/project-scope.js'
+import { createPolicyHook, parsePolicy } from '../src/policy.js'
 import { toolDefinitionMap } from '../src/tools.js'
 import type { JsonObject } from '../src/types.js'
 
@@ -70,4 +70,18 @@ test('comment, attachment, copy and branch are sent within allowed projects', as
     const { sent, text } = await run(tool, args)
     assert.equal(sent.length, 1, `${tool}: ${text}`)
   }
+})
+
+test('relationships Polarion writes through need write access on the referenced project', async () => {
+  const rel = (type: string, id: string) => ({ data: { type, id } })
+  await refused('postBacklinkedWorkItems', { projectId: 'A', workItemId: 'WI-1', requestBody: { data: [{ type: 'linkedworkitems', attributes: { role: 'relates_to' }, relationships: { sourceWorkItem: rel('workitems', 'R/WI-9') } }] } })
+  await refused('patchWorkItem', { projectId: 'A', workItemId: 'WI-1', requestBody: { data: { type: 'workitems', id: 'A/WI-1', relationships: { plannedIn: { data: [{ type: 'plans', id: 'R/P1' }] } } } } })
+  await refused('postWorkItems', { projectId: 'A', requestBody: { data: [{ type: 'workitems', attributes: { type: 'task', title: 'x' }, relationships: { module: rel('documents', 'R/S/D') } }] } })
+})
+
+test('building the policy hook installs project rules for embedders', () => {
+  try {
+    createPolicyHook(parsePolicy('[{"project":"A","action":"block"}]'))
+    assert.equal(projectPolicyInstalled(), true)
+  } finally { setProjectPolicy(undefined) }
 })

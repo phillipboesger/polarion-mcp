@@ -54,6 +54,11 @@ export const requiredEntryFields: Record<string, string[]> = {
   branchDocuments: ['sourceDocument', 'targetProjectId'],
 };
 
+/** Relationships that only point at a resource; every other relationship needs write access. */
+export const readOnlyRelationships = new Set([
+  'linkedWorkItems', 'testCase', 'defect', 'summaryDefect', 'template', 'document', 'sourceDocument',
+]);
+
 /** Attribute names that look project-bearing but name a resource type. */
 export const allowedAttributes: Record<string, string[]> = {
   postProjectEnumeration: ['targetType'],
@@ -77,7 +82,7 @@ const uploads = (tools: string[], parts: Record<string, PartKind>): Record<strin
 export const multipartParts: Record<string, Record<string, PartKind>> = {
   ...uploads([
     'postWorkItemAttachments', 'postTestRunAttachments', 'postDocumentItemAttachments', 'postPageAttachments',
-    'postTestRecordAttachments', 'postTestStepResultAttachments', 'postProjectIcons',
+    'postTestRecordAttachments', 'postTestStepResultAttachments',
   ], { resource: 'json', files: 'file' }),
   ...uploads([
     'patchWorkItemAttachment', 'patchTestRunAttachment', 'patchDocumentAttachment',

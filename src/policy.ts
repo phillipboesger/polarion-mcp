@@ -13,6 +13,7 @@
 import { readFileSync } from 'node:fs';
 
 import type { PolicyDecision, PolicyHook } from './extensions.js';
+import { setProjectPolicy } from './project-scope.js';
 import { normalizeDryRun } from './utils.js';
 
 export type PolicyAction = 'allow' | 'requireConfirmation' | 'readOnly' | 'block';
@@ -119,6 +120,8 @@ function isDryRunPreview(input: { args: Record<string, unknown>; dryRunCapable?:
 
 /** Builds the hook for a parsed policy. */
 export function createPolicyHook(policy: PolicyFile): PolicyHook {
+  // Project rules are enforced at egress, so whoever builds the hook gets them, embedders included.
+  if (policy.rules.some(rule => rule.project !== undefined)) setProjectPolicy(policy);
   const compiled = policy.rules.map(rule => ({
     rule,
     ...(rule.tool ? { tool: globToRegExp(rule.tool) } : {}),

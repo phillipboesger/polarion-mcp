@@ -3,7 +3,7 @@ import type { AxiosRequestConfig } from 'axios';
 import { globToRegExp, type PolicyFile } from './policy.js';
 import { toolDefinitionMap } from './tools.js';
 import { parseMultipart } from './multipart.js';
-import { allowedAttributes, bodyFields, multipartParts, parameterFields, refusedTools, requiredEntryFields, resourceProjects, type BodyFieldKind } from './project-scope-fields.js';
+import { allowedAttributes, bodyFields, multipartParts, parameterFields, readOnlyRelationships, refusedTools, requiredEntryFields, resourceProjects, type BodyFieldKind } from './project-scope-fields.js';
 
 export interface EgressContext {
   tool: string;
@@ -156,15 +156,18 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
         if (typeof value.id !== 'string' || !value.id) return deny('invalid resource id');
         const parts = value.id.split('/');
         const indexes = resourceProjects[value.type];
+        // Polarion may change the referenced resource too (backlink, plan, document), so write access is the default.
+        const needsWrite = topData || relationship === undefined || !(readOnlyRelationships.has(relationship)
+          || (relationship === 'workItem' && context.tool === 'postLinkedWorkItems'));
         if (value.type === 'projects' && parts.length !== 1) return deny('invalid resource id');
         if (indexes.length && parts.length === 1 && value.type !== 'projects') {
           if (indexes.length > 1) return deny('invalid resource id');
           if (!urlProject) return deny('missing URL project');
-          authorize(urlProject, topData || (!!relationship && /target|destination/i.test(relationship) && relationship !== 'sourceDocument'));
+          authorize(urlProject, needsWrite);
         } else {
           for (const index of indexes) {
             if (index >= parts.length || parts.some(part => !part)) return deny('invalid resource id');
-            authorize(parts[index], topData || (!!relationship && /target|destination/i.test(relationship) && relationship !== 'sourceDocument'));
+            authorize(parts[index], needsWrite);
           }
         }
       }
