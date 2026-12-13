@@ -51,3 +51,37 @@ test('pre-write guard lookup cannot send to a disallowed project', async () => {
     assert.equal(sent, 0)
   } finally { setProjectPolicy(undefined) }
 })
+
+test('mutation bodies enforce project access before sending', async () => {
+  const resource = (type: string, id?: string) => ({ type, ...(id === undefined ? {} : { id }) })
+  const body = (type: string, id?: string, relationships?: unknown) => ({ data: { ...resource(type, id), attributes: { title: 'Updated' }, ...(relationships ? { relationships } : {}) } })
+  const relationship = (type: string, id: string) => ({ data: resource(type, id) })
+  const cases: Array<[string, unknown, boolean]> = [
+    ['/projects/A/workitems/WI-1', body('workitems', 'A/WI-1'), true],
+    ['/projects/A/workitems', body('workitems'), true],
+    ['/projects/A/spaces/S/documents/D', body('documents', 'A/S/D'), true],
+    ['/projects/A/testruns/T/testrecords', body('testrecords', 'A/T/A/WI-1/0'), true],
+    ['/projects/A', body('workitems', 'B/WI-1'), false],
+    ['/projects/A/workitems/WI-1', body('workitems', 'b/WI-1'), false],
+    ['/projects/A/workitems/WI-1', body('workitems', 'A/WI-1', { linkedWorkItems: relationship('workitems', 'B/WI-1') }), true],
+    ['/projects/A/workitems/WI-1', body('workitems', 'A/WI-1', { targetDocument: relationship('documents', 'B/S/D') }), false],
+    ['/projects/A/workitems/WI-1', body('workitems', 'A/WI-1', { linkedWorkItems: relationship('workitems', 'C/WI-1') }), false],
+    ['/projects/A/workitems/WI-1', body('linkedworkitems', 'A/WI-1/relates_to/C/WI-2'), false],
+    ['/projects/A/testruns/T/testrecords', body('testrecords', 'A/T/C/WI-1/0'), false],
+    ['/projects/A', body('projects', 'B'), false],
+    ['/projects/A', body('unknown', 'A/WI-1'), false],
+    ['/projects/A', {}, false], ['/projects/A', null, false], ['/projects/A', [], false], ['/projects/A', 'secret-body', false],
+    ['/projects/A', { ...body('workitems', 'A/WI-1'), targetDocument: 'secret-body' }, false],
+    ['/projects/A', { data: { type: 'workitems', id: 'A/WI-1', attributes: { nested: { data: { type: 'workitems', id: 'C/WI-1' } } } } }, false],
+  ]
+  setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"},{"project":"B","action":"readOnly"}]'))
+  try {
+    for (const [path, data, allowed] of cases) {
+      let sent = 0
+      const request = sendWithRetry({ url: base + path, method: 'PATCH', data }, { egress: context, minIntervalMs: 0, postMutationDelayMs: 0, httpClient: async () => { sent++; return { data: {}, status: 200, statusText: 'OK', headers: {}, config: {} as never } } })
+      if (allowed) await assert.doesNotReject(request, path)
+      else await assert.rejects(request, error => { assert.ok(error instanceof Error); assert.doesNotMatch(error.message, /secret-body/); return true }, path)
+      assert.equal(sent, allowed ? 1 : 0, path)
+    }
+  } finally { setProjectPolicy(undefined) }
+})

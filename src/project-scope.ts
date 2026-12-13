@@ -26,6 +26,11 @@ export function projectPolicyInstalled(): boolean { return projectRules !== unde
 
 const projectParams = new Set(['projectId', 'testCaseProjectId', 'targetProjectId']);
 const templates = [...toolDefinitionMap.values()].map(def => def.pathTemplate.split('/').slice(1));
+const resourceProjects: Record<string, number[]> = {
+  workitems: [0], linkedworkitems: [0, 3], testrecords: [0, 2],
+  documents: [0], plans: [0], users: [], enumerations: [], projects: [0],
+};
+const bodyKeys = new Set(['data', 'type', 'id', 'attributes', 'relationships', 'links', 'meta', 'revision']);
 const globalReads = /^\/(?:metadata|user|users(?:\/.*)?|enumerations(?:\/.*)?|customfields(?:\/.*)?|actions\/getFieldsMetadata|roles|usergroups|projecttemplates)$/;
 
 export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressContext, preflight = false): void {
@@ -66,6 +71,56 @@ export function checkProjectEgress(config: AxiosRequestConfig, context?: EgressC
     const rule = projectRules.find(entry => entry.project.test(project) && (!entry.tool || entry.tool.test(context.tool)));
     if (!rule || rule.action === 'block' || (rule.action === 'readOnly' && method !== 'get' && !(preflight && context.dryRun))) return deny(rule?.reason ?? `project '${project}' is not permitted for ${context.tool}`);
   }
-  if (!preflight && method !== 'get' && config.data !== undefined) return deny('request bodies are not yet supported');
-  if (preflight && !context.dryRun && method !== 'get' && config.data !== undefined) return deny('request bodies are not yet supported');
+  if (method === 'get' || config.data === undefined) return;
+  if (['executeJob', 'generateCompletion', 'setLicense'].includes(context.tool)) return deny('unsupported operation');
+  const body = config.data as unknown;
+  const plain = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  if (!plain(body) || !Object.hasOwn(body, 'data')) return deny('unsupported request body');
+  const urlProject = segments[0] === 'projects' ? decodeURIComponent(segments[1]) : undefined;
+  const authorize = (project: string, write: boolean): void => {
+    if (!project || /[\\/?#%]/.test(project) || project === '.' || project === '..') return deny('unsafe body project');
+    const rule = projectRules!.find(entry => entry.project.test(project) && (!entry.tool || entry.tool.test(context.tool)));
+    if (!rule || rule.action === 'block' || (write && rule.action === 'readOnly' && !(preflight && context.dryRun))) return deny('body project is not permitted');
+  };
+  const visit = (value: unknown, attributes: boolean, relationship: string | undefined, topData: boolean): void => {
+    if (Array.isArray(value)) { for (const item of value) visit(item, attributes, relationship, topData); return; }
+    if (value === null || typeof value !== 'object') return;
+    if (!plain(value)) return deny('unsupported request body');
+    if (attributes) {
+      if (typeof value.type === 'string' && typeof value.id === 'string') return deny('resource reference in attributes');
+      for (const [key, child] of Object.entries(value)) {
+        if (/project|query|path|source|target/i.test(key)) return deny('unsupported attribute');
+        visit(child, true, relationship, false);
+      }
+      return;
+    }
+    if (Object.hasOwn(value, 'type')) {
+      if (typeof value.type !== 'string' || !Object.hasOwn(resourceProjects, value.type)) return deny('unsupported resource type');
+      if (Object.hasOwn(value, 'id')) {
+        if (typeof value.id !== 'string' || !value.id) return deny('invalid resource id');
+        const parts = value.id.split('/');
+        const indexes = resourceProjects[value.type];
+        if (value.type === 'projects' && parts.length !== 1) return deny('invalid resource id');
+        if (indexes.length && parts.length === 1 && value.type !== 'projects') {
+          if (!urlProject) return deny('missing URL project');
+          authorize(urlProject, topData || (!!relationship && /target|destination/i.test(relationship) && relationship !== 'sourceDocument'));
+        } else {
+          for (const index of indexes) {
+            if (index >= parts.length || parts.some(part => !part)) return deny('invalid resource id');
+            authorize(parts[index], topData || (!!relationship && /target|destination/i.test(relationship) && relationship !== 'sourceDocument'));
+          }
+        }
+      }
+    } else if (Object.hasOwn(value, 'id')) return deny('resource id without type');
+    for (const [key, child] of Object.entries(value)) {
+      if (!bodyKeys.has(key)) return deny('unsupported request body key');
+      if (key === 'relationships') {
+        if (!plain(child)) return deny('invalid relationships');
+        for (const [name, rel] of Object.entries(child)) visit(rel, false, name, false);
+      } else if (key === 'attributes') visit(child, true, relationship, false);
+      else if (key !== 'type' && key !== 'id') visit(child, false, relationship, value === body && key === 'data');
+    }
+  };
+  visit(body, false, undefined, false);
 }
