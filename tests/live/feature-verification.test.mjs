@@ -14,12 +14,15 @@ test('live audit, restrictions and verified Code Mode patch', { skip: !configure
   let id = ''
   const clients = [client]
   t.after(async () => {
-    if (id) {
-      const result = await call(client, 'deleteWorkItems', { projectId: PROJECT, requestBody: { data: [{ type: 'workitems', id: `${PROJECT}/${id}` }] } })
-      assert.equal(result.isError, false, result.text || result.thrown)
+    try {
+      if (id) {
+        const result = await call(client, 'deleteWorkItems', { projectId: PROJECT, requestBody: { data: [{ type: 'workitems', id: `${PROJECT}/${id}` }] } })
+        assert.equal(result.isError, false, result.text || result.thrown)
+      }
+    } finally {
+      await Promise.all(clients.map(c => c.close()))
+      await rm(dir, { recursive: true, force: true })
     }
-    await Promise.all(clients.map(c => c.close()))
-    await rm(dir, { recursive: true, force: true })
   })
   const checked = async (c, name, args) => {
     const result = await call(c, name, args)
@@ -41,6 +44,12 @@ test('live audit, restrictions and verified Code Mode patch', { skip: !configure
     assert.equal((await call(restricted, 'patchWorkItem', patch('forbidden'))).isError, true)
     assert.equal(await readTitle(), original)
   }
+  const blocked = await connectStdio({ MCP_AUDIT_LOG: path, MCP_POLICY: '[{"tool":"patchWorkItem","action":"block"}]' })
+  clients.push(blocked)
+  assert.equal((await call(blocked, 'patchWorkItem', patch('forbidden'))).isError, true)
+  assert.equal(await readTitle(), original)
+  const refused = (await readFile(path, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  assert.ok(refused.some(entry => entry.tool === 'patchWorkItem' && entry.outcome === 'denied'))
   const code = await connectStdio({ MCP_MODE: 'code' })
   clients.push(code)
   const result = await checked(code, 'execute', { code: `return await polarion.patchWorkItem(${JSON.stringify(patch('Live verified code patch'))});` })

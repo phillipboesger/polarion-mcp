@@ -264,3 +264,23 @@ test('REST startup configuration enforces destructive and policy confirmation', 
   }
   } finally { if (originalToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = originalToken; }
 });
+
+test('REST startup configuration marks Polarion text under MCP_PROFILE=safe', async () => {
+  const { createHttpToolCaller } = await import('../src/http-server.js');
+  const originalToken = process.env.BEARER_TOKEN;
+  process.env.BEARER_TOKEN = 'test-token';
+  const upstream = createHttpServer((_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: [{ type: 'projects', id: 'P', attributes: { name: 'Demo' } }] })) });
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  try {
+    const callTool = createHttpToolCaller({ MCP_PROFILE: 'safe' }, `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`);
+    const app = createHttpApp({ apiKey: 'key', env: {}, port: 3000, callTool });
+    const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve));
+    try {
+      const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/tools/getProjects`, { method: 'POST', headers: { authorization: 'Bearer key', 'content-type': 'application/json' }, body: JSON.stringify({ arguments: {} }) });
+      assert.match(await response.text(), /<polarion-untrusted>Demo/);
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())) }
+  } finally {
+    await new Promise<void>(resolve => upstream.close(() => resolve()));
+    if (originalToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = originalToken;
+  }
+});

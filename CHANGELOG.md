@@ -7,8 +7,9 @@
 - OAuth clients can request `polarion:read` for read-only access or `polarion:write` for read and write access.
 - Five new bundled skills cover test management, safe writes, work item and document editing, workflow actions, and reporting and bulk queries.
 - Releases include an attested CycloneDX SBOM for production dependencies.
-- Code Mode returns full tool errors, including mismatch fields and new IDs.
-- The standalone REST wrapper honors `MCP_CONFIRM_DESTRUCTIVE` and `MCP_PROFILE=safe`; destructive calls require `confirm: true` in their arguments.
+- Code Mode returns multi-line tool errors (up to 4000 characters), including mismatch fields and new IDs.
+- Code Mode scripts receive write results and read-back verification as objects instead of a text with a status line.
+- The standalone REST wrapper honors `MCP_CONFIRM_DESTRUCTIVE`, `MCP_MARK_UNTRUSTED` and `MCP_PROFILE=safe`; destructive calls require `confirm: true` in their arguments.
 - Missing `MCP_POLICY` files now produce an error naming the variable.
 - `MCP_POLICY` supports case-sensitive project rules that check outgoing requests and refuse unmatched projects and SQL queries. Project rules do not filter GET responses; use a restricted Polarion token as the access boundary.
 

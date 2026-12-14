@@ -45,9 +45,10 @@ function cleanMessage(value: unknown): string {
   const raw = typeof value === 'string' ? value : value instanceof Error ? value.message : 'Unknown error';
   const message = raw.split('\n').filter(part => !/^\s*at\s/.test(part)).join('\n').trim()
     .replace(/(?:[A-Za-z]:)?(?:\/[\w.@-]+){2,}/g, '<path>')
-    .replace(/[A-Za-z]:\\(?:[^\\\s]+\\)+[^\\\s]*/g, '<path>') || 'Unknown error';
-  const suffix = '\n[message truncated]';
-  return message.length > 4000 ? message.slice(0, 4000 - suffix.length) + suffix : message;
+    .replace(/(?<![A-Za-z])[A-Za-z]:\\+(?:[^\\\s"]+\\+)+[^\\\s"]*/g, '<path>') || 'Unknown error';
+  // Keep both ends: created IDs, retry advice and a closing untrusted marker come last.
+  const gap = '\n[message truncated]\n';
+  return message.length > 4000 ? message.slice(0, 3000) + gap + message.slice(-(1000 - gap.length)) : message;
 }
 function dumpError(vm: QuickJSContext, handle: QuickJSHandle): string {
   // Read the message property directly: vm.dump() calls the sandbox's JSON.stringify, which untrusted code can replace.

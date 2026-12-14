@@ -330,3 +330,10 @@ test('write verification errors preserve mismatch details and created IDs in exe
     assert.match(text(created), /mismatch/i);
   });
 });
+
+test('a verified write reaches the script as an object, not as status-line text', async () => {
+  await withCodeMode({ mismatch: true }, async client => {
+    const result = await run(client, 'return await polarion.patchWorkItem({ projectId: "P", workItemId: "WI-1", requestBody: { data: { type: "workitems", id: "P/WI-1", attributes: { title: "old" } } } })');
+    assert.equal(JSON.parse(text(result)).result.verification.status, 'verified');
+  });
+});

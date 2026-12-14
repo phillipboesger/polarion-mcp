@@ -46,7 +46,7 @@ export interface HttpAppOptions {
   rateLimit?: { windowMs: number; limit: number };
   trustProxy?: string | number;
   executeTool?: RestToolsOptions['executeTool'];
-  /** Runs calls through the shared pipeline (policy, audit, confirmation); set when policy, audit, or confirmation is configured. */
+  /** Runs calls through the shared pipeline (policy, audit, confirmation); set when policy, audit, confirmation, or marking is configured. */
   callTool?: RestToolsOptions['callTool'];
 }
 
@@ -182,9 +182,10 @@ const auditLogPath = parseAuditLogPath(env.MCP_AUDIT_LOG);
 const policyFile = parsePolicy(env.MCP_POLICY);
 // Preserve direct execution when no shared-pipeline feature is enabled.
 const confirmDestructive = flagOn(env.MCP_CONFIRM_DESTRUCTIVE);
-return auditLogPath || policyFile.rules.length > 0 || confirmDestructive
+const markUntrusted = flagOn(env.MCP_MARK_UNTRUSTED);
+return auditLogPath || policyFile.rules.length > 0 || confirmDestructive || markUntrusted
   ? createToolCaller({
-    tools: enabledTools, apiBaseUrl, transport: 'http', confirmDestructive,
+    tools: enabledTools, apiBaseUrl, transport: 'http', confirmDestructive, markUntrusted,
     verifyWrites: env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false',
     writeLimits: writeLimitsFromEnv(env),
     maxResponseChars: parseMaxResponseChars(env.MCP_MAX_RESPONSE_CHARS),
