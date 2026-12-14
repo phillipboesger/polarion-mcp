@@ -22,6 +22,7 @@ import { compileZodSchema, normalizeDryRun, sanitizeInputSchema } from './utils.
 import { listPolarionResources, readPolarionResource, getPolarionPrompts, getPolarionPrompt, serverInstructions, pruneDisabledTools } from './polarion.js';
 import { securitySchemes } from './tools.js';
 import { enabledTools, dependencyTools, filterTools, type ToolFilter } from './tool-filter.js';
+import { withExpectedUpdatedProperty } from './overwrite-guard.js';
 import { withVerifyProperty, type WriteLimits } from './write-verification.js';
 import { executeApiTool, capToolResponseText, DEFAULT_MAX_RESPONSE_CHARS } from './executor.js';
 import { lenientOutputSchema } from './output-schema.js';
@@ -59,7 +60,7 @@ function toolsForClient(tools: ReadonlyMap<string, import('./types.js').McpToolD
   return [...tools.values()].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).map(def => ({
     name: def.name,
     description: def.description,
-    inputSchema: sanitizeInputSchema(withVerifyProperty(def)),
+    inputSchema: sanitizeInputSchema(withExpectedUpdatedProperty({ ...def, inputSchema: withVerifyProperty(def) })),
     ...(def.annotations ? { annotations: def.annotations } : {}),
     ...(def.outputSchema ? { outputSchema: lenientOutputSchema(def.outputSchema) } : {}),
   }));
@@ -728,7 +729,7 @@ export function createPolarionServer(options: PolarionServerOptions = {}): Serve
       limits,
     };
     const codeOps = mode === 'code'
-      ? buildSdk(clientTools, composites, codeConfig, name => toolsetsForDefinition(clientTools.get(name)!)[0] ?? 'other', def => sanitizeInputSchema(withVerifyProperty(def as never)))
+      ? buildSdk(clientTools, composites, codeConfig, name => toolsetsForDefinition(clientTools.get(name)!)[0] ?? 'other', def => sanitizeInputSchema(withExpectedUpdatedProperty({ ...def, inputSchema: withVerifyProperty(def as never) } as never)))
       : [];
     const codeMode = mode === 'code' ? { ops: codeOps, config: codeConfig, composites: composites.filter(tool => codeOps.some(op => op.name === tool.name)) } : undefined;
     const virtualTools = mode === 'code' ? codeModeTools(codeOps, codeConfig) : composites;

@@ -19,7 +19,7 @@ async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Re
       seen.push({ method: req.method ?? '', url: req.url ?? '', body })
       if (opts.mismatch && req.method === 'PATCH') { res.writeHead(204).end(); return }
       if (opts.mismatch && req.method === 'POST') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: [{ id: 'P/WI-123' }] })); return }
-      if (opts.mismatch && req.url?.includes('workitems')) { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: { attributes: { title: 'old' } } })); return }
+      if (opts.mismatch && req.url?.includes('workitems')) { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: { attributes: { title: 'old', updated: '2026-01-01T00:00:00Z' } } })); return }
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ data: [{ type: 'projects', id: 'P', attributes: { name: 'Demo', description: 'untrusted text' } }] }))
     })
@@ -337,3 +337,13 @@ test('a verified write reaches the script as an object, not as status-line text'
     assert.equal(JSON.parse(text(result)).result.verification.status, 'verified');
   });
 });
+
+test('code mode advertises expected_updated and refuses a stale write', async () => {
+  await withCodeMode({ mismatch: true }, async (client, seen) => {
+    const search = text(await client.callTool({ name: 'search', arguments: { detail: ['patchWorkItem'] } }))
+    assert.match(search, /expected_updated/)
+    const result = await run(client, `return await polarion.patchWorkItem(${JSON.stringify({ projectId: 'P', workItemId: 'WI-1', expected_updated: '2025-01-01T00:00:00Z', requestBody: { data: { type: 'workitems', attributes: { title: 'new' } } } })})`)
+    assert.match(text(result), /changed in Polarion since you read it/)
+    assert.equal(seen.filter(item => item.method === 'PATCH').length, 0)
+  })
+})

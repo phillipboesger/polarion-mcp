@@ -25,6 +25,7 @@ import { API_BASE_URL, SERVER_VERSION, requestCallerRole } from './config.js';
 import { ESSENTIAL_GPT_TOOLS } from './gpt-tools.js';
 import type { JsonObject, McpToolDefinition } from './types.js';
 import type { WriteLimits } from './write-verification.js';
+import { withExpectedUpdatedProperty } from './overwrite-guard.js';
 
 /**
  * Builds the `servers` URL for the REST wrapper's OpenAPI specs.
@@ -110,7 +111,7 @@ const GPT_DESCRIPTION_LIMIT = 300;
 
 function toolOperation(name: string, unauthorizedDescription: string, gpt = false) {
   const def = toolDefinitionMap.get(name)!;
-  const sanitizedSchema = sanitizeInputSchema(def.inputSchema, {});
+  const sanitizedSchema = sanitizeInputSchema(withExpectedUpdatedProperty(def), {});
   return {
     post: {
       operationId: def.name,
@@ -204,7 +205,7 @@ export function createRestToolsRouter(options: RestToolsOptions): express.Router
   router.get('/api/tools', authenticate, (req: Request, res: Response) => {
     const tools = Array.from(exposedTools.values()).filter(def => requestCallerRole.getStore() !== 'read' || def.annotations?.readOnlyHint === true).map(def => {
       const nameMap = {};
-      const sanitizedSchema = sanitizeInputSchema(def.inputSchema, nameMap);
+      const sanitizedSchema = sanitizeInputSchema(withExpectedUpdatedProperty(def), nameMap);
 
       return {
         name: def.name,

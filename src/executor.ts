@@ -41,6 +41,7 @@ import { renderRichTextFieldsAsMarkdown } from "./markdown.js";
 import { containsUntrustedMarker, OPEN, CLOSE, UNTRUSTED_CONTENT_NOTICE } from "./untrusted-content.js";
 import { conciseDefaultFields, isConciseResponseFormat, shapeConciseResponse } from "./shaping.js";
 import { isDownloadTool, downloadResult, MAX_DOWNLOAD_BYTES } from "./binary.js";
+import { checkExpectedUpdated, supportsExpectedUpdated, validExpectedUpdated } from './overwrite-guard.js';
 
 /**
  * Sanitized -> original argument names per tool (e.g. "page_size_" -> "page[size]").
@@ -652,6 +653,12 @@ export async function executeApiTool(
     // fall through to the real (possibly irreversible) write.
     const rawDryRun = argsForValidation.dry_run;
     delete argsForValidation.dry_run;
+    const hasExpectedUpdated = supportsExpectedUpdated(definition) && Object.hasOwn(argsForValidation, 'expected_updated');
+    const expectedUpdated = argsForValidation.expected_updated;
+    if (hasExpectedUpdated) {
+      delete argsForValidation.expected_updated;
+      if (!validExpectedUpdated(expectedUpdated)) return { content: [{ type: 'text', text: `Invalid arguments for tool '${toolName}': expected_updated must be an ISO date-time string` }], isError: true };
+    }
     const rawVerify = argsForValidation.verify;
     delete argsForValidation.verify;
     let dryRun: boolean | undefined;
@@ -940,6 +947,13 @@ export async function executeApiTool(
       if (!userResult.ok) {
         return { content: [{ type: 'text', text: `Write refused: ${userResult.reason}` }], isError: true };
       }
+    }
+
+    if (hasExpectedUpdated && typeof expectedUpdated === 'string') {
+      const document = definition.pathTemplate.includes('/documents/');
+      const id = String(validatedArgs[document ? 'documentName' : 'workItemId']);
+      const refusal = await checkExpectedUpdated(config, sendOpts, expectedUpdated, document, id);
+      if (refusal) return { content: [{ type: 'text', text: refusal }], isError: true };
     }
 
     // dry_run on a mutating tool: return a preview of the request that would

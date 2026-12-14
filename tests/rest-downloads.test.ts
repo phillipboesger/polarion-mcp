@@ -9,6 +9,10 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff])
 let upstreamRequests = 0
 const polarion = createServer((req, res) => {
   upstreamRequests++
+  if (req.url?.includes('/workitems/guarded') && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: { attributes: { updated: '2026-01-01T00:00:00Z' } } }))
+    return
+  }
   if (req.url?.includes("/attachments/1-a.png/content")) {
     res.writeHead(200, { "content-type": "application/octet-stream" })
     res.end(PNG)
@@ -65,4 +69,11 @@ test("REST wrapper: project policy refuses before contacting Polarion", async ()
     assert.match(result.result, /MCP_POLICY project scope/)
     assert.equal(upstreamRequests, before)
   } finally { setProjectPolicy(undefined) }
+})
+
+
+test("REST wrapper refuses stale updates", async () => {
+  const body = await call("patchWorkItem", { projectId: "P", workItemId: "guarded", expected_updated: "2025-01-01T00:00:00Z", requestBody: { data: { type: "workitems", attributes: { title: "new" } } } })
+  assert.equal(body.success, false)
+  assert.match(body.result, /changed in Polarion since you read it/)
 })

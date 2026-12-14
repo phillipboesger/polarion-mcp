@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Single Work Item and Document patches accept `expected_updated` to refuse stale writes. The read-then-write check cannot detect changes between the check and the write.
 - `MCP_AUDIT_LOG` records tool-call metadata in an opt-in JSONL audit file.
 - `MCP_POLICY` supports tool rules for allowing, blocking or requiring confirmation.
 - OAuth clients can request `polarion:read` for read-only access or `polarion:write` for read and write access.
