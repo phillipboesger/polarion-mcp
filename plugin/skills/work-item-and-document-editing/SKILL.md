@@ -14,4 +14,6 @@ IDs are composite: a Work Item is `PROJECT/WI-1`, a Document is `PROJECT/SPACE/D
 - Enum and user fields: send the option or user ID. A label sent instead of an ID is refused, with the ID to use.
 - Documents: read the structure with `getDocumentParts`, then edit with `postDocumentParts`, `patchDocumentParts` or `deleteDocumentParts`. Work Items live inside Documents; `moveWorkItemsToDocument` moves them between Documents.
 
+For `patchWorkItem` and `patchDocument`, always read `updated` and pass it as `expected_updated` in the preview and write. A change between the check and write is not detected.
+
 Preview every write with `dry_run: true` first (see the safe-writes skill). After the write, read the item back with `getWorkItem` or `getDocument` and show the user the resulting field values.

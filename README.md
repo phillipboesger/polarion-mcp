@@ -126,6 +126,7 @@ By default it can read and write whatever your PAT allows, without a server prom
 | Audit tool-call metadata | `MCP_AUDIT_LOG` (JSONL file path) |
 | A limit on tool calls per user and minute | `MCP_RATE_LIMIT_TOOLS=60` |
 | A preview of one write without saving | `dry_run: true` on the call |
+| Refuse an update if the item changed since it was read (checked just before the write) | `expected_updated` on `patchWorkItem` / `patchDocument` |
 
 Confirmation does not cover every bulk write, and a preview is not an approval. Details: [restrict what the AI can do](docs/configuration.md#restrict-what-the-ai-can-do) · [security](docs/security.md).
 
