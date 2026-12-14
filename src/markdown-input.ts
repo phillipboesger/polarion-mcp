@@ -9,8 +9,12 @@ markdown.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
   const href = String(token.attrGet('href') ?? '');
   if (!/^polarion:/i.test(href)) return defaultLinkOpen(tokens, index, options, env, renderer);
   const match = /^polarion:([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/i.exec(href);
+  // A label can hold an autolink, so match the closing token by nesting depth.
   let close = index + 1;
-  while (close < tokens.length && tokens[close]!.type !== 'link_close') close++;
+  for (let depth = 0; close < tokens.length; close++) {
+    if (tokens[close]!.type === 'link_open') depth++;
+    else if (tokens[close]!.type === 'link_close' && depth-- === 0) break;
+  }
   if (tokens[close]) tokens[close]!.meta = { ...tokens[close]!.meta, polarion: true };
   // Not a Work Item id: keep the label as plain text, without a link.
   if (!match) return '';
@@ -27,6 +31,7 @@ function object(value: unknown): value is Record<string, unknown> {
 /** Convert direct rich-text attributes without changing the caller's request. */
 export function convertMarkdownRequestBody(body: unknown): { body: unknown; converted: boolean } {
   let converted = false;
+  let total = 0;
   const resource = (value: unknown): unknown => {
     if (!object(value) || !('data' in value)) return value;
     const items = Array.isArray(value.data) ? value.data : [value.data];
@@ -37,6 +42,9 @@ export function convertMarkdownRequestBody(body: unknown): { body: unknown; conv
         if (!object(field) || field.type !== 'text/markdown') continue;
         if (typeof field.value !== 'string') throw new Error(`Markdown attribute '${key}' value must be a string`);
         if (field.value.length > 100_000) throw new Error(`Markdown attribute '${key}' exceeds 100000 characters`);
+        total += field.value.length;
+        // Conversion is synchronous; a bulk body must not block the server for seconds.
+        if (total > 500_000) throw new Error('Markdown in one request exceeds 500000 characters; split the request');
         attributes[key] = { ...field, type: 'text/html', value: markdown.render(field.value) };
         converted = true;
       }
