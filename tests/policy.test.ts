@@ -56,7 +56,7 @@ test('parsePolicy fails startup with a clear message on invalid input', async ()
     assert.throws(() => parsePolicy(file), /action must be one of/)
     const missing = path.join(root, 'missing.json')
     // A missing file throws ENOENT naming the path and variable context.
-    assert.throws(() => parsePolicy(missing), /missing\.json/)
+    assert.throws(() => parsePolicy(missing), /MCP_POLICY.*ENOENT.*missing\.json/)
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 

@@ -172,3 +172,18 @@ test('an oversized host reply is rejected instead of crossing the bridge', async
   assert.equal(result.ok, false)
   assert.match(result.error?.message ?? '', /too large/)
 });
+
+
+test('host errors preserve multiline details, redact paths and stacks, and truncate visibly', async () => {
+  const message = 'API Response (Status: 204):\nMismatch: title, id P/WI-1\n at fn (/Users/example/private/file.js:3:4)\nSee /Users/example/private/file.js';
+  const host = { fail: async () => { throw new Error(message); } };
+  for (const code of ['return await polarion.fail({})', 'try { await polarion.fail({}); } catch (e) { return e.message; }']) {
+    const result = await run(code, host);
+    const detail = result.ok ? String(result.value) : result.error!.message;
+    assert.match(detail, /Mismatch: title, id P\/WI-1/);
+    assert.doesNotMatch(detail, /at fn|\/Users\/example/);
+  }
+  const long = await run('await polarion.fail({})', { fail: async () => { throw new Error('x'.repeat(6000)); } });
+  assert.ok(long.error!.message.length <= 4000);
+  assert.match(long.error!.message, /truncated/i);
+});

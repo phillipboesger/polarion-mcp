@@ -237,3 +237,30 @@ test('REST policy and audit pipeline denies calls and preserves pagination error
     } finally { await new Promise<void>(resolve => server.close(() => resolve())); await new Promise<void>(resolve => upstream.close(() => resolve())) }
   }
 })
+
+
+test('REST startup configuration enforces destructive and policy confirmation', async () => {
+  const { createHttpToolCaller } = await import('../src/http-server.js');
+  const originalToken = process.env.BEARER_TOKEN;
+  process.env.BEARER_TOKEN = 'test-token';
+  try {
+  for (const [env, requires] of [[{ MCP_CONFIRM_DESTRUCTIVE: 'true' }, true], [{ MCP_CONFIRM_DESTRUCTIVE: 'false' }, false], [{ MCP_PROFILE: 'safe' }, true], [{ MCP_POLICY: '[{"tool":"deleteProject","action":"requireConfirmation"}]' }, true]] as const) {
+    const seen: string[] = [];
+    const upstream = createHttpServer((req, res) => { seen.push(req.url ?? ''); res.writeHead(204).end() });
+    await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve));
+    const apiBaseUrl = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    const callTool = createHttpToolCaller({ ...env }, apiBaseUrl);
+    const app = createHttpApp({ apiKey: 'key', env: {}, port: 3000, callTool, ...(callTool ? {} : { executeTool: async (name, definition, args, schemes) => { const { executeApiTool } = await import('../src/executor.js'); return executeApiTool(name, definition, args, schemes, undefined, undefined, apiBaseUrl); } }) });
+    const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve));
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/tools/deleteProject`;
+      const send = async (confirm?: boolean) => (await fetch(url, { method: 'POST', headers: { authorization: 'Bearer key', 'content-type': 'application/json' }, body: JSON.stringify({ arguments: { projectId: 'P', ...(confirm === undefined ? {} : { confirm }) } }) })).json() as Promise<{ success: boolean }>;
+      assert.equal((await send()).success, !requires);
+      assert.equal(seen.length, requires ? 0 : 1);
+      assert.equal((await send(requires ? true : undefined)).success, true);
+      assert.equal(seen.length, requires ? 1 : 2);
+      assert.ok(seen.every(url => !url.includes('confirm')));
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); await new Promise<void>(resolve => upstream.close(() => resolve())); }
+  }
+  } finally { if (originalToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = originalToken; }
+});

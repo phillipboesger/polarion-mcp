@@ -80,7 +80,13 @@ function parseRule(entry: unknown, index: number): PolicyRule {
 export function parsePolicy(value: string | undefined): PolicyFile {
   const text = value?.trim();
   if (!text) return { rules: [] };
-  const parsed = text.startsWith('{') || text.startsWith('[') ? parseJson(text, 'value') : parseJson(readFileSync(text, 'utf8'), `file ${text}`);
+  const inline = text.startsWith('{') || text.startsWith('[');
+  let content = text;
+  if (!inline) {
+    try { content = readFileSync(text, 'utf8'); }
+    catch (error) { throw new Error(`MCP_POLICY could not read file: ${error instanceof Error ? error.message : String(error)}`, { cause: error }); }
+  }
+  const parsed = parseJson(content, inline ? 'value' : `file ${text}`);
   let rules: unknown;
   if (Array.isArray(parsed)) rules = parsed;
   else {
