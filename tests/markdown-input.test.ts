@@ -15,6 +15,11 @@ test('renders tables, code, nested lists and safe Polarion links', () => {
   const result = html('| a | b |\n| - | - |\n| 1 | 2 |\n\n```js\nx < 1\n```\n\n- one\n  - two\n\n[work](polarion:PROJ/WI-1)');
   for (const marker of ['<table>', '<code', '<ul>', 'polarion-rte-link', 'data-scope="PROJ"', 'data-item-id="WI-1"']) assert.ok(result.includes(marker), marker);
   assert.equal(html('[keep me](polarion:WI-1)'), '<p>keep me</p>\n');
+  const nested = html('[see <http://x.example>](polarion:PROJ/WI-1)');
+  assert.doesNotMatch(nested, /<a |<\/a>/);
+  assert.match(nested, /data-item-id="WI-1"/);
+  const many = { data: Array.from({ length: 6 }, () => ({ attributes: { description: { type: 'text/markdown', value: 'a'.repeat(100000) } } })) };
+  assert.throws(() => convertMarkdownRequestBody(many), /in one request/);
   assert.doesNotMatch(html('[x](polarion:PROJ/WI-1%22%20onmouseover=bad)'), /polarion-rte-link/);
   assert.doesNotMatch(html('[<x>](https://example.com "" <x>")'), /<x>/);
 });
@@ -94,7 +99,7 @@ test('direct calls, dry runs and Code Mode convert before writing and verify rea
         assert.equal(stored.type, 'text/html');
         assert.equal(stored.value, '<p><strong>new</strong></p>\n');
         assert.equal(writes, prior + 1);
-        const expectedArgs = { ...args, dry_run: false, requestBody: { data: { ...args.requestBody.data, attributes: { description: stored } } } };
+        const expectedArgs = { ...args, dry_run: false };
         assert.ok(events.some(event => event.tool === 'patchWorkItem' && event.argsHash === hashAuditValue(expectedArgs)));
         const invalid = { ...args, requestBody: { data: { type: 'workitems', attributes: { description: { type: 'text/markdown', value: null } } } } };
         const rejected = mode === 'full' ? await client.callTool({ name: 'patchWorkItem', arguments: invalid }) : await client.callTool({ name: 'execute', arguments: { code: `return await polarion.patchWorkItem(${JSON.stringify(invalid)})` } });

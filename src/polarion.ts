@@ -135,6 +135,7 @@ Notes:
 
 All write tools take \`requestBody\` with a top-level \`data\`. Run with \`dry_run: true\` first to validate and preview.
 Rich text accepts \`{"type":"text/markdown","value":"..."}\` for new content. Do not write an edited \`value_markdown\` copy back: images, macros and table formatting can be lost.
+In Markdown, \`[x](polarion:PROJ/WI-1)\` inserts a Work Item link; Polarion shows the item's own title, so the link text is dropped. Test step \`values[]\` do not accept Markdown; send \`text/html\` there.
 
 ## Create Work Items (postWorkItems)
 \`\`\`json

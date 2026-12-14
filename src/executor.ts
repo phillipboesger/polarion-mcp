@@ -1042,7 +1042,8 @@ export async function executeApiTool(
         if (typeof match?.targetStatus === 'string') workflowTarget = match.targetStatus;
       } catch { /* A failed lookup leaves the result uncertain, but must not block the write. */ }
     }
-    const response = await sendWithRetry(config, sendOpts);
+    // A retry would send the write without checking `updated` again.
+    const response = await sendWithRetry(config, hasExpectedUpdated ? { ...sendOpts, maxRetries: 0 } : sendOpts);
     for (const target of enumTargets ?? []) {
       if (target.workItemId) invalidateWorkItemOptions(target.projectId, target.workItemId);
     }

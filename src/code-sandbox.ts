@@ -68,7 +68,8 @@ const bootstrap = (names: string[]): string => `
   const api = {};
   for (const name of ${JSON.stringify(names)}) {
     api[name] = async (args) => {
-      const text = stringify(args === undefined ? {} : args);
+      // JSON drops undefined keys; an undefined expected_updated must be refused, not skip the check.
+      const text = stringify(args === undefined ? {} : args, (key, value) => key === 'expected_updated' && value === undefined ? null : value);
       const reply = await host(name, text === undefined ? '{}' : text);
       return reply === '' ? undefined : parse(reply);
     };

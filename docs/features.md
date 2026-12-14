@@ -23,7 +23,7 @@
 - Mutating generated and composite tools support validated `dry_run` previews. Boolean values and the compatibility inputs `"true"`, `"false"`, `1`, and `0` normalize to booleans; malformed values are rejected before side effects.
 - Composite tool arguments are validated against their declared schemas before handlers run. Intentionally open custom schemas keep their `additionalProperties` behavior.
 - Shared automatic pagination supports generated MCP calls, composite search, and REST tool entry points, with limits of 1000 items and 20 pages and an explicit truncation signal for incomplete collections.
-- New rich-text content accepts `text/markdown` and is converted to HTML. Do not write back edited `value_markdown`: images, macros and table formatting can be lost.
+- New rich-text content accepts `text/markdown` and is converted to HTML. Do not write back edited `value_markdown`: images, macros and table formatting can be lost. `[x](polarion:PROJ/WI-1)` inserts a Work Item link (the link text is replaced by the item title). Test step values do not accept Markdown.
 - HTML rich-text response values gain a `value_markdown` sibling. The original value is preserved.
 - Optional local PDF text resources can be enabled by providing the files listed in [sdk/README.md](../sdk/README.md).
 - The Custom GPT OpenAPI document uses a curated tool subset in `src/gpt-tools.ts`.

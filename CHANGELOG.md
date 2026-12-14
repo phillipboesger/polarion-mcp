@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Add a document review skill that previews findings before posting comments.
-- Accept Markdown for new rich-text content, converting it safely to HTML before writes.
+- Accept Markdown for new rich-text content, converting it safely to HTML before writes. `[x](polarion:PROJ/WI-1)` inserts a Work Item link.
 
 - Single Work Item and Document patches accept `expected_updated` to refuse stale writes. The read-then-write check cannot detect changes between the check and the write.
 - `MCP_AUDIT_LOG` records tool-call metadata in an opt-in JSONL audit file.
