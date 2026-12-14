@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.6
 
 - Accept Markdown for new rich-text content, converting it safely to HTML before writes. `[x](polarion:PROJ/WI-1)` inserts a Work Item link.
 
@@ -15,6 +15,16 @@
 - The standalone REST wrapper honors `MCP_CONFIRM_DESTRUCTIVE`, `MCP_MARK_UNTRUSTED` and `MCP_PROFILE=safe`; destructive calls require `confirm: true` in their arguments.
 - Missing `MCP_POLICY` files now produce an error naming the variable.
 - `MCP_POLICY` supports case-sensitive project rules that check outgoing requests and refuse unmatched projects and SQL queries. Project rules do not filter GET responses; use a restricted Polarion token as the access boundary.
+
+Dependency updates (automatic release):
+
+- argparse 3.0.4 (new)
+- entities 8.1.0 (new)
+- linkify-it 6.1.1 (new)
+- markdown-it 15.0.3 (new)
+- mdurl 2.1.0 (new)
+- punycode.js 2.3.1 (new)
+- uc.micro 3.0.0 (new)
 
 ## 1.9.5
 
