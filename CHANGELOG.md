@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.1
+
+Dependency updates (automatic release):
+
+- express-rate-limit 8.7.5 -> 8.7.6
+
 ## 1.10.0
 
 - Add a document review skill that previews findings before posting comments.
