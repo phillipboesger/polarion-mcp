@@ -2,11 +2,17 @@
 
 ## Unreleased
 
+- `MCP_AUDIT_LOG` records tool-call metadata in an opt-in JSONL audit file.
+- `MCP_POLICY` supports tool rules for allowing, blocking or requiring confirmation.
+- OAuth clients can request `polarion:read` for read-only access or `polarion:write` for read and write access.
+- Five new bundled skills cover test management, safe writes, work item and document editing, workflow actions, and reporting and bulk queries.
+- Releases include an attested CycloneDX SBOM for production dependencies.
+- Code Mode returns full tool errors, including mismatch fields and new IDs.
+- The standalone REST wrapper honors `MCP_CONFIRM_DESTRUCTIVE` and `MCP_PROFILE=safe`; destructive calls require `confirm: true` in their arguments.
+- Missing `MCP_POLICY` files now produce an error naming the variable.
 - `MCP_POLICY` supports case-sensitive project rules that check outgoing requests and refuse unmatched projects and SQL queries. Project rules do not filter GET responses; use a restricted Polarion token as the access boundary.
 
 ## 1.9.5
-
-- OAuth clients can request the `polarion:read` scope to restrict their calls to read-only tools.
 
 Dependency updates (automatic release):
 
