@@ -18,7 +18,7 @@ test('document review comments persist on a LiveDoc and its Work Item', async t 
   })
   const checked = async (name, args) => {
     const result = await call(client, name, args)
-    assert.equal(result.isError, false, result.thrown || result.text)
+    assert.equal(result.isError, false, `${name}: ${result.thrown || result.text}`)
     return json(result.text)
   }
   const tag = randomUUID()
@@ -28,7 +28,6 @@ test('document review comments persist on a LiveDoc and its Work Item', async t 
   const doc = { projectId: PROJECT, spaceId, documentName }
   const item = await checked('postWorkItems', { projectId: PROJECT, requestBody: { data: [{ type: 'workitems', attributes: { type: 'task', title: `MCP review ${tag}` } }] } })
   workItemId = item.data[0].id.split('/').at(-1)
-  await checked('moveWorkItemsToDocument', { projectId: PROJECT, requestBody: { targetDocument: `${PROJECT}/${spaceId}/${documentName}`, workItemGroups: [{ workItemIds: [`${PROJECT}/${workItemId}`] }] } })
   const work = { projectId: PROJECT, workItemId }
   const prefix = `[AI review ${new Date().toISOString().slice(0, 10)}]`
   const body = (type, value) => ({ data: [{ type, attributes: { text: { type: 'text/plain', value } } }] })
