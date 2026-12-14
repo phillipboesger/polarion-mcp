@@ -5,7 +5,7 @@
 - Optional `MCP_AUDIT_LOG` records tool-call metadata as JSON lines.
 - `MCP_POLICY` applies tool and project rules; project rules do not filter GET responses, so use a restricted Polarion token as the access boundary.
 - OAuth clients can request the `polarion:read` scope for read-only access.
-- Eight bundled skills are available to clients supporting Skills over MCP.
+- Nine bundled skills are available to clients supporting Skills over MCP, including document review.
 - Releases include an attested CycloneDX SBOM for production dependencies.
 - MCP 2026-07-28 is supported alongside older protocol versions.
 - 304 generated Polarion REST tools from the committed OpenAPI-derived map.
