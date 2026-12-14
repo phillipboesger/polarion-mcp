@@ -298,3 +298,15 @@ test('catch-all policies apply to inner operations, not Code Mode wrappers', asy
     })
   }
 })
+
+test('project egress rejects a code mode inner call before HTTP', async () => {
+  const { setProjectPolicy } = await import('../src/project-scope.js')
+  setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"}]'))
+  try {
+    await withCodeMode({}, async (client, seen) => {
+      const result = await run(client, 'return await polarion.getWorkItem({projectId:"B",workItemId:"WI-1"})')
+      assert.match(text(result), /MCP_POLICY project scope/)
+      assert.equal(seen.length, 0)
+    })
+  } finally { setProjectPolicy(undefined) }
+})

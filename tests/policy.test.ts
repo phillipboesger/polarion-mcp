@@ -44,7 +44,9 @@ test('parsePolicy fails startup with a clear message on invalid input', async ()
   assert.throws(() => parsePolicy('[{"action":"block","tool":5}]'), /tool must be a string/)
   assert.throws(() => parsePolicy('["block"]'), /each rule must be an object/)
   assert.throws(() => parsePolicy('[{"action":"block","tool":""}]'), /tool must not be an empty string/)
-  assert.throws(() => parsePolicy('[{"action":"block","project":"  "}]'), /MCP_POLICY.*project rules are not supported/)
+  assert.throws(() => parsePolicy('[{"action":"block","project":"  "}]'), /project must not be an empty string/)
+  assert.throws(() => parsePolicy('[{"action":"block","project":5}]'), /project must be a string/)
+  assert.throws(() => parsePolicy('[{"action":"requireConfirmation","project":"A"}]'), /requireConfirmation/)
   assert.throws(() => parsePolicy('[{"action":"block","severity":"high"}]'), /unknown key 'severity'/)
   assert.throws(() => parsePolicy('{"rules":[],"extra":true}'), /unknown top-level key 'extra'/)
   const root = await tempRoot()
@@ -134,11 +136,11 @@ test('a configured policy runs in the pipeline and only narrows', async () => {
 
 test('an invalid MCP_POLICY stops the stdio entry at startup', () => {
   const result = spawnSync(process.execPath, ['build-tests/src/index.js'], {
-    env: { ...process.env, BEARER_TOKEN: 'test-token', MCP_POLICY: '{"rules":[{"project":"X","action":"allow"}]}' },
+    env: { ...process.env, BEARER_TOKEN: 'test-token', MCP_POLICY: '{"rules":[{"project":"X","action":"requireConfirmation"}]}' },
     encoding: 'utf8', timeout: 20_000,
   })
   assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /MCP_POLICY rule 0: project rules are not supported/)
+  assert.match(result.stderr, /MCP_POLICY rule 0: requireConfirmation/)
 })
 
 test('the stdio entry options apply a blocking policy to generated tools too', async () => {
@@ -262,4 +264,33 @@ test('read-only composite filter audits a refused write dependency', async () =>
   const [a, b] = InMemoryTransport.createLinkedPair(); const client = new Client({ name: 'policy-test', version: '1' })
   try { await server.connect(b); await client.connect(a); const result = await client.callTool({ name: 'policy_filter_probe', arguments: {} }); assert.equal(result.isError, true); assert.ok(events.some(e => e.tool === 'deleteProject' && e.outcome === 'denied')) }
   finally { unregister(); await client.close(); await server.close() }
+})
+
+test('project rules do not block the pre-call hook', async () => {
+  const hook = createPolicyHook(parsePolicy('[{"project":"A","action":"block"}]'))
+  assert.equal((await hook.beforeCall(hookCall('getWorkItems'))).action, 'allow')
+})
+
+test('project egress rejects a composite dependency before HTTP', async () => {
+  const { setProjectPolicy } = await import('../src/project-scope.js')
+  const saved = process.env.BEARER_TOKEN
+  process.env.BEARER_TOKEN = 'test-token'
+  setProjectPolicy(parsePolicy('[{"project":"A","action":"allow"}]'))
+  let requests = 0
+  const upstream = createServer((_req, res) => { requests++; res.end('{}') })
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const unregister = registerVirtualTool({ name: 'project_egress_composite', title: 'Probe', description: 'Probe', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true }, toolset: 'composites', handler: (_args, ctx) => ctx.callPolarionTool('getWorkItem', { projectId: 'B', workItemId: 'WI-1' }) })
+  const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}` })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'project-egress-test', version: '1' })
+  try {
+    await server.connect(b); await client.connect(a)
+    const result = await client.callTool({ name: 'project_egress_composite', arguments: {} })
+    assert.equal(result.isError, true)
+    assert.equal(requests, 0)
+  } finally {
+    unregister(); await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve()))
+    setProjectPolicy(undefined)
+    if (saved === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = saved
+  }
 })

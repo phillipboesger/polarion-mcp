@@ -16,6 +16,7 @@ const root = process.env.LIVE_BUILD_DIR
 export const API_BASE_URL = process.env.LIVE_API_BASE_URL;
 export const PAT = process.env.LIVE_PAT;
 export const PROJECT = process.env.LIVE_PROJECT || "elibrary";
+export const PROJECT_2 = process.env.LIVE_PROJECT_2 || "drivepilot";
 
 if (!API_BASE_URL || !PAT) {
   throw new Error("Set LIVE_API_BASE_URL (e.g. http://localhost/polarion/rest/v1) and LIVE_PAT (a Polarion personal access token)");

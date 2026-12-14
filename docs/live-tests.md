@@ -19,7 +19,7 @@ LIVE_API_BASE_URL=https://polarion.example.com/polarion/rest/v1 \
 LIVE_PAT=your-token npm run test:live
 ```
 
-`LIVE_PROJECT` selects the project used for write scenarios; the suite's default is defined in `tests/live/`. `LIVE_BUILD_DIR` can point the runner at a different build. See [configuration.md](./configuration.md) for server settings; these live-test variables are consumed by the test runner.
+`LIVE_PROJECT` selects the project used for write scenarios; the suite's default is defined in `tests/live/`. `LIVE_PROJECT_2` names a second project for the project-rules test (default `drivepilot`). `LIVE_BUILD_DIR` can point the runner at a different build. See [configuration.md](./configuration.md) for server settings; these live-test variables are consumed by the test runner.
 
 The suite creates and removes test data on the configured instance. Use a disposable project with appropriate permissions.
 
