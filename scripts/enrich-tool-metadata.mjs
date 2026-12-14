@@ -497,6 +497,21 @@ entries = entries.map((entry, i) => {
   return updated;
 });
 
+// Insert before examples, which are parsed as JSON by downstream tooling.
+const markdownTools = new Set(['postWorkItems', 'patchWorkItem', 'patchWorkItems', 'patchAllWorkItems', 'postDocuments', 'patchDocument', 'postComments']);
+const markdownNote = 'Markdown input: use text/markdown for new rich text; do not write back an edited value_markdown because images, macros and table formatting can be lost.';
+entries = entries.map((entry, i) => {
+  if (!markdownTools.has(names[i])) return entry;
+  entry = entry.replace(` ${markdownNote}`, '');
+  const bounds = findDescriptionBounds(entry);
+  if (!bounds) return entry;
+  const text = entry.slice(bounds.contentStart, bounds.contentEnd);
+  const position = text.indexOf('Examples:');
+  if (position < 0) return appendNote(entry, 'Markdown input:', markdownNote).entry;
+  const at = bounds.contentStart + position;
+  return entry.slice(0, at) + markdownNote + ' ' + entry.slice(at);
+});
+
 const newMapArrayText = `[${entries.join(',')}]`;
 const out = src.slice(0, start) + newMapArrayText + src.slice(end);
 

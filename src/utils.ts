@@ -146,6 +146,19 @@ export function sanitizeInputSchema(schema: any, nameMap: NameMap = {}): any {
     if (Array.isArray(copy[k])) copy[k] = copy[k].map((s: any) => sanitizeInputSchema(s, nameMap));
   }
 
+  // Advertise Markdown only for direct JSON:API rich-text attributes. The
+  // executor converts it before validating against the original schema.
+  const request = copy.properties?.requestBody;
+  const data = request?.properties?.data;
+  const attributes = (data?.items ?? data)?.properties?.attributes?.properties;
+  if (attributes) {
+    for (const field of Object.values(attributes) as any[]) {
+      const types = field?.properties?.type?.enum;
+      if (Array.isArray(types) && types.includes('text/html') && !types.includes('text/markdown')) {
+        field.properties.type.enum = [...types, 'text/markdown'];
+      }
+    }
+  }
   return copy;
 }
 
