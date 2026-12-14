@@ -1,4 +1,3 @@
-import type { AxiosRequestConfig } from 'axios';
 import { sendWithRetry, type SendWithRetryOpts } from './httpClient.js';
 
 export function supportsExpectedUpdated(definition: { method: string; pathTemplate: string }): boolean {
@@ -14,7 +13,7 @@ export function validExpectedUpdated(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(value) && Number.isFinite(Date.parse(value));
 }
 
-export async function checkExpectedUpdated(config: AxiosRequestConfig, opts: SendWithRetryOpts, expected: string, document: boolean, id: string): Promise<string | undefined> {
+export async function checkExpectedUpdated(config: Parameters<typeof sendWithRetry>[0], opts: SendWithRetryOpts, expected: string, document: boolean, id: string): Promise<string | undefined> {
   let current: unknown;
   try {
     const response = await sendWithRetry({ ...config, method: 'GET', data: undefined, params: { [document ? 'fields[documents]' : 'fields[workitems]']: 'updated' } }, opts);
