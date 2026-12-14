@@ -24,7 +24,9 @@ The two do not conflict. Both act as the signed-in Polarion user, so permissions
 | Audit log | Not documented | Optional metadata-only JSONL tool-call audit log |
 | Tool and project rules | Not documented | `MCP_POLICY` applies tool and project rules; GET responses are not filtered |
 | OAuth read-only role | Not documented | `polarion:read` scope restricts OAuth callers to read-only tools |
-| Bundled skills | Not documented | Eight skills for clients supporting Skills over MCP |
+| Stale-write refusal | Not documented | `expected_updated` refuses a Work Item or Document update when someone else changed it since it was read |
+| Rich text input | Not documented | HTML, or Markdown converted before the write |
+| Bundled skills | Not documented | Nine skills for clients supporting Skills over MCP |
 | Release SBOM | Not documented | Attested CycloneDX SBOM for production dependencies |
 | MCP 2026-07-28 | Not documented | Supported alongside older protocol versions |
 | LiveDocs | Reads the Document body as HTML, creates Documents, creates and moves parts; no Markdown or section reading | Markdown and section reading, plus document import and attachment upload |
