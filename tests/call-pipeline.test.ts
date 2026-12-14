@@ -8,6 +8,7 @@ import { listVirtualTools, registerVirtualTool } from '../src/virtual-tools.js'
 import { enabledTools } from '../src/tool-filter.js'
 import { sanitizeInputSchema } from '../src/utils.js'
 import { isVerifiableRoute, withVerifyProperty } from '../src/write-verification.js'
+import { withExpectedUpdatedProperty } from '../src/overwrite-guard.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createPolarionServer } from '../src/server.js'
@@ -89,7 +90,7 @@ test('call pipeline preserves generated catalogue and gates synthetic/generated 
     try {
       const actual = (await app.request(2, 'tools/list')).result.tools.map((tool: { name: string; inputSchema: unknown }) => ({ name: tool.name, inputSchema: tool.inputSchema }))
       const expected = [
-        ...[...enabledTools.values()].map(tool => ({ name: tool.name, inputSchema: sanitizeInputSchema(withVerifyProperty(tool)) })),
+        ...[...enabledTools.values()].map(tool => ({ name: tool.name, inputSchema: sanitizeInputSchema(withExpectedUpdatedProperty({ ...tool, inputSchema: withVerifyProperty(tool) })) })),
         ...COMPOSITE_TOOLS.map(tool => ({ name: tool.name, inputSchema: tool.inputSchema })),
       ].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
       assert.equal(expected.length, enabledTools.size + COMPOSITE_TOOLS.length)
