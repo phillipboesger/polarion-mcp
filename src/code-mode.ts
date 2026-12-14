@@ -200,7 +200,8 @@ function stripLinks(value: unknown): unknown {
 function unwrap(result: CallToolResult): unknown {
   if (result.structuredContent !== undefined) return result.structuredContent;
   const text = result.content.filter(item => item.type === 'text').map(item => (item as { text: string }).text).join('\n');
-  try { return JSON.parse(text); } catch { return text; }
+  // Tools without an output schema (every write) answer in text behind a status line.
+  try { return JSON.parse(text.replace(/^API Response \(Status: \d+\):\n/, '')); } catch { return text; }
 }
 
 /** Result of a confirmed call that was held back because its script had already ended. */

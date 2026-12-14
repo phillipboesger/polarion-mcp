@@ -9,7 +9,7 @@ import { declarationFor, schemaToType } from '../src/code-mode.js'
 import { createPolicyHook, parsePolicy } from '../src/policy.js'
 
 interface Seen { method: string; url: string; body: string }
-async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Record<string, string> }, run: (client: Client, seen: Seen[], events: any[]) => Promise<T>): Promise<T> {
+async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Record<string, string>; mismatch?: boolean }, run: (client: Client, seen: Seen[], events: any[]) => Promise<T>): Promise<T> {
   const seen: Seen[] = []
   const events: any[] = []
   const upstream = createHttpServer((req, res) => {
@@ -17,6 +17,9 @@ async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Re
     req.on('data', chunk => { body += chunk })
     req.on('end', () => {
       seen.push({ method: req.method ?? '', url: req.url ?? '', body })
+      if (opts.mismatch && req.method === 'PATCH') { res.writeHead(204).end(); return }
+      if (opts.mismatch && req.method === 'POST') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: [{ id: 'P/WI-123' }] })); return }
+      if (opts.mismatch && req.url?.includes('workitems')) { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: { attributes: { title: 'old' } } })); return }
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ data: [{ type: 'projects', id: 'P', attributes: { name: 'Demo', description: 'untrusted text' } }] }))
     })
@@ -28,6 +31,7 @@ async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Re
   for (const [k, v] of Object.entries(opts.env ?? {})) process.env[k] = v
   const serverOpts: Partial<PolarionServerOptions> = { ...opts }
   delete (serverOpts as { env?: unknown }).env
+  delete (serverOpts as { mismatch?: unknown }).mismatch
   const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, extensions: { auditSink: { record: event => { events.push(event) } } }, ...serverOpts })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   const client = new Client({ name: 'code-mode-test', version: '1' })
@@ -310,3 +314,26 @@ test('project egress rejects a code mode inner call before HTTP', async () => {
     })
   } finally { setProjectPolicy(undefined) }
 })
+
+
+test('write verification errors preserve mismatch details and created IDs in execute and catch', async () => {
+  await withCodeMode({ mismatch: true }, async client => {
+    const patch = 'await polarion.patchWorkItem({ projectId: "P", workItemId: "WI-1", requestBody: { data: { type: "workitems", attributes: { title: "NEW" } } } })';
+    for (const code of [`return ${patch}`, `try { ${patch} } catch (e) { return e.message }`]) {
+      const result = await run(client, code);
+      assert.match(text(result), /mismatch/i);
+      assert.match(text(result), /title/);
+    }
+    const created = await run(client, 'return await polarion.postWorkItems({ projectId: "P", requestBody: { data: [{ type: "workitems", attributes: { title: "NEW", type: "task" } }] } })');
+    assert.equal(created.isError, true);
+    assert.match(text(created), /WI-123/);
+    assert.match(text(created), /mismatch/i);
+  });
+});
+
+test('a verified write reaches the script as an object, not as status-line text', async () => {
+  await withCodeMode({ mismatch: true }, async client => {
+    const result = await run(client, 'return await polarion.patchWorkItem({ projectId: "P", workItemId: "WI-1", requestBody: { data: { type: "workitems", id: "P/WI-1", attributes: { title: "old" } } } })');
+    assert.equal(JSON.parse(text(result)).result.verification.status, 'verified');
+  });
+});

@@ -24,10 +24,10 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import rateLimit from 'express-rate-limit';
 import { enabledTools, toolFilterWarnings } from './tool-filter.js';
-import { parseProfile } from './profile.js';
+import { applyProfile, parseProfile } from './profile.js';
 import { registerCompositeTools } from './composite-search.js';
 import { listVirtualTools } from './virtual-tools.js';
-import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings } from './config.js';
+import { SERVER_NAME, SERVER_VERSION, API_BASE_URL, configurationWarnings, flagOn } from './config.js';
 import { ESSENTIAL_GPT_TOOLS } from './gpt-tools.js';
 import { createRestToolsRouter, specServerUrl, type RestToolsOptions } from './rest-api.js';
 import { safeEqual } from './sealed.js';
@@ -46,7 +46,7 @@ export interface HttpAppOptions {
   rateLimit?: { windowMs: number; limit: number };
   trustProxy?: string | number;
   executeTool?: RestToolsOptions['executeTool'];
-  /** Runs calls through the shared pipeline (policy, audit, confirmation); set when MCP_POLICY or MCP_AUDIT_LOG is configured. */
+  /** Runs calls through the shared pipeline (policy, audit, confirmation); set when policy, audit, confirmation, or marking is configured. */
   callTool?: RestToolsOptions['callTool'];
 }
 
@@ -173,6 +173,28 @@ const safeMessage = redact(String(err?.message ?? err));
 return app;
 }
 
+/** Build the optional shared REST pipeline from startup configuration. */
+export function createHttpToolCaller(input: NodeJS.ProcessEnv, apiBaseUrl: string): RestToolsOptions['callTool'] {
+const env = { ...input };
+parseProfile(env);
+applyProfile(env);
+const auditLogPath = parseAuditLogPath(env.MCP_AUDIT_LOG);
+const policyFile = parsePolicy(env.MCP_POLICY);
+// Preserve direct execution when no shared-pipeline feature is enabled.
+const confirmDestructive = flagOn(env.MCP_CONFIRM_DESTRUCTIVE);
+const markUntrusted = flagOn(env.MCP_MARK_UNTRUSTED);
+return auditLogPath || policyFile.rules.length > 0 || confirmDestructive || markUntrusted
+  ? createToolCaller({
+    tools: enabledTools, apiBaseUrl, transport: 'http', confirmDestructive, markUntrusted,
+    verifyWrites: env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false',
+    writeLimits: writeLimitsFromEnv(env),
+    maxResponseChars: parseMaxResponseChars(env.MCP_MAX_RESPONSE_CHARS),
+    ...(auditLogPath ? { extensions: { auditSink: createFileAuditSink({ path: auditLogPath, logger: console }) } } : {}),
+    ...(policyFile.rules.length > 0 ? { policy: createPolicyHook(policyFile) } : {}),
+  })
+  : undefined;
+}
+
 /**
  * Start the server
  */
@@ -185,23 +207,7 @@ parseProfile(env);
 registerCompositeTools();
 // Composites are known names, but this wrapper does not serve them.
 for (const warning of toolFilterWarnings(listVirtualTools(), undefined, [])) console.error(`[WARN] ${warning}`);
-// Startup configuration: environment is read here, the app receives options.
-const auditLogPath = parseAuditLogPath(env.MCP_AUDIT_LOG);
-const policyFile = parsePolicy(env.MCP_POLICY);
-// The REST wrapper runs tools through the shared pipeline (policy, audit,
-// confirmation) whenever MCP_POLICY or MCP_AUDIT_LOG is configured, so both
-// variables apply to this entry point exactly as to stdio and the MCP HTTP
-// server; with neither set, calls keep using direct execution.
-const callTool = auditLogPath || policyFile.rules.length > 0
-  ? createToolCaller({
-    tools: enabledTools, apiBaseUrl: API_BASE_URL, transport: 'http',
-    verifyWrites: env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false',
-    writeLimits: writeLimitsFromEnv(env),
-    maxResponseChars: parseMaxResponseChars(env.MCP_MAX_RESPONSE_CHARS),
-    ...(auditLogPath ? { extensions: { auditSink: createFileAuditSink({ path: auditLogPath, logger: console }) } } : {}),
-    ...(policyFile.rules.length > 0 ? { policy: createPolicyHook(policyFile) } : {}),
-  })
-  : undefined;
+const callTool = createHttpToolCaller(env, API_BASE_URL);
 const trustProxy = parseTrustProxy(env.TRUST_PROXY);
 const app = createHttpApp({ apiKey: HTTP_API_KEY, env, port: Number(PORT), trustProxy, callTool });
 const server = app.listen(PORT, () => {

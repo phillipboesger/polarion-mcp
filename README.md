@@ -123,6 +123,7 @@ By default it can read and write whatever your PAT allows, without a server prom
 | Read everything, write selected operations | `MCP_TOOLS=all-reads,patchWorkItem` |
 | Call rules per tool (read-only, confirmation, block; use a restricted Polarion token to limit projects) | `MCP_POLICY` (JSON file or inline JSON) |
 | Confirmation for destructive calls, Polarion text marked as untrusted | `MCP_PROFILE=safe` |
+| Audit tool-call metadata | `MCP_AUDIT_LOG` (JSONL file path) |
 | A limit on tool calls per user and minute | `MCP_RATE_LIMIT_TOOLS=60` |
 | A preview of one write without saving | `dry_run: true` on the call |
 
@@ -146,7 +147,7 @@ On top of the plain REST calls:
 - Higher-level tools search work items by structured filters, lint queries, trace links, read LiveDocs as Markdown, change status after checking required fields, upload attachments and wait for jobs ([usage](docs/usage.md#composite-tools)).
 - Wrong enum values, custom-field keys and user references on work items are refused before the call. After creating or updating a work item, or updating a LiveDoc, the server reads the result back and reports it as verified, mismatch or uncertain.
 - The model gets guided prompts and offline query guides ([details](docs/resources-and-prompts.md)). Clients that support [Skills over MCP](https://modelcontextprotocol.io/specification/2026-07-28) also get eight bundled skills, among them query syntax, requirement authoring, traceability audit, test management and safe writes.
-- Operators get HTTP proxy and private CA support, JSON logs, upload allowlists ([configuration](docs/configuration.md)), MIT source, build provenance and signed container images ([supply chain](docs/quality/supply-chain.md)).
+- Operators get HTTP proxy and private CA support, JSON logs, upload allowlists ([configuration](docs/configuration.md)), MIT source, an attested CycloneDX SBOM, build provenance and signed container images ([supply chain](docs/quality/supply-chain.md)).
 
 ## Supported clients
 

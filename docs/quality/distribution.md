@@ -41,7 +41,7 @@ Each version-tag release also carries `polarion-mcp-vVERSION.zip` (build, `packa
 
 ## CycloneDX SBOM
 
-Each version-tag release also carries `polarion-mcp-VERSION.cdx.json`, a CycloneDX bill of materials generated from the lockfile (`npx --yes @cyclonedx/cyclonedx-npm --package-lock-only`). It lists the exact dependency versions a release depends on, so vulnerability scanners and procurement checks can audit a release without installing it. The workflow validates the document shape and the file is attested together with the ZIP and the `.mcpb`.
+Each version-tag release also carries `polarion-mcp-VERSION.cdx.json`, a CycloneDX bill of materials generated from the lockfile (`npx --yes @cyclonedx/cyclonedx-npm --package-lock-only --omit dev`). It lists the exact production dependency versions a release depends on, so vulnerability scanners and procurement checks can audit a release without installing it. The workflow validates the document shape and the file is attested together with the ZIP and the `.mcpb`.
 
 ## Claude Desktop Extension
 

@@ -21,6 +21,12 @@ The two do not conflict. Both act as the signed-in Polarion user, so permissions
 | Preview | Not available | `dry_run` on writes shows the request and a read-back diff |
 | Write verification | Create and update return only the ID; status transitions report `status_verified` | Create and patch read back and report `verified`, `mismatch` or `uncertain` |
 | Read-only and delete protection | Follows the user's permissions; no delete tools | `MCP_READ_ONLY`, optional confirmation for calls classified as destructive, per-user rate limit |
+| Audit log | Not documented | Optional metadata-only JSONL tool-call audit log |
+| Tool and project rules | Not documented | `MCP_POLICY` applies tool and project rules; GET responses are not filtered |
+| OAuth read-only role | Not documented | `polarion:read` scope restricts OAuth callers to read-only tools |
+| Bundled skills | Not documented | Eight skills for clients supporting Skills over MCP |
+| Release SBOM | Not documented | Attested CycloneDX SBOM for production dependencies |
+| MCP 2026-07-28 | Not documented | Supported alongside older protocol versions |
 | LiveDocs | Reads the Document body as HTML, creates Documents, creates and moves parts; no Markdown or section reading | Markdown and section reading, plus document import and attachment upload |
 | Untrusted content | Not available | Optional markers around user-written text (`MCP_MARK_UNTRUSTED`) |
 | Where it runs | Inside Polarion | Next to your client or on a server you operate; OAuth for claude.ai and ChatGPT |
