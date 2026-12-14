@@ -52,10 +52,12 @@ export async function createFakePolarion(): Promise<FakePolarion> {
       const path = (req.url ?? "").split("?")[0]!
       requests.push({ method: req.method ?? "", path, body, authorization: req.headers.authorization })
       if (req.headers.authorization !== `Bearer ${PAT}`) { res.writeHead(401).end(); return }
+      if (path.endsWith("/metadata")) { json(res, 200, { data: { type: "metadata", id: "metadata" } }); return }
       if (req.method === "DELETE") { res.writeHead(204).end(); return }
       if (req.method === "PATCH" || req.method === "POST") {
         try { lastWorkItemWrite = JSON.parse(body) as { attributes?: unknown } } catch { lastWorkItemWrite = undefined }
       }
+      if (path.endsWith("/actions/createProject")) { json(res, 200, { data: { type: "projects", id: "demo", attributes: { name: "Demo" } } }); return }
       if (path.endsWith("/log/content")) { res.writeHead(200, { "content-type": "text/plain" }); res.end("compat job log tail"); return }
       if (path.endsWith("/jobs/actions/execute")) {
         json(res, 200, { data: [{ type: "jobs", id: "compat-job", attributes: { state: "finished" }, status: { type: "OK" } }] })

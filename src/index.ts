@@ -66,7 +66,7 @@ async function main(): Promise<void> {
     const policyFile = parsePolicy(process.env.MCP_POLICY);
     // Loaded once per process; stdout carries the protocol, so warnings go to stderr.
     const skills = await loadBundledSkills(message => console.error(`[WARN] ${message}`));
-    const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined), skills,
+    const serverOptions = { ...parseLogSetting(process.env.MCP_LOG), transport: 'stdio', maxResponseChars, writeLimits: writeLimitsFromEnv(process.env), rateLimitTools: parseToolRateLimit(process.env.MCP_RATE_LIMIT_TOOLS), markUntrusted: flagOn(process.env.MCP_MARK_UNTRUSTED), confirmDestructive: flagOn(process.env.MCP_CONFIRM_DESTRUCTIVE), apiBaseUrl: API_BASE_URL, confirmationState: new ConfirmationState(process.env.MCP_TOKEN_SECRET || undefined), skills,
       ...(auditLogPath ? { extensions: { auditSink: createFileAuditSink({ path: auditLogPath, logger: console }) } } : {}),
       ...(policyFile.rules.length ? { policy: createPolicyHook(policyFile) } : {}),
     } as const;

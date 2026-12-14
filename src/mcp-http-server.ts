@@ -1108,7 +1108,7 @@ export async function shutdownHttpServer(httpServer: HttpServer, closeAllSession
  * Required env: `API_BASE_URL`. Optional: `MCP_PUBLIC_URL` (enables the OAuth
  * login flow), `MCP_TOKEN_SECRET` (keeps logins valid across restarts),
  * `GPT_CLIENT_ID` + `GPT_CLIENT_SECRET` (enable Custom GPT Actions),
- * `MCP_HTTP_PORT` (or `HTTP_PORT`), `MCP_HTTP_HOST`, `MCP_ALLOWED_HOSTS`
+ * `PORT`, `MCP_HTTP_HOST`, `MCP_ALLOWED_HOSTS`
  * (comma-separated), `TRUST_PROXY` (e.g. "loopback" behind a same-host proxy),
  * `MCP_ALLOWED_REDIRECT_PREFIXES` (comma-separated OAuth redirect URI allowlist),
  * `MCP_ALLOWED_REDIRECT_PRESETS` (comma-separated client presets: claude, chatgpt,
@@ -1124,7 +1124,7 @@ export function startMcpHttpServer(options: { logger?: Pick<Console, 'warn'> } =
   parseProfile(process.env);
   registerCompositeTools();
   for (const warning of toolFilterWarnings(listVirtualTools())) console.error(`[WARN] ${warning}`);
-  const port = Number(process.env.MCP_HTTP_PORT || process.env.PORT || process.env.HTTP_PORT || 3000);
+  const port = Number(process.env.PORT || 3000);
   const allowedHosts = (process.env.MCP_ALLOWED_HOSTS || '')
     .split(',')
     .map(h => h.trim())
@@ -1162,7 +1162,7 @@ export function startMcpHttpServer(options: { logger?: Pick<Console, 'warn'> } =
   const policyFile = parsePolicy(process.env.MCP_POLICY);
 
   const { app, closeAllSessions } = createMcpHttpApp({
-    allowedHosts, publicUrl, tokenSecret, previousTokenSecrets, gptClient, trustProxy, allowedOrigins: configuredAllowedOrigins.length ? configuredAllowedOrigins : undefined, allowedRedirectUris, allowedRedirectPresets, cimdEnabled, maxResponseChars, verifyWrites: process.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false', writeLimits: writeLimitsFromEnv(process.env), rateLimitTools, markUntrusted, logFormat, logLevel, confirmDestructive, apiBaseUrl: API_BASE_URL,
+    allowedHosts, publicUrl, tokenSecret, previousTokenSecrets, gptClient, trustProxy, allowedOrigins: configuredAllowedOrigins.length ? configuredAllowedOrigins : undefined, allowedRedirectUris, allowedRedirectPresets, cimdEnabled, maxResponseChars, writeLimits: writeLimitsFromEnv(process.env), rateLimitTools, markUntrusted, logFormat, logLevel, confirmDestructive, apiBaseUrl: API_BASE_URL,
     // Loaded once per process at startup; the first request awaits the resolved catalog.
     skills: loadBundledSkills(message => console.error(`[WARN] ${message}`)),
     ...(auditLogPath ? { extensions: { auditSink: createFileAuditSink({ path: auditLogPath, logger: console }) } } : {}),

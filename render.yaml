@@ -30,10 +30,6 @@ services:
       - key: NODE_VERSION
         value: "22"
 
-      # HTTP Server port (Render will override this automatically)
-      - key: HTTP_PORT
-        value: "3000"
-
       # Polarion API Configuration
       # Set these in Render Dashboard → Environment → Add Environment Variable
       - key: API_BASE_URL

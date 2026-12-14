@@ -74,7 +74,7 @@ export async function startHttpServer() {
       PATH: process.env.PATH ?? "",
       API_BASE_URL,
       MCP_MODE: "full",
-      MCP_HTTP_PORT: String(port),
+      PORT: String(port),
       MCP_PUBLIC_URL: base,
       MCP_TOKEN_SECRET: randomBytes(32).toString("hex"),
     },

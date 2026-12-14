@@ -131,7 +131,6 @@ app.use(createRestToolsRouter({
   unauthorizedDescription: 'Authentication failed - invalid or missing API key',
   executeTool: options.executeTool,
   callTool: options.callTool,
-  verifyWrites: options.env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false',
   writeLimits: writeLimitsFromEnv(options.env),
   maxResponseChars: parseMaxResponseChars(options.env.MCP_MAX_RESPONSE_CHARS),
 }));
@@ -186,7 +185,6 @@ const markUntrusted = flagOn(env.MCP_MARK_UNTRUSTED);
 return auditLogPath || policyFile.rules.length > 0 || confirmDestructive || markUntrusted
   ? createToolCaller({
     tools: enabledTools, apiBaseUrl, transport: 'http', confirmDestructive, markUntrusted,
-    verifyWrites: env.MCP_VERIFY_WRITES?.trim().toLowerCase() !== 'false',
     writeLimits: writeLimitsFromEnv(env),
     maxResponseChars: parseMaxResponseChars(env.MCP_MAX_RESPONSE_CHARS),
     ...(auditLogPath ? { extensions: { auditSink: createFileAuditSink({ path: auditLogPath, logger: console }) } } : {}),
@@ -200,7 +198,7 @@ return auditLogPath || policyFile.rules.length > 0 || confirmDestructive || mark
  */
 function startHttpServer(env: NodeJS.ProcessEnv): void {
 dotenv.config({ quiet: true });
-const PORT = env.PORT || env.HTTP_PORT || 3000;
+const PORT = env.PORT || 3000;
 const HTTP_API_KEY = env.HTTP_API_KEY;
 if (!HTTP_API_KEY) throw new Error('HTTP_API_KEY is required');
 parseProfile(env);

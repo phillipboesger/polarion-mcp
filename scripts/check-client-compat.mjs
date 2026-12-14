@@ -245,7 +245,7 @@ async function main() {
       });
       httpServer = track(spawn(process.execPath, [path.join(root, 'build/mcp-http-server.js')], {
         cwd: tempRoot,
-        env: serverEnv(fake.base, { MCP_HTTP_PORT: String(port), MCP_HTTP_HOST: '127.0.0.1' }),
+        env: serverEnv(fake.base, { PORT: String(port), MCP_HTTP_HOST: '127.0.0.1' }),
         stdio: ['ignore', 'ignore', 'pipe'],
       }));
       const stderr = [];

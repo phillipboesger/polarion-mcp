@@ -34,13 +34,6 @@ const DEFAULT_INITIAL_BACKOFF_MS = 1000;
  */
 const DEFAULT_POST_MUTATION_DELAY_MS = 150;
 
-export function writeSettleMsFromEnv(value: string | undefined): number {
-  if (value === undefined) return DEFAULT_POST_MUTATION_DELAY_MS;
-  const parsed = Number(value);
-  if (value.trim() && /^\d+$/.test(value.trim()) && Number.isSafeInteger(parsed)) return parsed;
-  console.warn('[WARN] Invalid MCP_WRITE_SETTLE_MS; using default 150 ms.');
-  return DEFAULT_POST_MUTATION_DELAY_MS;
-}
 /** Upper bound for one request, so a hung Polarion cannot hang a tool call forever. */
 const DEFAULT_TIMEOUT_MS = 120_000;
 /** Methods that may be resent after a 5xx: repeating them has the same effect. */
@@ -127,7 +120,7 @@ export async function sendWithRetry(
     httpClient = axios,
     maxRetries = DEFAULT_MAX_RETRIES,
     initialBackoffMs = DEFAULT_INITIAL_BACKOFF_MS,
-    postMutationDelayMs = writeSettleMsFromEnv(process.env.MCP_WRITE_SETTLE_MS),
+    postMutationDelayMs = DEFAULT_POST_MUTATION_DELAY_MS,
     signal,
   } = opts;
   signal?.throwIfAborted();

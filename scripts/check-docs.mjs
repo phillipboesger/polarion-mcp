@@ -158,7 +158,7 @@ function checker(root) {
   // These keys are read from the ProcessEnv object passed to specServerUrl().
   if (fs.existsSync(path.join(root, 'src/rest-api.ts'))) {
     const text = read(root, 'src/rest-api.ts');
-    for (const name of ['PUBLIC_URL', 'RENDER_EXTERNAL_URL']) {
+    for (const name of ['MCP_PUBLIC_URL', 'RENDER_EXTERNAL_URL']) {
       const index = text.indexOf(`env.${name}`);
       if (index >= 0) sourceEnv.set(name, ['src/rest-api.ts', lineAt(text, index)]);
     }

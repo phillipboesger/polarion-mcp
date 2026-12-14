@@ -371,7 +371,7 @@ test('SIGTERM ends the HTTP server with a modern call and a half-sent request in
   await once(probe, 'listening');
   const port = (probe.address() as AddressInfo).port;
   await new Promise<void>(resolve => probe.close(() => resolve()));
-  const child = spawn(process.execPath, ['build/mcp-http-server.js'], { env: stdioEnv(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}/polarion/rest/v1`, { MCP_HTTP_PORT: String(port), MCP_HTTP_HOST: '127.0.0.1' }), stdio: ['ignore', 'pipe', 'ignore'] });
+  const child = spawn(process.execPath, ['build/mcp-http-server.js'], { env: stdioEnv(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}/polarion/rest/v1`, { PORT: String(port), MCP_HTTP_HOST: '127.0.0.1' }), stdio: ['ignore', 'pipe', 'ignore'] });
   const c = client();
   let halfSent: Socket | undefined;
   try {

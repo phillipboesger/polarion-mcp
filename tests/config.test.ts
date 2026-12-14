@@ -119,3 +119,12 @@ test("configurationWarnings tells a stdio user what is missing, and an HTTP depl
   assert.equal(http.length, 1)
   assert.match(http[0], /API_BASE_URL/)
 })
+
+test("removed options warn independently without confusing MCP_PUBLIC_URL", async () => {
+  const { deprecatedConfigWarnings } = await importFreshConfig("removed-options")
+  const removed = ["HTTP_PORT", "MCP_HTTP_PORT", "PUBLIC_URL", "MCP_VERIFY_WRITES", "MCP_WRITE_SETTLE_MS", "MCP_CODE_TIMEOUT_MS", "MCP_UPLOAD_ALLOW_HTTP"]
+  const env = Object.fromEntries(removed.map(name => [name, "set"]))
+  const warnings: string[] = deprecatedConfigWarnings(env)
+  for (const name of removed) assert.ok(warnings.some(warning => warning.startsWith(`${name} is no longer supported`)), name)
+  assert.deepEqual(deprecatedConfigWarnings({ MCP_PUBLIC_URL: "https://example.test" }), [])
+})

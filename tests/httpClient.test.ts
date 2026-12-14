@@ -70,16 +70,3 @@ test("read and write requests reserve different pacing intervals", async () => {
   assert.ok(times[1] - times[0] >= 65)
   assert.ok(times[3] - times[2] >= 340)
 })
-
-test("write settle environment accepts non-negative integers and rejects invalid values", async () => {
-  const { writeSettleMsFromEnv } = await import('../src/httpClient.js')
-  assert.equal(writeSettleMsFromEnv('250'), 250)
-  assert.equal(writeSettleMsFromEnv('0'), 0)
-  const original = console.warn
-  const warnings: string[] = []
-  console.warn = (message: string) => { warnings.push(message) }
-  try {
-    for (const value of ['-1', '1.5', '', 'abc']) assert.equal(writeSettleMsFromEnv(value), 150)
-    assert.equal(warnings.length, 4)
-  } finally { console.warn = original }
-})

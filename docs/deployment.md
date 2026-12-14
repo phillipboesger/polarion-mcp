@@ -17,7 +17,7 @@ Required environment variables on Render:
 
 Optional environment variables:
 
-- HTTP_PORT when the platform does not provide PORT-like routing automatically.
+- PORT to override the default port 3000.
 - MCP_PUBLIC_URL, MCP_TOKEN_SECRET, MCP_ALLOWED_REDIRECT_PREFIXES (or MCP_ALLOWED_REDIRECT_PRESETS), and TRUST_PROXY when deploying the Streamable HTTP MCP server with OAuth. Render must start `node build/mcp-http-server.js` for that mode; the provided blueprint currently builds the REST wrapper.
 - NODE_EXTRA_CA_CERTS for an additional company CA PEM; keep certificate verification enabled.
 
@@ -48,14 +48,14 @@ The published image runs Streamable HTTP by default. Follow the [Server setup gu
 
 For stdio, run the same image with `docker run -i --rm`, pass `API_BASE_URL` and `BEARER_TOKEN`, and override the command with `node build/index.js`. Do not detach a stdio container.
 
-For REST/OpenAPI, override the command with `node build/http-server.js`, configure `API_BASE_URL`, `BEARER_TOKEN`, `HTTP_API_KEY` and `PUBLIC_URL`, and keep the loopback port mapping. REST callers authenticate with `HTTP_API_KEY`; calls run under the deployment PAT. The [REST wrapper guide](guides/clients/rest-wrapper.md) contains the complete command.
+For REST/OpenAPI, override the command with `node build/http-server.js`, configure `API_BASE_URL`, `BEARER_TOKEN`, `HTTP_API_KEY` and `MCP_PUBLIC_URL`, and keep the loopback port mapping. REST callers authenticate with `HTTP_API_KEY`; calls run under the deployment PAT. The [REST wrapper guide](guides/clients/rest-wrapper.md) contains the complete command.
 
 ## Other Platforms
 
 - REST HTTP deployments run node build/http-server.js (or build/index.js after `npm run build:http`).
 - Streamable HTTP MCP deployments run node build/mcp-http-server.js.
 - stdio MCP runs node build/index.js under an MCP client (after a normal `npm run build`).
-- Ensure HTTP_PORT is provided by the platform or set explicitly.
+- Ensure PORT is provided by the platform or set explicitly.
 
 ## Mode-Specific Deployment Notes
 
@@ -107,7 +107,7 @@ Environment=MCP_PUBLIC_URL=https://polarion.example.com
 # Keeps logins valid across restarts; readable by root only.
 EnvironmentFile=/etc/polarion-mcp/secrets.env
 Environment=MCP_HTTP_HOST=127.0.0.1
-Environment=MCP_HTTP_PORT=3000
+Environment=PORT=3000
 Environment=MCP_ALLOWED_HOSTS=polarion.example.com
 # Apache on the same host: rate limits per client, not one counter for everyone.
 Environment=TRUST_PROXY=loopback

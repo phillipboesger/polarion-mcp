@@ -26,7 +26,7 @@ docker run -d --name polarion-rest \
   -e API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 \
   -e BEARER_TOKEN=YOUR_POLARION_PAT \
   -e HTTP_API_KEY=YOUR_WRAPPER_API_KEY \
-  -e PUBLIC_URL=https://YOUR-SERVER \
+  -e MCP_PUBLIC_URL=https://YOUR-SERVER \
   -e TRUST_PROXY=1 \
   ghcr.io/phillipboesger/polarion-mcp:1.9.6 \
   node build/http-server.js
