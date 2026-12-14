@@ -24,6 +24,7 @@ const { loadBundledSkills } = await import("../../src/skills.js")
 after(async () => { await fake.close() })
 
 const SKILL_URIS = [
+  "skill://document-review/SKILL.md",
   "skill://polarion-query-syntax/SKILL.md",
   "skill://reporting-and-bulk-queries/SKILL.md",
   "skill://requirement-authoring/SKILL.md",
@@ -72,7 +73,7 @@ test("stdio, old client: bare initialize capabilities, skills/list, skills/get a
     assert.deepEqual(session.initializeCapabilities, EXTENSION)
     const list = await session.rpc("skills/list")
     assert.deepEqual(list.result.skills.map((skill: { uri: string }) => skill.uri).sort(), SKILL_URIS)
-    const get = await session.rpc("skills/get", { uri: SKILL_URIS[0] })
+    const get = await session.rpc("skills/get", { uri: "skill://polarion-query-syntax/SKILL.md" })
     assert.equal(get.result.skill.frontmatter.name, "polarion-query-syntax")
     for (const uri of SKILL_URIS) {
       const read = await session.rpc("resources/read", { uri })
@@ -93,7 +94,7 @@ test("stdio, modern client: SkillsClient lists, gets and verifies the bundled sk
     assert.deepEqual(c.getServerCapabilities(), EXTENSION)
     const { skills } = await host.list()
     assert.deepEqual(skills.map(skill => skill.uri).sort(), SKILL_URIS)
-    const manifest = await host.read(skills.find(skill => skill.uri === SKILL_URIS[0])!)
+    const manifest = await host.read(skills.find(skill => skill.uri === "skill://polarion-query-syntax/SKILL.md")!)
     assert.match(manifest.text ?? "", /Lucene/)
     const resources = await c.listResources()
     for (const uri of SKILL_URIS) assert.ok(resources.resources.some(resource => resource.uri === uri), uri)
@@ -122,7 +123,7 @@ test("HTTP, old client: exact initialize capabilities, skills over a raw session
     await rawRpc(server.base, PAT, { jsonrpc: "2.0", method: "notifications/initialized" }, session)
     const list = await rawRpc(server.base, PAT, { jsonrpc: "2.0", id: 2, method: "skills/list" }, session)
     assert.deepEqual((list.json?.result as { skills: Array<{ uri: string }> })?.skills.map(skill => skill.uri).sort(), SKILL_URIS)
-    const read = await rawRpc(server.base, PAT, { jsonrpc: "2.0", id: 3, method: "resources/read", params: { uri: SKILL_URIS[0] } }, session)
+    const read = await rawRpc(server.base, PAT, { jsonrpc: "2.0", id: 3, method: "resources/read", params: { uri: "skill://polarion-query-syntax/SKILL.md" } }, session)
     assert.match(JSON.stringify(read.json?.result), /^{"contents":\[\{"uri":"skill:\/\/polarion-query-syntax\/SKILL\.md"/)
     const traversal = await rawRpc(server.base, PAT, { jsonrpc: "2.0", id: 4, method: "resources/read", params: { uri: "skill://../../package.json" } }, session)
     assert.ok(traversal.json?.error, "traversal must fail")
@@ -138,7 +139,7 @@ test("HTTP, modern client: SkillsClient over Streamable HTTP", async () => {
     await c.connect(new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }))
     const { skills } = await host.list()
     assert.equal(skills.length, SKILL_URIS.length)
-    assert.ok((await host.get(SKILL_URIS[2])).skill.frontmatter.name === "requirement-authoring")
+    assert.ok((await host.get("skill://requirement-authoring/SKILL.md")).skill.frontmatter.name === "requirement-authoring")
   } finally { await c.close(); await server.close() }
 })
 

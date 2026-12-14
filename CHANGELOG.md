@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a document review skill that previews findings before posting comments.
 - Accept Markdown for new rich-text content, converting it safely to HTML before writes.
 
 - Single Work Item and Document patches accept `expected_updated` to refuse stale writes. The read-then-write check cannot detect changes between the check and the write.

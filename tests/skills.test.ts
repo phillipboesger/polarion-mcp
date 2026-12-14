@@ -21,6 +21,7 @@ const SKILL_URIS = [
   "skill://polarion-query-syntax/SKILL.md",
   "skill://requirement-authoring/SKILL.md",
   "skill://traceability-audit/SKILL.md",
+  "skill://document-review/SKILL.md",
   "skill://test-management/SKILL.md",
   "skill://safe-writes/SKILL.md",
   "skill://work-item-and-document-editing/SKILL.md",
