@@ -73,7 +73,7 @@ test("project rules allow live writes within the allowed project", async (t) => 
 
   const comment = "Project policy live comment";
   await checked(client, "postComments", { ...scope, requestBody: { data: [{ type: "workitem_comments", attributes: { text: { type: "text/html", value: `<p>${comment}</p>` } } }] } });
-  const comments = await checked(client, "getComments", scope);
+  const comments = await checked(client, "getComments", { ...scope, fields: { workitem_comments: "@all" } });
   assert.ok(json(comments.text).data.some((item) => item.attributes?.text?.value?.includes(comment)), "comment was not persisted");
 
   const fileName = "project-policy-live.txt";
