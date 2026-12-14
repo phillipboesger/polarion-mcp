@@ -23,7 +23,7 @@ test('document review comments persist on a LiveDoc and its Work Item', async t 
   }
   const tag = randomUUID()
   const spaceId = '_default'
-  const created = await checked('postDocuments', { projectId: PROJECT, spaceId, requestBody: { data: [{ type: 'documents', attributes: { title: `MCP review ${tag}` } }] } })
+  const created = await checked('postDocuments', { projectId: PROJECT, spaceId, requestBody: { data: [{ type: 'documents', attributes: { moduleName: `mcp-review-${tag}`, title: `MCP review ${tag}` } }] } })
   const documentName = created.data[0].id.split('/').at(-1)
   const doc = { projectId: PROJECT, spaceId, documentName }
   const item = await checked('postWorkItems', { projectId: PROJECT, requestBody: { data: [{ type: 'workitems', attributes: { type: 'task', title: `MCP review ${tag}` } }] } })
