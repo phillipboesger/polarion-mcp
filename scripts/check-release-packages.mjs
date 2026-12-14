@@ -279,7 +279,7 @@ export async function checkPackageOverHttp(serverDir, scratchDir) {
         PATH: process.env.PATH ?? '',
         HOME: process.env.HOME ?? '',
         API_BASE_URL: fake.base,
-        MCP_HTTP_PORT: String(port),
+        PORT: String(port),
         MCP_HTTP_HOST: '127.0.0.1',
       },
       stdio: ['ignore', 'ignore', 'pipe'],

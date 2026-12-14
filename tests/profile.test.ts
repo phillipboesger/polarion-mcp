@@ -57,3 +57,14 @@ test("MCP_PROFILE=readonly makes the server read-only end to end", () => {
   })
   assert.equal(result.stdout.trim(), "false true")
 })
+
+test("all built entry points reject an unknown profile", () => {
+  for (const entry of ["index", "mcp-http-server", "http-server"]) {
+    const result = spawnSync(process.execPath, [`build/${entry}.js`], {
+      env: { PATH: process.env.PATH, MCP_PROFILE: "unknown", HTTP_API_KEY: "test", API_BASE_URL: "http://127.0.0.1:9", BEARER_TOKEN: "test" },
+      encoding: "utf8", timeout: 20_000,
+    })
+    assert.notEqual(result.status, 0, entry)
+    assert.match(result.stderr + result.stdout, /MCP_PROFILE must be standard, safe, readonly/, entry)
+  }
+})

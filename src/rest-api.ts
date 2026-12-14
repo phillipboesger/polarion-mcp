@@ -32,18 +32,18 @@ import { withExpectedUpdatedProperty } from './overwrite-guard.js';
  *
  * The specs are public, and a Custom GPT imports whatever URL they name, so the
  * request's Host header (anyone can send one, a cache may keep the answer) is
- * not trusted when the deployment knows its own address: `PUBLIC_URL`, or the
+ * not trusted when the deployment knows its own address: `MCP_PUBLIC_URL`, or the
  * `RENDER_EXTERNAL_URL` Render sets. Without either, a plain `host[:port]` is
  * echoed (https, http for localhost) and anything else falls back to localhost.
  *
  * @param env - The environment to read the public URL from.
  * @param port - The port the server listens on, for the localhost fallback.
  * @returns A function giving the spec's server URL for a request.
- * @throws Error if `PUBLIC_URL` is not an http(s) origin.
+ * @throws Error if `MCP_PUBLIC_URL` is not an http(s) origin.
  */
 export function specServerUrl(env: NodeJS.ProcessEnv, port: number): (req: Request) => string {
-  const source = env.PUBLIC_URL?.trim() ? 'PUBLIC_URL' : 'RENDER_EXTERNAL_URL';
-  const configured = env.PUBLIC_URL?.trim() || env.RENDER_EXTERNAL_URL?.trim();
+  const source = env.MCP_PUBLIC_URL?.trim() ? 'MCP_PUBLIC_URL' : 'RENDER_EXTERNAL_URL';
+  const configured = env.MCP_PUBLIC_URL?.trim() || env.RENDER_EXTERNAL_URL?.trim();
   if (configured) {
     let url: URL;
     try {
@@ -68,7 +68,6 @@ export function specServerUrl(env: NodeJS.ProcessEnv, port: number): (req: Reque
  * Options for {@link createRestToolsRouter}.
  */
 export interface RestToolsOptions {
-  verifyWrites?: boolean;
   writeLimits?: WriteLimits;
   /** Guards the tool routes; the OpenAPI specs stay public. */
   authenticate: RequestHandler;
@@ -258,7 +257,7 @@ export function createRestToolsRouter(options: RestToolsOptions): express.Router
       const result = options.callTool
         ? await options.callTool(toolName, toolArgs, aborted.signal)
         : await executeToolWithPagination(toolName, toolDefinition, toolArgs, securitySchemes, executeTool, {
-          apiBaseUrl: API_BASE_URL, maxResponseChars: options.maxResponseChars, signal: aborted.signal, verifyWrites: options.verifyWrites, writeLimits: options.writeLimits,
+          apiBaseUrl: API_BASE_URL, maxResponseChars: options.maxResponseChars, signal: aborted.signal, writeLimits: options.writeLimits,
         });
 
       // Extract text content from MCP response format

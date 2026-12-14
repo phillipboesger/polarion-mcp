@@ -397,13 +397,13 @@ test("distinct OAuth client ids from one IP hit the per-IP token ceiling", async
 })
 
 test("public OAuth startup warns when no trusted proxy is configured and ignores unknown presets", async () => {
-  const envKeys = ["MCP_HTTP_PORT", "MCP_HTTP_HOST", "MCP_PUBLIC_URL", "MCP_TOKEN_SECRET", "MCP_ALLOWED_REDIRECT_PREFIXES", "MCP_ALLOWED_REDIRECT_PRESETS", "TRUST_PROXY"] as const
+  const envKeys = ["PORT", "MCP_HTTP_HOST", "MCP_PUBLIC_URL", "MCP_TOKEN_SECRET", "MCP_ALLOWED_REDIRECT_PREFIXES", "MCP_ALLOWED_REDIRECT_PRESETS", "TRUST_PROXY"] as const
   const previous = new Map(envKeys.map(key => [key, process.env[key]]))
   const warnings: string[] = []
   const originalLog = console.log
   let server: ReturnType<typeof startMcpHttpServer> | undefined
   try {
-    process.env.MCP_HTTP_PORT = "0"
+    process.env.PORT = "0"
     process.env.MCP_HTTP_HOST = "127.0.0.1"
     process.env.MCP_PUBLIC_URL = "https://mcp.example"
     process.env.MCP_TOKEN_SECRET = "a-secret-long-enough-for-startup-warning-test"
@@ -434,12 +434,12 @@ test("public OAuth startup warns when no trusted proxy is configured and ignores
 })
 
 test("MCP_CIMD_ENABLED is read in the start function and exposed in OAuth discovery", async () => {
-  const envKeys = ["MCP_HTTP_PORT", "MCP_HTTP_HOST", "MCP_PUBLIC_URL", "MCP_TOKEN_SECRET", "MCP_CIMD_ENABLED", "MCP_ALLOWED_REDIRECT_PREFIXES", "MCP_ALLOWED_REDIRECT_PRESETS"] as const
+  const envKeys = ["PORT", "MCP_HTTP_HOST", "MCP_PUBLIC_URL", "MCP_TOKEN_SECRET", "MCP_CIMD_ENABLED", "MCP_ALLOWED_REDIRECT_PREFIXES", "MCP_ALLOWED_REDIRECT_PRESETS"] as const
   const previous = new Map(envKeys.map(key => [key, process.env[key]]))
   const originalLog = console.log
   let server: ReturnType<typeof startMcpHttpServer> | undefined
   try {
-    process.env.MCP_HTTP_PORT = "0"
+    process.env.PORT = "0"
     process.env.MCP_HTTP_HOST = "127.0.0.1"
     process.env.MCP_PUBLIC_URL = "https://mcp.example"
     process.env.MCP_TOKEN_SECRET = "a-secret-long-enough-for-cimd-env-test"

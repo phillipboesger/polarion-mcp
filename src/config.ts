@@ -81,6 +81,13 @@ export function configurationWarnings(env: NodeJS.ProcessEnv, options: { needsTo
 
 /** Settings that no longer exist: ignored at startup, with a note on what applies now (never the value). */
 const REMOVED_SETTINGS: Record<string, string> = {
+  HTTP_PORT: 'use PORT (default 3000).',
+  MCP_HTTP_PORT: 'use PORT (default 3000).',
+  PUBLIC_URL: 'use MCP_PUBLIC_URL, or RENDER_EXTERNAL_URL on Render.',
+  MCP_VERIFY_WRITES: 'read-back is on by default; use verify: false per call.',
+  MCP_WRITE_SETTLE_MS: 'the delay is fixed at 150 ms.',
+  MCP_CODE_TIMEOUT_MS: 'the timeout is fixed at 60 seconds.',
+  MCP_UPLOAD_ALLOW_HTTP: 'URL uploads require HTTPS.',
   MCP_TOOLSETS: 'NOT enforced any more: use MCP_TOOLS to restrict operations and MCP_READ_ONLY=true to block writes.',
   MCP_OMIT_OUTPUT_SCHEMA: 'tools/list holds two tools in the default Code Mode, so output schemas no longer matter.',
   MCP_COMPLETIONS: 'argument completions were removed.',

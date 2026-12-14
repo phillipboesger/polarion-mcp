@@ -427,7 +427,7 @@ if (SCENARIO) {
     test(`${entry} warns once about unusable MCP_TOOLS names`, { timeout: 30_000 }, async () => {
       const port = await freePort();
       const child = spawn(process.execPath, [resolve('build-tests/src', entry)], {
-        env: { ...process.env, MCP_TOOLS: 'getworkitem,nope', API_BASE_URL: 'http://127.0.0.1:9', BEARER_TOKEN: 't', HTTP_API_KEY: 'k', MCP_TRANSPORT: '', MCP_HTTP_PORT: String(port), PORT: String(port) },
+        env: { ...process.env, MCP_TOOLS: 'getworkitem,nope', API_BASE_URL: 'http://127.0.0.1:9', BEARER_TOKEN: 't', HTTP_API_KEY: 'k', MCP_TRANSPORT: '', PORT: String(port) },
         stdio: ['pipe', 'pipe', 'pipe'],
       });
       let output = '';

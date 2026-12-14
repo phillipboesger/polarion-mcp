@@ -29,7 +29,7 @@ export interface AttachmentFetchTestOptions {
 }
 
 function envConfig(): UploadConfig {
-  return { roots: process.env.MCP_UPLOAD_ROOTS, maxBytes: process.env.MCP_UPLOAD_MAX_BYTES, urlHosts: process.env.MCP_UPLOAD_URL_HOSTS, allowHttp: process.env.MCP_UPLOAD_ALLOW_HTTP };
+  return { roots: process.env.MCP_UPLOAD_ROOTS, maxBytes: process.env.MCP_UPLOAD_MAX_BYTES, urlHosts: process.env.MCP_UPLOAD_URL_HOSTS };
 }
 
 function parseHostAllowlist(value: string | undefined): Set<string> {
@@ -132,7 +132,7 @@ export async function fetchAttachmentUrl(rawUrl: string, config: UploadConfig = 
   try { url = new URL(rawUrl); } catch { throw new Error('url must be a valid absolute URL'); }
   const deadline = Date.now() + (testOptions.timeoutMs ?? FETCH_TIMEOUT_MS);
   for (let redirects = 0; ; redirects++) {
-    if (url.protocol !== 'https:' && !(allowHttp && url.protocol === 'http:')) throw new Error('URL upload requires HTTPS (HTTP requires MCP_UPLOAD_ALLOW_HTTP=true)');
+    if (url.protocol !== 'https:' && !(allowHttp && url.protocol === 'http:')) throw new Error('URL upload requires HTTPS');
     if (url.username || url.password || url.hash) throw new Error('URL must not contain credentials or a fragment');
     const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
     if (!allowedHosts.has(hostname)) throw new Error('URL host is not in MCP_UPLOAD_URL_HOSTS');
@@ -211,7 +211,7 @@ export function createUploadAttachmentTool(configProvider: () => UploadConfig = 
       spaceId: { type: 'string', description: 'Required for `document` and `page`; space ID within the project.' },
     }, required: ['type', 'projectId', 'id'], description: 'Polarion target reference; document and page targets also require spaceId.' },
     filePath: { type: 'string', description: 'Absolute local file path, available only over stdio and only under a configured MCP_UPLOAD_ROOTS directory.' },
-    url: { type: 'string', description: 'Absolute HTTPS URL whose hostname is listed in MCP_UPLOAD_URL_HOSTS; HTTP requires explicit server opt-in.' },
+    url: { type: 'string', description: 'Absolute HTTPS URL whose hostname is listed in MCP_UPLOAD_URL_HOSTS.' },
     fileName: { type: 'string', description: 'Optional attachment filename override without path separators; defaults to the source filename.' },
     title: { type: 'string', description: 'Optional attachment title stored by Polarion.' },
     dry_run: { type: 'boolean', default: false, description: 'Preview file metadata and digest without sending an attachment request.' },

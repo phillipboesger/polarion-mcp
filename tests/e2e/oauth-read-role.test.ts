@@ -33,7 +33,7 @@ async function start(mode: 'full' | 'code') {
   const base = `http://127.0.0.1:${port}`
   const child = spawn(process.execPath, ['build/mcp-http-server.js'], { stdio: 'ignore', env: {
     PATH: process.env.PATH, API_BASE_URL: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}/polarion/rest/v1`,
-    MCP_MODE: mode, MCP_HTTP_PORT: String(port), MCP_PUBLIC_URL: base, MCP_TOKEN_SECRET: SECRET,
+    MCP_MODE: mode, PORT: String(port), MCP_PUBLIC_URL: base, MCP_TOKEN_SECRET: SECRET,
     GPT_CLIENT_ID: 'test-gpt', GPT_CLIENT_SECRET: 'gpt-client-secret-0123456789abcdef',
   } })
   const close = async () => {

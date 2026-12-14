@@ -26,7 +26,7 @@ export const DEFAULT_SANDBOX_LIMITS: SandboxLimits = {
   maxLogBytes: 8 * 1024,
   maxResultBytes: 256 * 1024,
 };
-const TIMEOUT_MESSAGE = 'Execution timed out. Increase MCP_CODE_TIMEOUT_MS or split a long job into smaller scripts.';
+const TIMEOUT_MESSAGE = 'Execution timed out. Split a long job into smaller scripts.';
 export type HostFunction = (args: unknown) => Promise<unknown>;
 export interface SandboxResult {
   ok: boolean;

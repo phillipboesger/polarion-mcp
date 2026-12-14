@@ -29,7 +29,7 @@ async function rpc(base: string, token: string, state?: string, code = script) {
 for (const kind of ['http', 'stdio'] as const) {
   test(`${kind}: execute resumes after three confirmations without repeating writes`, async () => {
     const server = kind === 'http' ? await app() : undefined;
-    const transport = server ? new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }) : new StdioClientTransport({ command: process.execPath, args: ['build/index.js'], env: stdioEnv(fake.base, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_VERIFY_WRITES: 'false', MCP_TOKEN_SECRET: SECRET }) });
+    const transport = server ? new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }) : new StdioClientTransport({ command: process.execPath, args: ['build/index.js'], env: stdioEnv(fake.base, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_TOKEN_SECRET: SECRET }) });
     const client = new Client({ name: 'resume-test', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' } });
     let prompts = 0; client.setRequestHandler('elicitation/create', async () => { prompts++; return { action: 'accept', content: { confirm: true } }; });
     const start = fake.requests.length;
@@ -228,7 +228,7 @@ for (const kind of ['http', 'stdio'] as const) {
         close = async () => { await instance.closeAllSessions(); };
         cleanup = async () => { await instance.closeAllSessions(); listener.closeAllConnections(); await new Promise<void>(resolve => listener.close(() => resolve())); await pending; delete process.env.MCP_MODE; };
       } else {
-        const child = spawn(process.execPath, ['build/index.js'], { env: stdioEnv(upstreamBase, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_VERIFY_WRITES: 'false', MCP_TOKEN_SECRET: SECRET, API_BASE_URL: upstreamBase }), stdio: ['pipe', 'pipe', 'ignore'] });
+        const child = spawn(process.execPath, ['build/index.js'], { env: stdioEnv(upstreamBase, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_TOKEN_SECRET: SECRET, API_BASE_URL: upstreamBase }), stdio: ['pipe', 'pipe', 'ignore'] });
         const lines = createInterface({ input: child.stdout });
         const send = async (id: number, state?: string) => {
           const response = once(lines, 'line');
@@ -297,7 +297,7 @@ for (const kind of ['http', 'stdio'] as const) {
   for (const sent of [0, 1]) for (const action of ['decline', 'cancel'] as const) {
     test(`${kind}: ${action} reports ${sent} previously sent writes`, async () => {
       const server = kind === 'http' ? await app() : undefined;
-      const transport = server ? new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }) : new StdioClientTransport({ command: process.execPath, args: ['build/index.js'], env: stdioEnv(fake.base, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_VERIFY_WRITES: 'false', MCP_TOKEN_SECRET: SECRET }) });
+      const transport = server ? new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }) : new StdioClientTransport({ command: process.execPath, args: ['build/index.js'], env: stdioEnv(fake.base, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_TOKEN_SECRET: SECRET }) });
       const client = new Client({ name: 'decline-count', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' } });
       let prompts = 0;
       client.setRequestHandler('elicitation/create', async () => ++prompts === sent + 2 ? { action } : { action: 'accept', content: { confirm: true } });
@@ -315,7 +315,7 @@ for (const kind of ['http', 'stdio'] as const) {
 for (const kind of ['http', 'stdio'] as const) for (const cancel of [false, true]) {
   test(`${kind}: ${cancel ? 'cancellation' : 'progress'} follows the resuming request`, async () => {
     const server = kind === 'http' ? await app() : undefined;
-    const transport = server ? new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }) : new StdioClientTransport({ command: process.execPath, args: ['build/index.js'], env: stdioEnv(fake.base, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_VERIFY_WRITES: 'false', MCP_TOKEN_SECRET: SECRET }) });
+    const transport = server ? new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }) : new StdioClientTransport({ command: process.execPath, args: ['build/index.js'], env: stdioEnv(fake.base, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_TOKEN_SECRET: SECRET }) });
     const client = new Client({ name: 'resume-progress', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' } });
     client.setRequestHandler('elicitation/create', async () => ({ action: 'accept', content: { confirm: true } }));
     const progress: number[] = [];
@@ -338,7 +338,7 @@ for (const kind of ['http', 'stdio'] as const) for (const cancel of [false, true
 for (const kind of ['http', 'stdio'] as const) {
   test(`${kind}: aborting the finished request does not abort its paused run`, async () => {
     const server = kind === 'http' ? await app() : undefined;
-    const transport = server ? new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }) : new StdioClientTransport({ command: process.execPath, args: ['build/index.js'], env: stdioEnv(fake.base, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_VERIFY_WRITES: 'false', MCP_TOKEN_SECRET: SECRET }) });
+    const transport = server ? new StreamableHTTPClientTransport(new URL(`${server.base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${PAT}` } } }) : new StdioClientTransport({ command: process.execPath, args: ['build/index.js'], env: stdioEnv(fake.base, { MCP_MODE: 'code', MCP_CONFIRM_DESTRUCTIVE: 'true', MCP_TOKEN_SECRET: SECRET }) });
     const client = new Client({ name: 'finished-abort', version: '1' }, { capabilities: { elicitation: { form: {} } }, versionNegotiation: { mode: 'auto' }, inputRequired: { autoFulfill: false } });
     const args = { name: 'execute', arguments: { code: "await polarion.deleteProject({projectId:'demo'});" } };
     const answer = { confirm: { action: 'accept', content: { confirm: true } } };

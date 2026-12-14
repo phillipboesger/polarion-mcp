@@ -1,6 +1,6 @@
 # polarion-mcp — Multi-stage build
 #
-# Runs the MCP Streamable HTTP server on port 3000 (MCP_HTTP_PORT overrides).
+# Runs the MCP Streamable HTTP server on port 3000 (PORT overrides).
 # For stdio (MCP registry clients): docker run -i <image> node build/index.js
 #
 # Required env vars at runtime:
@@ -8,7 +8,7 @@
 #   (no credentials: each client sends its own Polarion PAT as the Bearer token of /mcp)
 #
 # Optional:
-#   MCP_HTTP_PORT               (default 3000)
+#   PORT               (default 3000)
 #   MCP_HTTP_HOST               bind address (default 0.0.0.0; use 127.0.0.1 behind a TLS proxy)
 #   MCP_ALLOWED_HOSTS           comma-separated allow-list for DNS-rebinding protection
 #   NODE_TLS_REJECT_UNAUTHORIZED=0  disable SSL verification for self-signed certs

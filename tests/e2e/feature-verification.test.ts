@@ -106,7 +106,7 @@ test('HTTP audit records real calls without request or response content', async 
   await new Promise<void>(resolve => socket.close(() => resolve()))
   const base = `http://127.0.0.1:${port}`
   const path = join(dir, 'audit.jsonl')
-  const child = spawn(process.execPath, ['build/mcp-http-server.js'], { env: { PATH: process.env.PATH, API_BASE_URL: proxyBase, MCP_MODE: 'full', MCP_HTTP_PORT: String(port), MCP_PUBLIC_URL: base, MCP_TOKEN_SECRET: 'e2e-sealing-secret-that-is-long-enough-123', MCP_AUDIT_LOG: path }, stdio: 'ignore' })
+  const child = spawn(process.execPath, ['build/mcp-http-server.js'], { env: { PATH: process.env.PATH, API_BASE_URL: proxyBase, MCP_MODE: 'full', PORT: String(port), MCP_PUBLIC_URL: base, MCP_TOKEN_SECRET: 'e2e-sealing-secret-that-is-long-enough-123', MCP_AUDIT_LOG: path }, stdio: 'ignore' })
   t.after(async () => { child.kill(); proxy.closeAllConnections(); await new Promise<void>(resolve => proxy.close(() => resolve())); await fake.close(); await rm(dir, { recursive: true, force: true }) })
   let ready = false
   for (let i = 0; i < 100; i++) {

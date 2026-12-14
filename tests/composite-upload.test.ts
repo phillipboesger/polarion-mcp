@@ -200,3 +200,16 @@ test('URL previews fetch the source and are not marked as sending nothing', asyn
     assert.notEqual(tool.dryRunSafe, true);
   } finally { await fixture.close(); }
 });
+
+test('the removed MCP_UPLOAD_ALLOW_HTTP setting no longer permits plain HTTP uploads', async () => {
+  const before = { hosts: process.env.MCP_UPLOAD_URL_HOSTS, allow: process.env.MCP_UPLOAD_ALLOW_HTTP };
+  process.env.MCP_UPLOAD_URL_HOSTS = 'files.example.org';
+  process.env.MCP_UPLOAD_ALLOW_HTTP = 'true';
+  try {
+    await assert.rejects(fetchAttachmentUrl('http://files.example.org/a.txt'), /requires HTTPS/);
+  } finally {
+    for (const [name, value] of [['MCP_UPLOAD_URL_HOSTS', before.hosts], ['MCP_UPLOAD_ALLOW_HTTP', before.allow]] as const) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});

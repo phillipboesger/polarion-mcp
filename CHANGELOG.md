@@ -1,8 +1,15 @@
 # Changelog
 
-## 1.9.6
+## Unreleased
 
 - Add a document review skill that previews findings before posting comments.
+
+### Breaking
+
+- Removed `HTTP_PORT` and `MCP_HTTP_PORT` (use `PORT`), `PUBLIC_URL` (use `MCP_PUBLIC_URL`), `MCP_VERIFY_WRITES` (use per-call `verify: false`), `MCP_WRITE_SETTLE_MS` (fixed at 150 ms), `MCP_CODE_TIMEOUT_MS` (fixed at 60 s), and `MCP_UPLOAD_ALLOW_HTTP` (HTTPS required).
+
+## 1.9.6
+
 - Accept Markdown for new rich-text content, converting it safely to HTML before writes. `[x](polarion:PROJ/WI-1)` inserts a Work Item link.
 
 - Single Work Item and Document patches accept `expected_updated` to refuse stale writes. The read-then-write check cannot detect changes between the check and the write.
