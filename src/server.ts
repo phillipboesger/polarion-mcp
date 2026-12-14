@@ -13,6 +13,7 @@
  * expose exactly the same tools, resources, and prompts.
  */
 
+import { convertMarkdownRequestBody } from './markdown-input.js';
 import { Server, McpServer, ResourceTemplate, UriTemplate, inputRequired, inputResponse } from "@modelcontextprotocol/server";
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { ConfirmationState, confirmationBinding, confirmationPrincipal, type VerifiedConfirmation } from './confirmation-state.js';
@@ -568,11 +569,20 @@ async function callToolPipeline(toolName: string, args: Record<string, unknown>,
     const durationMs = Math.max(0, Date.now() - started);
     const dryRunFlag = (() => { try { return normalizeDryRun(args.dry_run); } catch { return undefined; } })();
     const project = auditProjectId(args);
+    let auditArgs = args;
+    if (generated && args.requestBody !== undefined) {
+      try {
+        const multipart = generated.requestBodyContentType?.toLowerCase().startsWith('multipart/form-data');
+        const body = multipart && typeof args.requestBody === 'string' ? JSON.parse(args.requestBody) : args.requestBody;
+        const conversion = convertMarkdownRequestBody(body);
+        if (conversion.converted) auditArgs = { ...args, requestBody: multipart && typeof args.requestBody === 'string' ? JSON.stringify(conversion.body) : conversion.body };
+      } catch { /* Invalid input remains auditable without affecting the refusal. */ }
+    }
     await options.extensions.auditSink.record({
       timestamp: new Date().toISOString(), correlationId,
       // An unknown name is recorded as unknown; the raw client-supplied string is not audit data.
       tool: virtual || generated || dependencyTools.has(toolName) ? toolName : 'unknown',
-      argsHash: hashAuditValue(args),
+      argsHash: hashAuditValue(auditArgs),
       userIdHash: createHash('sha256').update(principal.id).digest('hex'),
       outcome, durationMs,
       ...(dryRunFlag !== undefined ? { dryRun: dryRunFlag } : {}),

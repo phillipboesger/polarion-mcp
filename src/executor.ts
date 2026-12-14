@@ -17,6 +17,7 @@
  * - Security Schemes: Authentication methods (Bearer, OAuth2, API Key, Basic Auth)
  */
 
+import { convertMarkdownRequestBody } from './markdown-input.js';
 import { ZodError, type ZodIssue } from "zod";
 import axios, { type AxiosRequestConfig } from "axios";
 import FormData from "form-data";
@@ -645,10 +646,6 @@ export async function executeApiTool(
     // transition period, and it never leaks into `validatedArgs` sent to Polarion.
     const isMutating = MUTATING_METHODS.has(definition.method.toLowerCase());
     const argsForValidation: JsonObject = (typeof toolArgs === 'object' && toolArgs !== null) ? { ...toolArgs } : {};
-    if (definition.requestBodyContentType?.toLowerCase().startsWith('multipart/form-data')
-      && argsForValidation.requestBody && typeof argsForValidation.requestBody === 'object' && !Array.isArray(argsForValidation.requestBody)) {
-      argsForValidation.requestBody = JSON.stringify(argsForValidation.requestBody);
-    }
     // Models often send booleans as strings; an unreadable value must never
     // fall through to the real (possibly irreversible) write.
     const rawDryRun = argsForValidation.dry_run;
@@ -701,6 +698,18 @@ export async function executeApiTool(
         content: [{ type: 'text', text: `Invalid arguments for tool '${toolName}': unknown argument(s) ${unknownKeys.join(', ')}. Valid arguments: ${valid}` }],
         isError: true,
       };
+    }
+
+    let markdownConverted = false;
+    if (isMutating && definition.requestBodyContentType && argsForValidation.requestBody !== undefined) {
+      const multipart = definition.requestBodyContentType.toLowerCase().startsWith('multipart/form-data');
+      let body: unknown = argsForValidation.requestBody;
+      if (multipart && typeof body === 'string') {
+        try { body = JSON.parse(body); } catch { /* Existing validation reports malformed JSON. */ }
+      }
+      const conversion = convertMarkdownRequestBody(body);
+      markdownConverted = conversion.converted;
+      argsForValidation.requestBody = multipart && typeof conversion.body !== 'string' ? JSON.stringify(conversion.body) : conversion.body;
     }
 
     // ===== STEP 1: Validate Arguments =====
@@ -992,6 +1001,7 @@ export async function executeApiTool(
         query: config.params,
         body: dryRunBodyPreview,
         warnings,
+        ...(markdownConverted ? { note: 'Rich text converted from Markdown.' } : {}),
         ...(diff ? { diff } : {}),
       };
       const credentials = Object.entries(headers).filter(([key]) => !['accept', 'content-type'].includes(key.toLowerCase())).flatMap(([, value]) => [value, value.replace(/^(Bearer|Basic)\s+/i, '')]).filter(value => value.length > 3);

@@ -134,13 +134,14 @@ Notes:
     text: `# Writing to Polarion (JSON:API bodies)
 
 All write tools take \`requestBody\` with a top-level \`data\`. Run with \`dry_run: true\` first to validate and preview.
+Rich text accepts \`{"type":"text/markdown","value":"..."}\` for new content. Do not write an edited \`value_markdown\` copy back: images, macros and table formatting can be lost.
 
 ## Create Work Items (postWorkItems)
 \`\`\`json
 {"data": [{"type": "workitems", "attributes": {
   "type": "requirement",
   "title": "Brake pedal response time",
-  "description": {"type": "text/html", "value": "<p>The system shall ...</p>"},
+  "description": {"type": "text/markdown", "value": "The system shall **respond** ..."},
   "priority": "<option id>",
   "<customFieldId>": "value"
 }, "relationships": {
