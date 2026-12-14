@@ -278,7 +278,7 @@ test('REST startup configuration marks Polarion text under MCP_PROFILE=safe', as
     try {
       const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/tools/getProjects`, { method: 'POST', headers: { authorization: 'Bearer key', 'content-type': 'application/json' }, body: JSON.stringify({ arguments: {} }) });
       assert.match(await response.text(), /<polarion-untrusted>Demo/);
-    } finally { await new Promise<void>(resolve => server.close(() => resolve())) }
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
   } finally {
     await new Promise<void>(resolve => upstream.close(() => resolve()));
     if (originalToken === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = originalToken;
