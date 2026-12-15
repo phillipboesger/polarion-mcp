@@ -1,4 +1,5 @@
 import { attrs, errorResult, first, object, resultFailed, resultText, richMarkdown, rows, textResult, type JsonObject } from './composite-utils.js';
+import { findHead, smallestTrue, ReadBudget, ReadBudgetExceeded } from './history-bisect.js';
 import { registerVirtualTool, type VirtualTool } from './virtual-tools.js';
 
 const status = (result: { content: any[] }, code: number) => new RegExp(`(?:Status: |HTTP )${code}\\b`).test(resultText(result as any));
@@ -67,9 +68,12 @@ export const getObjectHistory: VirtualTool = {
     if (args.before_revision !== undefined && (typeof args.before_revision !== 'string' || !/^\d+$/.test(args.before_revision))) return errorResult('before_revision must be a numeric string.');
     if (args.before_revision !== undefined && BigInt(args.before_revision as string) < 2n) return errorResult('before_revision must be 2 or higher.');
     const entries: JsonObject[] = [];
-    const finish = (reason: string, message?: string) => textResult({ entries, next_before_revision: reason === 'limit' ? entries.at(-1)?.revision ?? null : null, stopped_reason: reason, ...(message ? { message } : {}) });
-    const call = async (name: string, params: JsonObject) => { ctx.signal.throwIfAborted(); const result = await ctx.callPolarionTool(name, params); ctx.signal.throwIfAborted(); return result; };
+    let lookup: 'revision_list' | 'bisect' = 'revision_list';
+    const finish = (reason: string, message?: string) => textResult({ entries, lookup, next_before_revision: reason === 'limit' ? entries.at(-1)?.revision ?? null : null, stopped_reason: reason, ...(message ? { message } : {}) });
+    const budget = new ReadBudget();
+    const call = async (name: string, params: JsonObject) => { ctx.signal.throwIfAborted(); budget.use(); const result = await ctx.callPolarionTool(name, params); ctx.signal.throwIfAborted(); return result; };
     const item = async (revision?: string) => call(kind.tool, { projectId: args.projectId, ...Object.fromEntries(kind.ids.map(id => [id, args[id]])), fields: { [kind.resource]: '@all' }, ...(args.type === 'workitem' && args.include_links !== false ? { include: 'linkedWorkItems' } : {}), ...(revision === undefined ? {} : { revision }) });
+    try {
     const before = args.before_revision === undefined ? undefined : (BigInt(args.before_revision as string) - 1n).toString();
     let current = await item(before);
     if (resultFailed(current)) return current;
@@ -87,32 +91,71 @@ export const getObjectHistory: VirtualTool = {
       }
       const found = { data, truncated: true }; cache.set(key, found); return found;
     };
+    let head: number | undefined;
+    let lastRevision: number | undefined = before === undefined ? undefined : Number(before) + 1;
+    let listUnavailable = false;
+    class ReadFailure extends Error { constructor(public result: Awaited<ReturnType<typeof call>>) { super('read failed'); } }
+    const probeProject = async (revision: number) => {
+      const result = await call('getProject', { projectId: args.projectId, revision: String(revision) });
+      if (resultFailed(result)) { if (status(result, 404)) return false; throw new ReadFailure(result); }
+      return true;
+    };
     while (entries.length < limit) {
       const time = timestamp(first(current));
       if (!Number.isFinite(time)) return errorResult('Object is missing a valid updated timestamp.');
       const matched: JsonObject[] = [];
-      for (const offset of [0, -1, 1]) {
+      let fallbackReason = 'revision_not_found';
+      if (!listUnavailable) for (const offset of [0, -1, 1]) {
         const result = await day(new Date(time + offset * 86400000));
-        if (result.error) return status(result.error, 403) ? finish('revisions_forbidden', 'History listing needs permission to read repository revisions; reading one revision with the revision parameter still works.') : result.error;
-        if (result.truncated) return finish('truncated');
+        if (result.error) {
+          if (!status(result.error, 403)) return result.error;
+          fallbackReason = 'revisions_forbidden'; listUnavailable = true; break;
+        }
+        if (result.truncated) { fallbackReason = 'truncated'; break; }
         matched.push(...result.data!.filter(row => Date.parse(attrs(row).created) === time && /^\d+$/.test(revisionNumber(row))));
         if (matched.length) break;
       }
       matched.sort((a, b) => BigInt(revisionNumber(a)) > BigInt(revisionNumber(b)) ? -1 : 1);
       let chosen: JsonObject | undefined; let previous: typeof current | undefined; let atRevision = current;
       for (const candidate of matched) {
-        const r = revisionNumber(candidate);
-        const at = await item(r); if (resultFailed(at)) return at;
+        const revision = revisionNumber(candidate);
+        const at = await item(revision); if (resultFailed(at)) return at;
         if (timestamp(first(at)) !== time) continue;
-        const prior = await item((BigInt(r) - 1n).toString());
+        const prior = await item((BigInt(revision) - 1n).toString());
         if (resultFailed(prior) && !status(prior, 404)) return prior;
         if (!resultFailed(prior) && timestamp(first(prior)) === time) continue;
         chosen = candidate; previous = prior; atRevision = at; break;
       }
-      if (!chosen || !previous) return finish('revision_not_found');
+      if (!chosen || !previous) {
+        lookup = 'bisect';
+        if (head === undefined) {
+          try { head = await findHead(probeProject); }
+          catch (error) { if (error instanceof ReadFailure) return finish(fallbackReason); throw error; }
+        }
+        if (head === undefined) return finish(fallbackReason);
+        const hi = Math.min(head, lastRevision === undefined ? head : lastRevision - 1);
+        let found: number | undefined;
+        try {
+          found = await smallestTrue(1, hi, async revision => {
+            const result = await item(String(revision));
+            if (resultFailed(result)) { if (status(result, 404)) return false; throw new ReadFailure(result); }
+            const updated = timestamp(first(result));
+            if (!Number.isFinite(updated)) throw new ReadFailure(errorResult('Object is missing a valid updated timestamp.'));
+            return updated >= time;
+          });
+        } catch (error) { if (error instanceof ReadFailure) return error.result; throw error; }
+        if (found === undefined) return finish(fallbackReason);
+        atRevision = await item(String(found));
+        if (resultFailed(atRevision)) return atRevision;
+        if (timestamp(first(atRevision)) !== time) return finish('non_monotonic');
+        previous = await item(String(found - 1));
+        if (resultFailed(previous) && !status(previous, 404)) return previous;
+        chosen = { id: `default/${found}`, attributes: { created: attrs(first(atRevision)).updated } };
+      }
       const r = revisionNumber(chosen);
+      lastRevision = Number(r);
       const detail = await call('getRevision', { repositoryName: String(chosen.id).split('/')[0], revision: r, fields: { revisions: '@all' } });
-      if (resultFailed(detail)) return detail;
+      if (resultFailed(detail) && !status(detail, 403)) return detail;
       const old = resultFailed(previous) ? {} : attrs(first(previous)); const now = attrs(first(atRevision));
       const changes = [...new Set([...Object.keys(old), ...Object.keys(now)])].filter(key => key !== 'updated' && JSON.stringify(comparable(old[key])) !== JSON.stringify(comparable(now[key]))).map(field => ({ field, from: shown(old[field]), to: shown(now[field]) }));
       const oldLinks = resultFailed(previous) ? [] : links(object(previous.structuredContent)); const newLinks = links(object(atRevision.structuredContent));
@@ -150,7 +193,7 @@ export const getObjectHistory: VirtualTool = {
         records = { added: addedRecords, removed: removedRecords, changed, ...(beforeRecords.truncated || afterRecords.truncated ? { truncated: true } : {}) };
       }
       const info = first(detail); const author = object(object(object(info.relationships).author).data).id;
-      entries.push({ type: args.type, revision: r, created: attrs(chosen).created, ...(author ? { author } : {}), message: attrs(info).message, changes, ...(records ? { records } : {}), ...(args.type === 'workitem' ? { links: { added, removed } } : {}), ...(changes.length === 0 && added.length === 0 && removed.length === 0 && (!records || (!records.truncated && records.added.length === 0 && records.removed.length === 0 && records.changed.length === 0)) ? { no_field_change: true } : {}) });
+      entries.push({ type: args.type, revision: r, created: attrs(chosen).created, ...(author ? { author } : {}), ...(resultFailed(detail) ? { revision_details: 'unavailable' } : { message: attrs(info).message }), changes, ...(records ? { records } : {}), ...(args.type === 'workitem' ? { links: { added, removed } } : {}), ...(changes.length === 0 && added.length === 0 && removed.length === 0 && (!records || (!records.truncated && records.added.length === 0 && records.removed.length === 0 && records.changed.length === 0)) ? { no_field_change: true } : {}) });
       if (resultFailed(previous)) return finish('created');
       const prevTime = timestamp(first(previous));
       if (!Number.isFinite(prevTime)) return errorResult('Object is missing a valid updated timestamp.');
@@ -158,6 +201,7 @@ export const getObjectHistory: VirtualTool = {
       current = previous;
     }
     return finish('limit');
+    } catch (error) { if (error instanceof ReadBudgetExceeded) return finish('call_budget'); throw error; }
   },
 };
 registerVirtualTool(getObjectHistory);
