@@ -214,6 +214,7 @@ test('all object types use their own read operation, identifiers and fieldset', 
       calls.push({ name, args });
       if (name === 'getRevisions') return response(dates.map((created, index) => ({ id: `default/${index + 1}`, attributes: { created } })));
       if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
+      if (name === 'getTestRecords') return response([]);
       assert.equal(name, tool);
       const revision = Number(args.revision ?? 3);
       if (revision === 0) return fail(404);
@@ -236,4 +237,44 @@ test('all object types use their own read operation, identifiers and fieldset', 
   }
   assert.equal((await getObjectHistory.handler({ type: 'collection', projectId: 'P', collectionId: 'abc' }, context(async () => response({})))).isError, true);
   assert.equal((await getObjectHistory.handler({ type: 'testrun', projectId: 'P', testRunId: 'P/TR-1' }, context(async () => response({})))).isError, true);
+});
+
+
+test('test run history diffs records by test case and iteration', async () => {
+  const date = '2026-01-01T12:00:00Z';
+  const record = (id: string, result: string, iteration = 0) => ({ id: `different-revision/${id}`, attributes: { result, iteration, updated: 'ignored' }, relationships: { testCase: { data: { id: `P/${id}` } } } });
+  const ctx = context(async (name, args) => {
+    if (name === 'getRevisions') return response([{ id: 'default/2', attributes: { created: date } }]);
+    if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
+    if (name === 'getTestRun') return response({ attributes: { updated: args.revision === '1' ? '2026-01-01T11:00:00Z' : date } });
+    if (name === 'getTestRecords') return response(args.revision === '1' ? [record('A', 'failed'), record('B', 'passed')] : [record('A', 'passed'), record('C', 'passed', 1)]);
+    throw new Error(name);
+  });
+  const value = parse(await getObjectHistory.handler({ type: 'testrun', projectId: 'P', testRunId: 'T', limit: 1 }, ctx));
+  const diff = value.entries[0].records;
+  assert.deepEqual(diff.added, [{ testCaseProjectId: 'P', testCaseId: 'C', iteration: 1 }]);
+  assert.deepEqual(diff.removed, [{ testCaseProjectId: 'P', testCaseId: 'B', iteration: 0 }]);
+  assert.deepEqual(diff.changed, [{ record: { testCaseProjectId: 'P', testCaseId: 'A', iteration: 0 }, field: 'result', from: 'failed', to: 'passed' }]);
+});
+
+test('test run record creation, truncation and errors are reported', async () => {
+  const date = '2026-01-01T12:00:00Z'; let mode = 'creation'; let pages = 0;
+  const ctx = context(async (name, args) => {
+    if (name === 'getRevisions') return response([{ id: 'default/1', attributes: { created: date } }]);
+    if (name === 'getRevision') return response({ attributes: { message: 'created' } });
+    if (name === 'getTestRun') return args.revision === '0' ? fail(404) : response({ attributes: { updated: date } });
+    if (name === 'getTestRecords') {
+      if (mode === 'error') return fail(500);
+      pages++;
+      return { content: [], structuredContent: { data: [{ attributes: { iteration: 0 }, relationships: { testCase: { data: { id: 'P/A' } } } }], ...(mode === 'truncated' ? { links: { next: 'next' } } : {}) } };
+    }
+    throw new Error(name);
+  });
+  const args = { type: 'testrun', projectId: 'P', testRunId: 'T' };
+  const first = parse(await getObjectHistory.handler(args, ctx));
+  assert.equal(first.entries[0].records.added.length, 1);
+  mode = 'truncated'; pages = 0;
+  assert.equal(parse(await getObjectHistory.handler(args, ctx)).entries[0].records.truncated, true);
+  assert.equal(pages, 5);
+  mode = 'error'; assert.equal((await getObjectHistory.handler(args, ctx)).isError, true);
 });

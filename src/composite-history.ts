@@ -36,7 +36,7 @@ const idNames = [...new Set(Object.values(kinds).flatMap(kind => kind.ids))];
 
 export const getObjectHistory: VirtualTool = {
   name: 'get_object_history', title: 'Get object history', toolset: 'composites',
-  description: 'List changes to a work item, document, page, test run, plan or collection, newest first. Needs repository revision read access and about three reads per change plus revision searches. Incoming work item links and work item edits inside documents are omitted. Document comments and work item moves, page comments, test record changes and run comments, plan item additions, and collection document additions can move the parent timestamp. Document and plan history do not track contained work item title edits. Test record changes appear as run changes without record details. Comments and attachments may show no_field_change.',
+  description: 'List changes to a work item, document, page, test run, plan or collection, newest first. Needs repository revision read access and about three reads per change plus revision searches. Incoming work item links and work item edits inside documents are omitted. Document comments and work item moves, page comments, test record changes and run comments, plan item additions, and collection document additions can move the parent timestamp. Document and plan history do not track contained work item title edits. Test run entries include added, removed and changed test records, capped at five pages per revision. Comments and attachments may show no_field_change.',
   inputSchema: { type: 'object', properties: {
     type: { type: 'string', enum: ['workitem', 'document', 'page', 'testrun', 'plan', 'collection'], description: 'Object type.' },
     projectId: { type: 'string', minLength: 1, description: 'Project ID.' },
@@ -117,8 +117,40 @@ export const getObjectHistory: VirtualTool = {
       const changes = [...new Set([...Object.keys(old), ...Object.keys(now)])].filter(key => key !== 'updated' && JSON.stringify(comparable(old[key])) !== JSON.stringify(comparable(now[key]))).map(field => ({ field, from: shown(old[field]), to: shown(now[field]) }));
       const oldLinks = resultFailed(previous) ? [] : links(object(previous.structuredContent)); const newLinks = links(object(atRevision.structuredContent));
       const added = newLinks.filter(x => !oldLinks.some(y => JSON.stringify(x) === JSON.stringify(y))); const removed = oldLinks.filter(x => !newLinks.some(y => JSON.stringify(x) === JSON.stringify(y)));
+      let records: JsonObject | undefined;
+      if (args.type === 'testrun') {
+        const loadRecords = async (revision: string) => {
+          const data: JsonObject[] = [];
+          for (let page = 1; page <= 5; page++) {
+            const result = await call('getTestRecords', { projectId: args.projectId, testRunId: args.testRunId, revision, fields: { testrecords: '@all' }, 'page[size]': 100, 'page[number]': page });
+            if (resultFailed(result)) return status(result, 404) ? { data, truncated: false } : { error: result };
+            data.push(...rows(result));
+            if (!object(object(result.structuredContent).links).next) return { data, truncated: false };
+          }
+          return { data, truncated: true };
+        };
+        const beforeRecords = resultFailed(previous) ? { data: [], truncated: false } : await loadRecords((BigInt(r) - 1n).toString());
+        if (beforeRecords.error) return beforeRecords.error;
+        const afterRecords = await loadRecords(r);
+        if (afterRecords.error) return afterRecords.error;
+        const identify = (row: JsonObject) => {
+          const id = String(object(object(object(row.relationships).testCase).data).id ?? '').split('/');
+          return { testCaseProjectId: id[0], testCaseId: id[1], iteration: attrs(row).iteration ?? 0 };
+        };
+        const key = (row: JsonObject) => JSON.stringify(identify(row));
+        const oldRecords = new Map(beforeRecords.data!.map(row => [key(row), row]));
+        const newRecords = new Map(afterRecords.data!.map(row => [key(row), row]));
+        const addedRecords = [...newRecords].filter(([id]) => !oldRecords.has(id)).map(([, row]) => identify(row));
+        const removedRecords = [...oldRecords].filter(([id]) => !newRecords.has(id)).map(([, row]) => identify(row));
+        const changed = [...newRecords].flatMap(([id, row]) => {
+          const oldRow = oldRecords.get(id); if (!oldRow) return [];
+          const beforeAttrs = attrs(oldRow), afterAttrs = attrs(row);
+          return [...new Set([...Object.keys(beforeAttrs), ...Object.keys(afterAttrs)])].filter(field => field !== 'updated' && JSON.stringify(comparable(beforeAttrs[field])) !== JSON.stringify(comparable(afterAttrs[field]))).map(field => ({ record: identify(row), field, from: shown(beforeAttrs[field]), to: shown(afterAttrs[field]) }));
+        });
+        records = { added: addedRecords, removed: removedRecords, changed, ...(beforeRecords.truncated || afterRecords.truncated ? { truncated: true } : {}) };
+      }
       const info = first(detail); const author = object(object(object(info.relationships).author).data).id;
-      entries.push({ type: args.type, revision: r, created: attrs(chosen).created, ...(author ? { author } : {}), message: attrs(info).message, changes, ...(args.type === 'workitem' ? { links: { added, removed } } : {}), ...(changes.length === 0 && added.length === 0 && removed.length === 0 ? { no_field_change: true } : {}) });
+      entries.push({ type: args.type, revision: r, created: attrs(chosen).created, ...(author ? { author } : {}), message: attrs(info).message, changes, ...(records ? { records } : {}), ...(args.type === 'workitem' ? { links: { added, removed } } : {}), ...(changes.length === 0 && added.length === 0 && removed.length === 0 && (!records || (!records.truncated && records.added.length === 0 && records.removed.length === 0 && records.changed.length === 0)) ? { no_field_change: true } : {}) });
       if (resultFailed(previous)) return finish('created');
       const prevTime = timestamp(first(previous));
       if (!Number.isFinite(prevTime)) return errorResult('Object is missing a valid updated timestamp.');

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Include test record differences in test run history.
+
 - Add `get_object_history` to inspect changes to work items, documents, pages, test runs, plans and collections.
 
 ## 1.10.1
