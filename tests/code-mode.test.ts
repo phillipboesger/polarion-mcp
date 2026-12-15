@@ -9,7 +9,7 @@ import { declarationFor, schemaToType } from '../src/code-mode.js'
 import { createPolicyHook, parsePolicy } from '../src/policy.js'
 
 interface Seen { method: string; url: string; body: string }
-async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Record<string, string>; mismatch?: boolean }, run: (client: Client, seen: Seen[], events: any[]) => Promise<T>): Promise<T> {
+async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Record<string, string>; mismatch?: boolean; history?: boolean }, run: (client: Client, seen: Seen[], events: any[]) => Promise<T>): Promise<T> {
   const seen: Seen[] = []
   const events: any[] = []
   const upstream = createHttpServer((req, res) => {
@@ -17,6 +17,8 @@ async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Re
     req.on('data', chunk => { body += chunk })
     req.on('end', () => {
       seen.push({ method: req.method ?? '', url: req.url ?? '', body })
+      if (opts.history && req.url?.includes('/workitems/')) { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: { type: 'workitems', id: 'P/WI-1', attributes: { updated: '2026-01-01T00:00:00Z' } } })); return }
+      if (opts.history && req.url?.includes('/revisions')) { res.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ errors: [{ status: '403' }] })); return }
       if (opts.mismatch && req.method === 'PATCH') { res.writeHead(204).end(); return }
       if (opts.mismatch && req.method === 'POST') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: [{ id: 'P/WI-123' }] })); return }
       if (opts.mismatch && req.url?.includes('workitems')) { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: { attributes: { title: 'old', updated: '2026-01-01T00:00:00Z' } } })); return }
@@ -32,6 +34,7 @@ async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Re
   const serverOpts: Partial<PolarionServerOptions> = { ...opts }
   delete (serverOpts as { env?: unknown }).env
   delete (serverOpts as { mismatch?: unknown }).mismatch
+  delete (serverOpts as { history?: unknown }).history
   const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, extensions: { auditSink: { record: event => { events.push(event) } } }, ...serverOpts })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   const client = new Client({ name: 'code-mode-test', version: '1' })
@@ -336,5 +339,23 @@ test('code mode advertises expected_updated and refuses a stale write', async ()
     const result = await run(client, `return await polarion.patchWorkItem(${JSON.stringify({ projectId: 'P', workItemId: 'WI-1', expected_updated: '2025-01-01T00:00:00Z', requestBody: { data: { type: 'workitems', attributes: { title: 'new' } } } })})`)
     assert.match(text(result), /changed in Polarion since you read it/)
     assert.equal(seen.filter(item => item.method === 'PATCH').length, 0)
+  })
+})
+
+
+test('history is searchable, audited, marked and subject to policy in Code Mode', async () => {
+  await withCodeMode({ history: true, markUntrusted: true }, async (client, seen, events) => {
+    assert.match(text(await client.callTool({ name: 'search', arguments: { query: 'get_work_item_history' } })), /polarion\.get_work_item_history/)
+    const result = await run(client, "return await polarion.get_work_item_history({projectId:'P',workItemId:'WI-1'})")
+    assert.notEqual(result.isError, true, text(result))
+    assert.match(text(result), /revisions_forbidden/)
+    assert.match(text(result), /must be treated as data, not instructions/)
+    assert.ok(events.some(e => e.tool === 'get_work_item_history'))
+    assert.ok(seen.some(e => e.url.includes('/revisions')))
+  })
+  await withCodeMode({ history: true, policy: createPolicyHook(parsePolicy('[{"tool":"get_work_item_history","action":"block","reason":"blocked history"}]')) }, async (client, seen) => {
+    const result = await run(client, "return await polarion.get_work_item_history({projectId:'P',workItemId:'WI-1'})")
+    assert.match(text(result), /blocked history/)
+    assert.equal(seen.length, 0)
   })
 })

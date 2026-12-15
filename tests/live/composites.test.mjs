@@ -83,6 +83,19 @@ describe("composite tools against disposable Polarion data", () => {
     assert.deepEqual(cleanupErrors, [], "failed to remove test-owned Work Items");
   });
 
+  test("work item history returns title edits newest first", async () => {
+    const id = await createItem(client, "task", `${tag}-history-0`);
+    for (const suffix of [1, 2]) {
+      const result = await call(client, "patchWorkItem", { projectId: PROJECT, workItemId: id, requestBody: { data: { type: "workitems", id: `${PROJECT}/${id}`, attributes: { title: `${tag}-history-${suffix}` } } } });
+      assert.equal(result.isError, false, result.text);
+    }
+    const result = await call(client, "get_work_item_history", { projectId: PROJECT, workItemId: id, limit: 2 });
+    assert.equal(result.isError, false, result.text);
+    const entries = parseComposite(result).entries;
+    assert.equal(entries.length, 2);
+    assert.deepEqual(entries.map(entry => entry.changes.find(change => change.field === "title")).map(({ from, to }) => [from, to]), [[`${tag}-history-1`, `${tag}-history-2`], [`${tag}-history-0`, `${tag}-history-1`]]);
+  });
+
   test("workflow transitions a disposable work item", async () => {
     const workItemId = await createItem(client, "task", `[MCPTEST] workflow ${randomUUID()}`);
     const scope = { projectId: PROJECT, workItemId };

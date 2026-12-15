@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `get_work_item_history` to inspect work item changes and outgoing links.
+
 ## 1.10.1
 
 Dependency updates (automatic release):

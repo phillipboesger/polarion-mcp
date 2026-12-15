@@ -17,6 +17,8 @@ async function start(mode: 'full' | 'code') {
   const upstream = httpServer((req, res) => {
     methods.push(req.method ?? '')
     if (req.headers.authorization !== `Bearer ${PAT}`) { res.writeHead(401).end(); return }
+    if (req.url?.includes('/workitems/')) { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: { type: 'workitems', id: 'demo/WI-1', attributes: { updated: '2026-01-01T00:00:00Z' } } })); return }
+    if (req.url?.includes('/revisions')) { res.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ errors: [{ status: '403' }] })); return }
     if (req.method === 'DELETE') { res.writeHead(204).end(); return }
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify(req.url?.endsWith('/metadata')
@@ -97,6 +99,9 @@ test('read-only grant allows reads and blocks direct, Code Mode and Custom GPT w
         const read = await client.callTool(mode === 'full' ? { name: 'getProjects', arguments: {} } : { name: 'execute', arguments: { code: 'return await polarion.getProjects({})' } })
         assert.notEqual(read.isError, true, JSON.stringify(read))
         assert.match(JSON.stringify(read), /demo/i)
+        const history = await client.callTool(mode === 'full' ? { name: 'get_work_item_history', arguments: { projectId: 'demo', workItemId: 'WI-1' } } : { name: 'execute', arguments: { code: "return await polarion.get_work_item_history({projectId:'demo',workItemId:'WI-1'})" } })
+        assert.notEqual(history.isError, true, JSON.stringify(history))
+        assert.match(JSON.stringify(history), /revisions_forbidden/)
         const result = await write(client, mode).catch(error => ({ error: String(error) }))
         assert.match(JSON.stringify(result), /read.only|not found|unknown|not a function/i)
         const response = await fetch(`${server.base}/api/tools/deleteProject`, { method: 'POST', headers: { authorization: `Bearer ${token.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify({ arguments: { projectId: 'demo' } }) })

@@ -29,8 +29,9 @@ async function startStub(): Promise<Stub> {
       res.setHeader('content-type', 'application/json');
       if (path.endsWith('/metadata')) res.end(JSON.stringify({ data: { type: 'metadata', id: 'metadata' } }));
       else if (path.endsWith('/actions/getWorkflowActions')) res.end(JSON.stringify({ data: [{ nativeActionId: 'start', name: 'Start', targetStatus: 'open' }] }));
+      else if (path.endsWith('/revisions')) { res.statusCode = 403; res.end(JSON.stringify({ errors: [{ status: '403' }] })); }
       else if (path.includes('/jobs')) res.end(JSON.stringify({ data: { type: 'jobs', id: 'J1', attributes: { state: 'finished' } } }));
-      else res.end(JSON.stringify({ data: { type: 'workitems', id: 'P/A-1', attributes: { title: 'x', status: 'open' } } }));
+      else res.end(JSON.stringify({ data: { type: 'workitems', id: 'P/A-1', attributes: { title: 'x', status: 'open', updated: '2026-01-01T00:00:00.000Z' } } }));
     });
   });
   await listen(upstream);
@@ -43,7 +44,7 @@ const PATCH = { ...SCOPE, requestBody: { data: { type: 'workitems', id: 'P/A-1',
 const DELETE = { projectId: 'P', requestBody: { data: [{ type: 'workitems', id: 'P/A-1' }] } };
 const JOB = { requestBody: { jobId: 'factory' } };
 const TRANSITION = { ...SCOPE, action: 'start' };
-const COMPOSITES = 'get_workitem_actions,transition_workitem_status,run_job_and_wait';
+const COMPOSITES = 'get_workitem_actions,transition_workitem_status,run_job_and_wait,get_work_item_history';
 
 async function connect(mode: 'full' | 'code', apiBaseUrl: string, readOnly?: boolean) {
   process.env.MCP_MODE = mode;
@@ -120,7 +121,7 @@ const keepsEverything: Scenario['run'] = async stub => {
   const session = await connect('full', stub.url);
   try {
     const names = new Set((await session.client.listTools()).tools.map(tool => tool.name));
-    for (const name of ['getWorkItem', 'getProjects', 'deleteWorkItems', 'patchWorkItem', 'search_work_items', 'transition_workitem_status']) {
+    for (const name of ['getWorkItem', 'getProjects', 'deleteWorkItems', 'patchWorkItem', 'search_work_items', 'transition_workitem_status', 'get_work_item_history']) {
       assert.ok(names.has(name), name);
     }
   } finally { await session.close(); }
@@ -136,6 +137,9 @@ const compositeReadOnly = (kind: 'deployment' | 'session'): Scenario => ({
         await refused(stub, () => session.run('run_job_and_wait', JOB), `${mode} job`);
         const actions = await session.run('get_workitem_actions', SCOPE);
         assert.notEqual(actions.isError, true, JSON.stringify(actions.content));
+        const history = await session.run('get_work_item_history', SCOPE);
+        assert.notEqual(history.isError, true, JSON.stringify(history.content));
+        assert.match(JSON.stringify(history), /revisions_forbidden/);
         assert.deepEqual(writes(stub), []);
       } finally { await session.close(); }
     }
@@ -249,8 +253,12 @@ const scenarios: Record<string, Scenario> = {
           if (mode === 'full') {
             const tools = (await session.client.listTools()).tools;
             assert.ok(tools.length > 50);
+            assert.ok(tools.some(tool => tool.name === 'get_work_item_history' && tool.annotations?.readOnlyHint === true));
             assert.deepEqual(tools.filter(tool => tool.annotations?.readOnlyHint !== true).map(tool => tool.name), ['patchWorkItem']);
           }
+          const history = await session.run('get_work_item_history', SCOPE);
+          assert.notEqual(history.isError, true, JSON.stringify(history.content));
+          assert.match(JSON.stringify(history), /revisions_forbidden/);
           for (const [name, args] of [['deleteWorkItems', DELETE], ['postWorkItems', DELETE], ['transition_workitem_status', TRANSITION], ['run_job_and_wait', JOB]] as const) {
             await refused(stub, () => session.run(name, args), `${mode} ${name}`);
           }

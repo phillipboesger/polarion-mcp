@@ -1,0 +1,198 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { CallToolResult } from '@modelcontextprotocol/server';
+import type { VirtualToolContext } from '../src/virtual-tools.js';
+import { getWorkItemHistory } from '../src/composite-history.js';
+
+const response = (data: unknown): CallToolResult => ({ content: [], structuredContent: { data } });
+const fail = (status: number): CallToolResult => ({ isError: true, content: [{ type: 'text', text: `HTTP ${status}` }] });
+const parse = (result: CallToolResult) => JSON.parse(((result.content as Array<{ text: string }>)[0]!).text);
+const context = (call: VirtualToolContext['callPolarionTool'], signal = new AbortController().signal): VirtualToolContext => ({ callPolarionTool: call, signal, apiBaseUrl: '', logger: console, reportProgress: async () => {} });
+const scope = { projectId: 'P', workItemId: 'WI-1' };
+
+test('history walks changes newest first and stops at creation', async () => {
+  const dates = ['2026-01-01T10:00:00.000Z', '2026-01-01T11:00:00.000Z', '2026-01-01T12:00:00.000Z'];
+  const ctx = context(async (name, args) => {
+    if (name === 'getWorkItem') {
+      const revision = args.revision === undefined ? 3 : Number(args.revision);
+      if (revision < 1) return fail(404);
+      return response({ id: 'P/WI-1', attributes: { updated: dates[revision - 1], title: ['first', 'second', 'third'][revision - 1] } });
+    }
+    if (name === 'getRevisions') return response(dates.map((created, i) => ({ id: `default/${i + 1}`, attributes: { created } })));
+    if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
+    throw new Error(name);
+  });
+  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  assert.deepEqual(value.entries.map((entry: any) => entry.revision), ['3', '2', '1']);
+  assert.deepEqual(value.entries[0].changes, [{ field: 'title', from: 'second', to: 'third' }]);
+  assert.equal(value.stopped_reason, 'created');
+});
+
+test('invalid inputs and missing items are rejected', async () => {
+  const ctx = context(async () => fail(404));
+  for (const limit of [0, -1, 1.5, 31, 'x']) assert.equal((await getWorkItemHistory.handler({ ...scope, limit }, ctx)).isError, true);
+  assert.equal((await getWorkItemHistory.handler({ ...scope, before_revision: 'x' }, ctx)).isError, true);
+  assert.equal((await getWorkItemHistory.handler(scope, ctx)).isError, true);
+});
+
+test('revision listing permission is reported', async () => {
+  const ctx = context(async name => name === 'getWorkItem' ? response({ attributes: { updated: '2026-01-01T12:00:00Z' } }) : fail(403));
+  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  assert.equal(value.stopped_reason, 'revisions_forbidden');
+  assert.match(value.message, /permission/i);
+});
+
+test('missing timestamps and cancellation fail clearly', async () => {
+  const missing = await getWorkItemHistory.handler(scope, context(async () => response({ attributes: {} })));
+  assert.equal(missing.isError, true);
+  assert.match((missing.content[0] as { text: string }).text, /updated/);
+  const controller = new AbortController();
+  const ctx = context(async () => { controller.abort(); return response({ attributes: { updated: '2026-01-01T12:00:00Z' } }); }, controller.signal);
+  await assert.rejects(() => Promise.resolve(getWorkItemHistory.handler(scope, ctx)), { name: 'AbortError' });
+});
+
+test('reports a truncated day without returning unverified history', async () => {
+  let calls = 0;
+  const ctx = context(async name => {
+    if (name === 'getWorkItem') return response({ attributes: { updated: '2026-01-01T12:00:00Z' } });
+    calls++;
+    return { ...response(Array.from({ length: 100 }, (_, i) => ({ id: `default/${calls * 100 + i}`, attributes: { created: '2026-01-01T11:00:00Z' } }))), structuredContent: { data: Array.from({ length: 100 }, (_, i) => ({ id: `default/${calls * 100 + i}`, attributes: { created: '2026-01-01T11:00:00Z' } })), links: { next: 'next' } } };
+  });
+  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  assert.equal(value.stopped_reason, 'truncated');
+  assert.equal(calls, 10);
+});
+
+test('locates an exact timestamp on an adjacent server day', async () => {
+  const date = '2026-01-01T12:00:00.000Z'; const queries: string[] = [];
+  const ctx = context(async (name, args) => {
+    if (name === 'getWorkItem') return args.revision === '0' ? fail(404) : response({ attributes: { updated: date, title: 'created' } });
+    if (name === 'getRevisions') { queries.push(String(args.query)); return response(queries.length === 2 ? [{ id: 'default/1', attributes: { created: date } }] : []); }
+    return response({ attributes: { message: 'created' } });
+  });
+  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  assert.equal(value.stopped_reason, 'created');
+  assert.match(queries[1]!, /20251231/);
+});
+
+test('HTTP walk diffs fields, links and comment-only revisions', async () => {
+  const { createServer } = await import('node:http');
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+  const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+  const { createPolarionServer } = await import('../src/server.js');
+  const dates = Array.from({ length: 7 }, (_, i) => `2026-01-01T${String(10 + i).padStart(2, '0')}:00:00.000Z`);
+  const requests: string[] = [];
+  let scenario = 'normal';
+  const upstream = createServer((req, res) => {
+    const url = new URL(req.url!, 'http://localhost'); requests.push(url.pathname + url.search);
+    res.setHeader('content-type', 'application/json');
+    if (url.pathname.endsWith('/revisions')) {
+      if (scenario === 'forbidden') { res.writeHead(403).end(JSON.stringify({ errors: [{ status: '403' }] })); return; }
+      if (scenario === 'truncated') {
+        const page = Number(url.searchParams.get('page[number]') ?? 1);
+        res.end(JSON.stringify({ data: Array.from({ length: 100 }, (_, i) => ({ id: `default/${page * 100 + i}`, attributes: { created: dates[0] } })), links: { next: 'next' } })); return;
+      }
+      if (scenario === 'widen' && url.searchParams.get('query')?.includes('20260101')) { res.end(JSON.stringify({ data: [] })); return; }
+      if (scenario === 'tie') { res.end(JSON.stringify({ data: [3, 2].map(n => ({ id: `default/${n}`, attributes: { created: dates[1] } })) })); return; }
+      if (scenario === 'nonmonotonic') { res.end(JSON.stringify({ data: [{ id: 'default/2', attributes: { created: dates[1] } }] })); return; }
+      assert.equal(url.searchParams.get('sort'), '~created');
+      assert.equal(url.searchParams.get('fields[revisions]'), '@all');
+      res.end(JSON.stringify({ data: dates.map((created, i) => ({ id: `default/${i + 1}`, type: 'revisions', attributes: { created } })) })); return;
+    }
+    if (url.pathname.includes('/revisions/default/')) {
+      res.end(JSON.stringify({ data: { id: url.pathname.split('/').slice(-2).join('/'), type: 'revisions', attributes: { message: 'edit' }, relationships: { author: { data: { id: 'alice', type: 'users' } } } } })); return;
+    }
+    const rev = Number(url.searchParams.get('revision') ?? 7);
+    if (scenario === 'missing') { res.writeHead(404).end(JSON.stringify({ errors: [{ status: '404', detail: 'missing' }] })); return; }
+    if (scenario === 'missing_updated') { res.end(JSON.stringify({ data: { type: 'workitems', id: 'P/WI-1', attributes: {} } })); return; }
+    if (scenario === 'tie' || scenario === 'nonmonotonic') {
+      const updated = rev === 1 ? dates[scenario === 'tie' ? 0 : 2] : dates[1];
+      res.end(JSON.stringify({ data: { type: 'workitems', id: 'P/WI-1', attributes: { updated } } })); return;
+    }
+    if (rev < 1) { res.writeHead(404).end(JSON.stringify({ errors: [{ status: '404', detail: 'missing' }] })); return; }
+    const attrs = { updated: dates[rev - 1], title: rev >= 2 ? 'new title' : 'old title', status: rev >= 3 ? 'open' : 'draft', description: { type: 'text/html', value: rev >= 4 ? '<p>new <b>text</b></p>' : '<p>old text</p>' } };
+    const included = rev >= 5 && rev < 6 ? [{ type: 'linkedworkitems', id: 'P/WI-1/relates_to/P/WI-2', attributes: { role: 'relates_to', suspect: true, revision: '4' }, relationships: { workItem: { data: { type: 'workitems', id: 'P/WI-2' } } } }] : [];
+    res.end(JSON.stringify({ data: { type: 'workitems', id: 'P/WI-1', attributes: attrs }, included }));
+  });
+  await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  const address = upstream.address(); if (!address || typeof address === 'string') throw new Error('address');
+  const saved = process.env.BEARER_TOKEN; const savedMode = process.env.MCP_MODE; process.env.BEARER_TOKEN = 'fixture-token'; process.env.MCP_MODE = 'full';
+  const server = createPolarionServer({ apiBaseUrl: `http://127.0.0.1:${address.port}` });
+  const [a, b] = InMemoryTransport.createLinkedPair(); const client = new Client({ name: 'history-test', version: '1' });
+  try {
+    await server.connect(b); await client.connect(a);
+    const result = await client.callTool({ name: 'get_work_item_history', arguments: scope });
+    assert.notEqual(result.isError, true, JSON.stringify(result));
+    const value = JSON.parse(((result.content as Array<{ text: string }>)[0]!).text);
+    assert.deepEqual(value.entries.map((entry: any) => entry.revision), ['7', '6', '5', '4', '3', '2', '1']);
+    assert.equal(value.entries[0].no_field_change, true);
+    assert.deepEqual(value.entries[1].links.removed, [{ role: 'relates_to', target: 'P/WI-2', suspect: true, pinned_revision: '4' }]);
+    assert.deepEqual(value.entries[2].links.added, value.entries[1].links.removed);
+    assert.match(value.entries[3].changes.find((c: any) => c.field === 'description').to, /new.*text/);
+    assert.equal(value.entries[4].changes.find((c: any) => c.field === 'status').to, 'open');
+    assert.equal(value.entries[5].changes.find((c: any) => c.field === 'title').from, 'old title');
+    assert.equal(value.entries[0].author, 'alice'); assert.equal(value.stopped_reason, 'created');
+    assert.ok(requests.some(url => url.includes('fields%5Bworkitems%5D=%40all') && url.includes('include=linkedWorkItems')));
+    const paged = await client.callTool({ name: 'get_work_item_history', arguments: { ...scope, limit: 1, before_revision: '7' } });
+    const page = JSON.parse(((paged.content as Array<{ text: string }>)[0]!).text);
+    assert.equal(page.entries[0].revision, '6'); assert.equal(page.next_before_revision, '6'); assert.equal(page.stopped_reason, 'limit');
+    for (const limit of [0, -1, 1.5, 31, 'x']) {
+      const invalid = await client.callTool({ name: 'get_work_item_history', arguments: { ...scope, limit } });
+      assert.equal(invalid.isError, true);
+    }
+    assert.equal((await client.callTool({ name: 'get_work_item_history', arguments: { ...scope, before_revision: 'x' } })).isError, true);
+    for (const [mode, expected] of [['forbidden', 'revisions_forbidden'], ['tie', 'limit'], ['nonmonotonic', 'non_monotonic'], ['truncated', 'truncated'], ['widen', 'limit']] as const) {
+      scenario = mode;
+      const checked = await client.callTool({ name: 'get_work_item_history', arguments: { ...scope, limit: 1 } });
+      assert.notEqual(checked.isError, true, JSON.stringify(checked));
+      const body = JSON.parse(((checked.content as Array<{ text: string }>)[0]!).text);
+      assert.equal(body.stopped_reason, expected, mode);
+      if (mode === 'tie') assert.equal(body.entries[0].revision, '2');
+    }
+    for (const mode of ['missing', 'missing_updated']) {
+      scenario = mode;
+      assert.equal((await client.callTool({ name: 'get_work_item_history', arguments: scope })).isError, true, mode);
+    }
+
+  } finally {
+    await client.close(); await server.close(); await new Promise<void>(resolve => upstream.close(() => resolve()));
+    if (saved === undefined) delete process.env.BEARER_TOKEN; else process.env.BEARER_TOKEN = saved;
+    if (savedMode === undefined) delete process.env.MCP_MODE; else process.env.MCP_MODE = savedMode;
+  }
+});
+
+test('ties select the revision that changed the item', async () => {
+  const date = '2026-01-01T12:00:00Z';
+  const ctx = context(async (name, args) => {
+    if (name === 'getRevisions') return response([{ id: 'default/3', attributes: { created: date } }, { id: 'default/2', attributes: { created: date } }]);
+    if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
+    const rev = Number(args.revision ?? 3);
+    return response({ attributes: { updated: rev >= 2 ? date : '2026-01-01T11:00:00Z', title: String(rev >= 2 ? 2 : 1) } });
+  });
+  const value = parse(await getWorkItemHistory.handler({ ...scope, limit: 1 }, ctx));
+  assert.equal(value.entries[0].revision, '2');
+});
+
+test('non-monotonic timestamps stop the walk', async () => {
+  const date = '2026-01-01T12:00:00Z';
+  const ctx = context(async (name, args) => {
+    if (name === 'getRevisions') return response([{ id: 'default/2', attributes: { created: date } }]);
+    if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
+    return response({ attributes: { updated: args.revision === '1' ? '2026-01-01T13:00:00Z' : date } });
+  });
+  assert.equal(parse(await getWorkItemHistory.handler(scope, ctx)).stopped_reason, 'non_monotonic');
+});
+
+
+test('creation-only items produce one creation entry', async () => {
+  const date = '2026-01-01T12:00:00Z';
+  const ctx = context(async (name, args) => {
+    if (name === 'getRevisions') return response([{ id: 'default/1', attributes: { created: date } }]);
+    if (name === 'getRevision') return response({ attributes: { message: 'created' } });
+    return args.revision === '0' ? fail(404) : response({ attributes: { updated: date, title: 'created' } });
+  });
+  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  assert.equal(value.entries.length, 1);
+  assert.equal(value.entries[0].revision, '1');
+  assert.equal(value.stopped_reason, 'created');
+});

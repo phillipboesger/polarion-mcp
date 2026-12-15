@@ -60,5 +60,5 @@ test("stdio server default exposes all deployment-enabled tools in full mode", a
     encoding: "utf8",
   })
   assert.equal(result.status, 0, result.stderr)
-  assert.equal(Number(result.stdout.trim()), 315)
+  assert.equal(Number(result.stdout.trim()), 316)
 })
