@@ -69,7 +69,7 @@ export const getObjectHistory: VirtualTool = {
     if (args.before_revision !== undefined && BigInt(args.before_revision as string) < 2n) return errorResult('before_revision must be 2 or higher.');
     const entries: JsonObject[] = [];
     let lookup: 'revision_list' | 'bisect' = 'revision_list';
-    const finish = (reason: string, message?: string) => textResult({ entries, lookup, next_before_revision: reason === 'limit' ? entries.at(-1)?.revision ?? null : null, stopped_reason: reason, ...(message ? { message } : {}) });
+    const finish = (reason: string, message?: string) => textResult({ entries, lookup, next_before_revision: reason === 'limit' || reason === 'call_budget' ? entries.at(-1)?.revision ?? null : null, stopped_reason: reason, ...(message ? { message } : {}) });
     const budget = new ReadBudget();
     const call = async (name: string, params: JsonObject) => { ctx.signal.throwIfAborted(); budget.use(); const result = await ctx.callPolarionTool(name, params); ctx.signal.throwIfAborted(); return result; };
     const item = async (revision?: string) => call(kind.tool, { projectId: args.projectId, ...Object.fromEntries(kind.ids.map(id => [id, args[id]])), fields: { [kind.resource]: '@all' }, ...(args.type === 'workitem' && args.include_links !== false ? { include: 'linkedWorkItems' } : {}), ...(revision === undefined ? {} : { revision }) });
@@ -131,7 +131,7 @@ export const getObjectHistory: VirtualTool = {
         lookup = 'bisect';
         if (head === undefined) {
           try { head = await findHead(probeProject); }
-          catch (error) { if (error instanceof ReadFailure) return fallbackStop(fallbackReason); throw error; }
+          catch (error) { if (error instanceof ReadFailure) return status(error.result, 403) ? fallbackStop(fallbackReason) : error.result; throw error; }
         }
         if (head === undefined) return fallbackStop(fallbackReason);
         const hi = Math.min(head, lastRevision === undefined ? head : lastRevision - 1);
@@ -149,7 +149,7 @@ export const getObjectHistory: VirtualTool = {
         atRevision = await item(String(found));
         if (resultFailed(atRevision)) return atRevision;
         if (timestamp(first(atRevision)) !== time) return finish('non_monotonic');
-        previous = await item(String(found - 1));
+        previous = found === 1 ? errorResult('HTTP 404') : await item(String(found - 1));
         if (resultFailed(previous) && !status(previous, 404)) return previous;
         chosen = { id: `default/${found}`, attributes: { created: attrs(first(atRevision)).updated } };
       }

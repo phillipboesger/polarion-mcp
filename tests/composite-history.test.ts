@@ -307,11 +307,18 @@ test('bisect fallback works for forbidden, truncated and unmatched revision list
   }
 });
 
-test('history reports call_budget with the partial result', async () => {
-  const ctx = context(async name => name === 'getWorkItem' ? response({ attributes: { updated: '2026-01-01T12:00:00Z' } }) : name === 'getRevisions' ? fail(403) : response({}));
+test('history reports call_budget with a resume cursor for completed entries', async () => {
+  const older = '2026-01-01T12:00:00Z', newer = '2026-01-02T12:00:00Z';
+  const ctx = context(async (name, args) => {
+    if (name === 'getWorkItem') return response({ attributes: { updated: Number(args.revision ?? 500) >= 500 ? newer : older } });
+    if (name === 'getRevisions') return response(String(args.query).includes('20260102') ? [{ id: 'default/500', attributes: { created: newer } }] : Array.from({ length: 300 }, (_, i) => ({ id: `default/${i + 2}`, attributes: { created: older } })));
+    if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
+    throw new Error(name);
+  });
   const value = parse(await getObjectHistory.handler(scope, ctx));
   assert.equal(value.stopped_reason, 'call_budget');
-  assert.equal(value.lookup, 'bisect');
+  assert.equal(value.next_before_revision, '500');
+  assert.equal(value.entries.length, 1);
 });
 
 test('revision details forbidden does not fail the revision-list path', async () => {
@@ -326,4 +333,26 @@ test('revision details forbidden does not fail the revision-list path', async ()
   assert.equal(value.lookup, 'revision_list');
   assert.equal(value.entries[0].revision_details, 'unavailable');
   assert.equal(value.stopped_reason, 'created');
+});
+
+test('bisect finds a narrow project revision window without exceeding the bound', async () => {
+  const { findHead } = await import('../src/history-bisect.js');
+  const seen: number[] = [];
+  assert.equal(await findHead(async n => { seen.push(n); return n >= 10000 && n <= 11000; }), 11000);
+  assert.ok(seen.every(n => n <= 2 ** 40));
+  assert.equal(await findHead(async n => { assert.ok(n <= 2 ** 40); return true; }), 2 ** 40);
+});
+
+test('bisect propagates project errors and handles creation at revision one', async () => {
+  const date = '2026-01-01T12:00:00Z'; let projectStatus = 500; const reads: string[] = [];
+  const ctx = context(async (name, args) => {
+    if (name === 'getRevisions') return fail(403);
+    if (name === 'getProject') return projectStatus ? fail(projectStatus) : Number(args.revision) <= 3 ? response({}) : fail(404);
+    if (name === 'getRevision') return fail(403);
+    if (name === 'getWorkItem') { reads.push(String(args.revision)); return response({ attributes: { updated: date, title: 'created' } }); }
+    throw new Error(name);
+  });
+  for (const code of [401, 500]) { projectStatus = code; const result = await getObjectHistory.handler(scope, ctx); assert.equal(result.isError, true); assert.match((result.content[0] as { text: string }).text, new RegExp(String(code))); }
+  projectStatus = 0; const result = parse(await getObjectHistory.handler(scope, ctx));
+  assert.equal(result.entries[0].revision, '1'); assert.equal(result.stopped_reason, 'created'); assert.ok(!reads.includes('0'));
 });

@@ -12,11 +12,15 @@ export async function findHead(probe: (n: number) => Promise<boolean>): Promise<
   let seed: number | undefined;
   for (let n = 1; n <= max; n *= 2) if (await probe(n)) { seed = n; break; }
   if (seed === undefined) {
-    for (let n = 1; n <= max; n = Math.max(n + 1, Math.ceil(n * 1.25))) if (await probe(n)) { seed = n; break; }
+    for (let n = 1; n <= max; n = Math.max(n + 1, Math.floor(n * 1.1))) if (await probe(n)) { seed = n; break; }
   }
   if (seed === undefined) return undefined;
-  let upper = seed * 2;
-  while (await probe(upper)) upper *= 2;
+  if (seed === max) return max;
+  let upper = Math.min(max, seed * 2);
+  while (await probe(upper)) {
+    if (upper === max) return max;
+    upper = Math.min(max, upper * 2);
+  }
   let lo = seed, hi = upper - 1;
   while (lo < hi) {
     const mid = lo + Math.ceil((hi - lo) / 2);
