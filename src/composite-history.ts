@@ -1,7 +1,7 @@
 import { attrs, errorResult, first, object, resultFailed, resultText, richMarkdown, rows, textResult, type JsonObject } from './composite-utils.js';
 import { registerVirtualTool, type VirtualTool } from './virtual-tools.js';
 
-const status = (result: { content: any[] }, code: number) => new RegExp(`\\b${code}\\b`).test(resultText(result as any));
+const status = (result: { content: any[] }, code: number) => new RegExp(`(?:Status: |HTTP )${code}\\b`).test(resultText(result as any));
 const timestamp = (item: JsonObject) => Date.parse(attrs(item).updated);
 const revisionNumber = (row: JsonObject) => String(row.id ?? '').split('/').at(-1) ?? '';
 const shown = (value: unknown): unknown => {
@@ -37,8 +37,9 @@ export const getWorkItemHistory: VirtualTool = {
     const limit = args.limit ?? 10;
     if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 30) return errorResult('limit must be an integer from 1 to 30.');
     if (args.before_revision !== undefined && (typeof args.before_revision !== 'string' || !/^\d+$/.test(args.before_revision))) return errorResult('before_revision must be a numeric string.');
+    if (args.before_revision !== undefined && BigInt(args.before_revision as string) < 2n) return errorResult('before_revision must be 2 or higher.');
     const entries: JsonObject[] = [];
-    const finish = (reason: string, message?: string) => textResult({ entries, next_before_revision: entries.at(-1)?.revision ?? null, stopped_reason: reason, ...(message ? { message } : {}) });
+    const finish = (reason: string, message?: string) => textResult({ entries, next_before_revision: reason === 'limit' ? entries.at(-1)?.revision ?? null : null, stopped_reason: reason, ...(message ? { message } : {}) });
     const call = async (name: string, params: JsonObject) => { ctx.signal.throwIfAborted(); const result = await ctx.callPolarionTool(name, params); ctx.signal.throwIfAborted(); return result; };
     const item = async (revision?: string) => call('getWorkItem', { projectId: args.projectId, workItemId: args.workItemId, fields: { workitems: '@all' }, ...(args.include_links === false ? {} : { include: 'linkedWorkItems' }), ...(revision === undefined ? {} : { revision }) });
     const before = args.before_revision === undefined ? undefined : (BigInt(args.before_revision as string) - 1n).toString();

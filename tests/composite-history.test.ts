@@ -31,7 +31,7 @@ test('history walks changes newest first and stops at creation', async () => {
 test('invalid inputs and missing items are rejected', async () => {
   const ctx = context(async () => fail(404));
   for (const limit of [0, -1, 1.5, 31, 'x']) assert.equal((await getWorkItemHistory.handler({ ...scope, limit }, ctx)).isError, true);
-  assert.equal((await getWorkItemHistory.handler({ ...scope, before_revision: 'x' }, ctx)).isError, true);
+  for (const before_revision of ['x', '0', '1']) assert.equal((await getWorkItemHistory.handler({ ...scope, before_revision }, ctx)).isError, true);
   assert.equal((await getWorkItemHistory.handler(scope, ctx)).isError, true);
 });
 
