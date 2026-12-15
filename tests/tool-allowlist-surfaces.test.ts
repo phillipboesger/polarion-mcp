@@ -27,7 +27,8 @@ async function startStub(): Promise<Stub> {
     req.resume();
     req.on('end', () => {
       res.setHeader('content-type', 'application/json');
-      if (path.endsWith('/metadata')) res.end(JSON.stringify({ data: { type: 'metadata', id: 'metadata' } }));
+      if (path.endsWith('/projects/P')) { res.statusCode = 403; res.end('{}'); }
+      else if (path.endsWith('/metadata')) res.end(JSON.stringify({ data: { type: 'metadata', id: 'metadata' } }));
       else if (path.endsWith('/actions/getWorkflowActions')) res.end(JSON.stringify({ data: [{ nativeActionId: 'start', name: 'Start', targetStatus: 'open' }] }));
       else if (path.endsWith('/revisions')) { res.statusCode = 403; res.end(JSON.stringify({ errors: [{ status: '403' }] })); }
       else if (path.includes('/jobs')) res.end(JSON.stringify({ data: { type: 'jobs', id: 'J1', attributes: { state: 'finished' } } }));

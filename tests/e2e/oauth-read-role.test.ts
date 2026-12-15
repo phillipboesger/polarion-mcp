@@ -17,6 +17,7 @@ async function start(mode: 'full' | 'code') {
   const upstream = httpServer((req, res) => {
     methods.push(req.method ?? '')
     if (req.headers.authorization !== `Bearer ${PAT}`) { res.writeHead(401).end(); return }
+    if (req.method === 'GET' && req.url?.match(/\/projects\/demo(?:\?|$)/)) { res.writeHead(403).end(); return }
     if (req.url?.includes('/workitems/')) { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: { type: 'workitems', id: 'demo/WI-1', attributes: { updated: '2026-01-01T00:00:00Z' } } })); return }
     if (req.url?.includes('/revisions')) { res.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ errors: [{ status: '403' }] })); return }
     if (req.method === 'DELETE') { res.writeHead(204).end(); return }

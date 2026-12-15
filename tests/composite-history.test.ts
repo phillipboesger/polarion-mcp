@@ -55,6 +55,7 @@ test('reports a truncated day without returning unverified history', async () =>
   let calls = 0;
   const ctx = context(async name => {
     if (name === 'getWorkItem') return response({ attributes: { updated: '2026-01-01T12:00:00Z' } });
+    if (name === 'getProject') return fail(403);
     calls++;
     return { ...response(Array.from({ length: 100 }, (_, i) => ({ id: `default/${calls * 100 + i}`, attributes: { created: '2026-01-01T11:00:00Z' } }))), structuredContent: { data: Array.from({ length: 100 }, (_, i) => ({ id: `default/${calls * 100 + i}`, attributes: { created: '2026-01-01T11:00:00Z' } })), links: { next: 'next' } } };
   });
@@ -86,6 +87,7 @@ test('HTTP walk diffs fields, links and comment-only revisions', async () => {
   const upstream = createServer((req, res) => {
     const url = new URL(req.url!, 'http://localhost'); requests.push(url.pathname + url.search);
     res.setHeader('content-type', 'application/json');
+    if (url.pathname === '/projects/P') { res.writeHead(403).end(); return; }
     if (url.pathname.endsWith('/revisions')) {
       if (scenario === 'forbidden') { res.writeHead(403).end(JSON.stringify({ errors: [{ status: '403' }] })); return; }
       if (scenario === 'truncated') {
@@ -277,4 +279,51 @@ test('test run record creation, truncation and errors are reported', async () =>
   assert.equal(parse(await getObjectHistory.handler(args, ctx)).entries[0].records.truncated, true);
   assert.equal(pages, 5);
   mode = 'error'; assert.equal((await getObjectHistory.handler(args, ctx)).isError, true);
+});
+
+test('bisect fallback works for forbidden, truncated and unmatched revision lists', async () => {
+  for (const mode of ['forbidden', 'truncated', 'unmatched']) {
+    const dates = ['2026-01-01T10:00:00Z', '2026-01-01T11:00:00Z'];
+    const ctx = context(async (name, args) => {
+      if (name === 'getRevisions') {
+        if (mode === 'forbidden') return fail(403);
+        if (mode === 'unmatched') return response([]);
+        return { content: [], structuredContent: { data: [], links: { next: 'next' } } };
+      }
+      if (name === 'getProject') return Number(args.revision) >= 1 && Number(args.revision) <= 6 ? response({}) : fail(404);
+      if (name === 'getRevision') return fail(403);
+      if (name === 'getWorkItem') {
+        const n = Number(args.revision ?? 6);
+        if (n < 3 || n > 6) return fail(404);
+        return response({ attributes: { updated: dates[n >= 5 ? 1 : 0], title: n >= 5 ? 'new' : 'old' } });
+      }
+      throw new Error(name);
+    });
+    const value = parse(await getObjectHistory.handler({ ...scope, limit: 2 }, ctx));
+    assert.equal(value.lookup, 'bisect', mode);
+    assert.deepEqual(value.entries.map((entry: any) => entry.revision), ['5', '3']);
+    assert.equal(value.entries[0].revision_details, 'unavailable');
+    assert.equal(value.stopped_reason, 'created');
+  }
+});
+
+test('history reports call_budget with the partial result', async () => {
+  const ctx = context(async name => name === 'getWorkItem' ? response({ attributes: { updated: '2026-01-01T12:00:00Z' } }) : name === 'getRevisions' ? fail(403) : response({}));
+  const value = parse(await getObjectHistory.handler(scope, ctx));
+  assert.equal(value.stopped_reason, 'call_budget');
+  assert.equal(value.lookup, 'bisect');
+});
+
+test('revision details forbidden does not fail the revision-list path', async () => {
+  const date = '2026-01-01T12:00:00Z';
+  const ctx = context(async (name, args) => {
+    if (name === 'getRevisions') return response([{ id: 'default/1', attributes: { created: date } }]);
+    if (name === 'getRevision') return fail(403);
+    if (name === 'getWorkItem') return args.revision === '0' ? fail(404) : response({ attributes: { updated: date, title: 'created' } });
+    throw new Error(name);
+  });
+  const value = parse(await getObjectHistory.handler(scope, ctx));
+  assert.equal(value.lookup, 'revision_list');
+  assert.equal(value.entries[0].revision_details, 'unavailable');
+  assert.equal(value.stopped_reason, 'created');
 });

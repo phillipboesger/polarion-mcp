@@ -17,6 +17,7 @@ async function withCodeMode<T>(opts: Partial<PolarionServerOptions> & { env?: Re
     req.on('data', chunk => { body += chunk })
     req.on('end', () => {
       seen.push({ method: req.method ?? '', url: req.url ?? '', body })
+      if (opts.history && req.url?.match(/\/projects\/P(?:\?|$)/)) { res.writeHead(403).end(); return }
       if (opts.history && req.url?.includes('/workitems/')) { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: { type: 'workitems', id: 'P/WI-1', attributes: { updated: '2026-01-01T00:00:00Z' } } })); return }
       if (opts.history && req.url?.includes('/revisions')) { res.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ errors: [{ status: '403' }] })); return }
       if (opts.mismatch && req.method === 'PATCH') { res.writeHead(204).end(); return }

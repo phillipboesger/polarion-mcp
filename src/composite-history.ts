@@ -37,7 +37,7 @@ const idNames = [...new Set(Object.values(kinds).flatMap(kind => kind.ids))];
 
 export const getObjectHistory: VirtualTool = {
   name: 'get_object_history', title: 'Get object history', toolset: 'composites',
-  description: 'List changes to a work item, document, page, test run, plan or collection, newest first. Needs repository revision read access and about three reads per change plus revision searches. Incoming work item links and work item edits inside documents are omitted. Document comments and work item moves, page comments, test record changes and run comments, plan item additions, and collection document additions can move the parent timestamp. Document and plan history do not track contained work item title edits. Test run entries include added, removed and changed test records, capped at five pages per revision. Comments and attachments may show no_field_change.',
+  description: 'List changes to a work item, document, page, test run, plan or collection, newest first. Revision listing is the fast path; revision reads can find history without listing access. Searches are bounded to 400 reads. Incoming work item links and work item edits inside documents are omitted. Document comments and work item moves, page comments, test record changes and run comments, plan item additions, and collection document additions can move the parent timestamp. Document and plan history do not track contained work item title edits. Test run entries include added, removed and changed test records, capped at five pages per revision. Comments and attachments may show no_field_change.',
   inputSchema: { type: 'object', properties: {
     type: { type: 'string', enum: ['workitem', 'document', 'page', 'testrun', 'plan', 'collection'], description: 'Object type.' },
     projectId: { type: 'string', minLength: 1, description: 'Project ID.' },
@@ -94,6 +94,7 @@ export const getObjectHistory: VirtualTool = {
     let head: number | undefined;
     let lastRevision: number | undefined = before === undefined ? undefined : Number(before) + 1;
     let listUnavailable = false;
+    const fallbackStop = (reason: string) => finish(reason, reason === 'revisions_forbidden' ? 'History needs permission to read repository revisions when revision-based lookup is unavailable.' : undefined);
     class ReadFailure extends Error { constructor(public result: Awaited<ReturnType<typeof call>>) { super('read failed'); } }
     const probeProject = async (revision: number) => {
       const result = await call('getProject', { projectId: args.projectId, revision: String(revision) });
@@ -104,7 +105,7 @@ export const getObjectHistory: VirtualTool = {
       const time = timestamp(first(current));
       if (!Number.isFinite(time)) return errorResult('Object is missing a valid updated timestamp.');
       const matched: JsonObject[] = [];
-      let fallbackReason = 'revision_not_found';
+      let fallbackReason = listUnavailable ? 'revisions_forbidden' : 'revision_not_found';
       if (!listUnavailable) for (const offset of [0, -1, 1]) {
         const result = await day(new Date(time + offset * 86400000));
         if (result.error) {
@@ -130,9 +131,9 @@ export const getObjectHistory: VirtualTool = {
         lookup = 'bisect';
         if (head === undefined) {
           try { head = await findHead(probeProject); }
-          catch (error) { if (error instanceof ReadFailure) return finish(fallbackReason); throw error; }
+          catch (error) { if (error instanceof ReadFailure) return fallbackStop(fallbackReason); throw error; }
         }
-        if (head === undefined) return finish(fallbackReason);
+        if (head === undefined) return fallbackStop(fallbackReason);
         const hi = Math.min(head, lastRevision === undefined ? head : lastRevision - 1);
         let found: number | undefined;
         try {
@@ -144,7 +145,7 @@ export const getObjectHistory: VirtualTool = {
             return updated >= time;
           });
         } catch (error) { if (error instanceof ReadFailure) return error.result; throw error; }
-        if (found === undefined) return finish(fallbackReason);
+        if (found === undefined) return fallbackStop(fallbackReason);
         atRevision = await item(String(found));
         if (resultFailed(atRevision)) return atRevision;
         if (timestamp(first(atRevision)) !== time) return finish('non_monotonic');
