@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { VirtualToolContext } from '../src/virtual-tools.js';
-import { getWorkItemHistory } from '../src/composite-history.js';
+import { getObjectHistory } from '../src/composite-history.js';
 
 const response = (data: unknown): CallToolResult => ({ content: [], structuredContent: { data } });
 const fail = (status: number): CallToolResult => ({ isError: true, content: [{ type: 'text', text: `HTTP ${status}` }] });
 const parse = (result: CallToolResult) => JSON.parse(((result.content as Array<{ text: string }>)[0]!).text);
 const context = (call: VirtualToolContext['callPolarionTool'], signal = new AbortController().signal): VirtualToolContext => ({ callPolarionTool: call, signal, apiBaseUrl: '', logger: console, reportProgress: async () => {} });
-const scope = { projectId: 'P', workItemId: 'WI-1' };
+const scope = { type: 'workitem', projectId: 'P', workItemId: 'WI-1' };
 
 test('history walks changes newest first and stops at creation', async () => {
   const dates = ['2026-01-01T10:00:00.000Z', '2026-01-01T11:00:00.000Z', '2026-01-01T12:00:00.000Z'];
@@ -22,7 +22,7 @@ test('history walks changes newest first and stops at creation', async () => {
     if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
     throw new Error(name);
   });
-  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  const value = parse(await getObjectHistory.handler(scope, ctx));
   assert.deepEqual(value.entries.map((entry: any) => entry.revision), ['3', '2', '1']);
   assert.deepEqual(value.entries[0].changes, [{ field: 'title', from: 'second', to: 'third' }]);
   assert.equal(value.stopped_reason, 'created');
@@ -30,25 +30,25 @@ test('history walks changes newest first and stops at creation', async () => {
 
 test('invalid inputs and missing items are rejected', async () => {
   const ctx = context(async () => fail(404));
-  for (const limit of [0, -1, 1.5, 31, 'x']) assert.equal((await getWorkItemHistory.handler({ ...scope, limit }, ctx)).isError, true);
-  for (const before_revision of ['x', '0', '1']) assert.equal((await getWorkItemHistory.handler({ ...scope, before_revision }, ctx)).isError, true);
-  assert.equal((await getWorkItemHistory.handler(scope, ctx)).isError, true);
+  for (const limit of [0, -1, 1.5, 31, 'x']) assert.equal((await getObjectHistory.handler({ ...scope, limit }, ctx)).isError, true);
+  for (const before_revision of ['x', '0', '1']) assert.equal((await getObjectHistory.handler({ ...scope, before_revision }, ctx)).isError, true);
+  assert.equal((await getObjectHistory.handler(scope, ctx)).isError, true);
 });
 
 test('revision listing permission is reported', async () => {
   const ctx = context(async name => name === 'getWorkItem' ? response({ attributes: { updated: '2026-01-01T12:00:00Z' } }) : fail(403));
-  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  const value = parse(await getObjectHistory.handler(scope, ctx));
   assert.equal(value.stopped_reason, 'revisions_forbidden');
   assert.match(value.message, /permission/i);
 });
 
 test('missing timestamps and cancellation fail clearly', async () => {
-  const missing = await getWorkItemHistory.handler(scope, context(async () => response({ attributes: {} })));
+  const missing = await getObjectHistory.handler(scope, context(async () => response({ attributes: {} })));
   assert.equal(missing.isError, true);
   assert.match((missing.content[0] as { text: string }).text, /updated/);
   const controller = new AbortController();
   const ctx = context(async () => { controller.abort(); return response({ attributes: { updated: '2026-01-01T12:00:00Z' } }); }, controller.signal);
-  await assert.rejects(() => Promise.resolve(getWorkItemHistory.handler(scope, ctx)), { name: 'AbortError' });
+  await assert.rejects(() => Promise.resolve(getObjectHistory.handler(scope, ctx)), { name: 'AbortError' });
 });
 
 test('reports a truncated day without returning unverified history', async () => {
@@ -58,7 +58,7 @@ test('reports a truncated day without returning unverified history', async () =>
     calls++;
     return { ...response(Array.from({ length: 100 }, (_, i) => ({ id: `default/${calls * 100 + i}`, attributes: { created: '2026-01-01T11:00:00Z' } }))), structuredContent: { data: Array.from({ length: 100 }, (_, i) => ({ id: `default/${calls * 100 + i}`, attributes: { created: '2026-01-01T11:00:00Z' } })), links: { next: 'next' } } };
   });
-  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  const value = parse(await getObjectHistory.handler(scope, ctx));
   assert.equal(value.stopped_reason, 'truncated');
   assert.equal(calls, 10);
 });
@@ -70,7 +70,7 @@ test('locates an exact timestamp on an adjacent server day', async () => {
     if (name === 'getRevisions') { queries.push(String(args.query)); return response(queries.length === 2 ? [{ id: 'default/1', attributes: { created: date } }] : []); }
     return response({ attributes: { message: 'created' } });
   });
-  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  const value = parse(await getObjectHistory.handler(scope, ctx));
   assert.equal(value.stopped_reason, 'created');
   assert.match(queries[1]!, /20251231/);
 });
@@ -121,7 +121,7 @@ test('HTTP walk diffs fields, links and comment-only revisions', async () => {
   const [a, b] = InMemoryTransport.createLinkedPair(); const client = new Client({ name: 'history-test', version: '1' });
   try {
     await server.connect(b); await client.connect(a);
-    const result = await client.callTool({ name: 'get_work_item_history', arguments: scope });
+    const result = await client.callTool({ name: 'get_object_history', arguments: scope });
     assert.notEqual(result.isError, true, JSON.stringify(result));
     const value = JSON.parse(((result.content as Array<{ text: string }>)[0]!).text);
     assert.deepEqual(value.entries.map((entry: any) => entry.revision), ['7', '6', '5', '4', '3', '2', '1']);
@@ -133,17 +133,17 @@ test('HTTP walk diffs fields, links and comment-only revisions', async () => {
     assert.equal(value.entries[5].changes.find((c: any) => c.field === 'title').from, 'old title');
     assert.equal(value.entries[0].author, 'alice'); assert.equal(value.stopped_reason, 'created');
     assert.ok(requests.some(url => url.includes('fields%5Bworkitems%5D=%40all') && url.includes('include=linkedWorkItems')));
-    const paged = await client.callTool({ name: 'get_work_item_history', arguments: { ...scope, limit: 1, before_revision: '7' } });
+    const paged = await client.callTool({ name: 'get_object_history', arguments: { ...scope, limit: 1, before_revision: '7' } });
     const page = JSON.parse(((paged.content as Array<{ text: string }>)[0]!).text);
     assert.equal(page.entries[0].revision, '6'); assert.equal(page.next_before_revision, '6'); assert.equal(page.stopped_reason, 'limit');
     for (const limit of [0, -1, 1.5, 31, 'x']) {
-      const invalid = await client.callTool({ name: 'get_work_item_history', arguments: { ...scope, limit } });
+      const invalid = await client.callTool({ name: 'get_object_history', arguments: { ...scope, limit } });
       assert.equal(invalid.isError, true);
     }
-    assert.equal((await client.callTool({ name: 'get_work_item_history', arguments: { ...scope, before_revision: 'x' } })).isError, true);
+    assert.equal((await client.callTool({ name: 'get_object_history', arguments: { ...scope, before_revision: 'x' } })).isError, true);
     for (const [mode, expected] of [['forbidden', 'revisions_forbidden'], ['tie', 'limit'], ['nonmonotonic', 'non_monotonic'], ['truncated', 'truncated'], ['widen', 'limit']] as const) {
       scenario = mode;
-      const checked = await client.callTool({ name: 'get_work_item_history', arguments: { ...scope, limit: 1 } });
+      const checked = await client.callTool({ name: 'get_object_history', arguments: { ...scope, limit: 1 } });
       assert.notEqual(checked.isError, true, JSON.stringify(checked));
       const body = JSON.parse(((checked.content as Array<{ text: string }>)[0]!).text);
       assert.equal(body.stopped_reason, expected, mode);
@@ -151,7 +151,7 @@ test('HTTP walk diffs fields, links and comment-only revisions', async () => {
     }
     for (const mode of ['missing', 'missing_updated']) {
       scenario = mode;
-      assert.equal((await client.callTool({ name: 'get_work_item_history', arguments: scope })).isError, true, mode);
+      assert.equal((await client.callTool({ name: 'get_object_history', arguments: scope })).isError, true, mode);
     }
 
   } finally {
@@ -169,7 +169,7 @@ test('ties select the revision that changed the item', async () => {
     const rev = Number(args.revision ?? 3);
     return response({ attributes: { updated: rev >= 2 ? date : '2026-01-01T11:00:00Z', title: String(rev >= 2 ? 2 : 1) } });
   });
-  const value = parse(await getWorkItemHistory.handler({ ...scope, limit: 1 }, ctx));
+  const value = parse(await getObjectHistory.handler({ ...scope, limit: 1 }, ctx));
   assert.equal(value.entries[0].revision, '2');
 });
 
@@ -180,7 +180,7 @@ test('non-monotonic timestamps stop the walk', async () => {
     if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
     return response({ attributes: { updated: args.revision === '1' ? '2026-01-01T13:00:00Z' : date } });
   });
-  assert.equal(parse(await getWorkItemHistory.handler(scope, ctx)).stopped_reason, 'non_monotonic');
+  assert.equal(parse(await getObjectHistory.handler(scope, ctx)).stopped_reason, 'non_monotonic');
 });
 
 
@@ -191,8 +191,49 @@ test('creation-only items produce one creation entry', async () => {
     if (name === 'getRevision') return response({ attributes: { message: 'created' } });
     return args.revision === '0' ? fail(404) : response({ attributes: { updated: date, title: 'created' } });
   });
-  const value = parse(await getWorkItemHistory.handler(scope, ctx));
+  const value = parse(await getObjectHistory.handler(scope, ctx));
   assert.equal(value.entries.length, 1);
   assert.equal(value.entries[0].revision, '1');
   assert.equal(value.stopped_reason, 'created');
+});
+
+
+test('all object types use their own read operation, identifiers and fieldset', async () => {
+  const cases = [
+    ['workitem', 'getWorkItem', 'workitems', { workItemId: 'WI-1' }],
+    ['document', 'getDocument', 'documents', { spaceId: 'S', documentName: 'D' }],
+    ['page', 'getPage', 'pages', { spaceId: 'S', pageName: 'Page' }],
+    ['testrun', 'getTestRun', 'testruns', { testRunId: 'TR-1' }],
+    ['plan', 'getPlan', 'plans', { planId: 'plan' }],
+    ['collection', 'getCollection', 'collections', { collectionId: '42' }],
+  ] as const;
+  const dates = ['2026-01-01T10:00:00Z', '2026-01-01T11:00:00Z', '2026-01-01T12:00:00Z'];
+  for (const [type, tool, resource, ids] of cases) {
+    const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const ctx = context(async (name, args) => {
+      calls.push({ name, args });
+      if (name === 'getRevisions') return response(dates.map((created, index) => ({ id: `default/${index + 1}`, attributes: { created } })));
+      if (name === 'getRevision') return response({ attributes: { message: 'edit' } });
+      assert.equal(name, tool);
+      const revision = Number(args.revision ?? 3);
+      if (revision === 0) return fail(404);
+      return response({ attributes: { updated: dates[revision - 1], title: ['first', 'second', 'third'][revision - 1] } });
+    });
+    const args = { type, projectId: 'P', ...ids };
+    const value = parse(await getObjectHistory.handler(args, ctx));
+    assert.equal(value.stopped_reason, 'created', type);
+    assert.deepEqual(value.entries.map((entry: any) => entry.type), [type, type, type]);
+    assert.deepEqual(value.entries.slice(0, 2).map((entry: any) => entry.changes[0]), [{ field: 'title', from: 'second', to: 'third' }, { field: 'title', from: 'first', to: 'second' }]);
+    const firstCall = calls[0]!;
+    assert.equal(firstCall.name, tool);
+    assert.deepEqual(firstCall.args.fields, { [resource]: '@all' });
+    for (const [key, id] of Object.entries(ids)) assert.equal(firstCall.args[key], id);
+    assert.equal(firstCall.args.include, type === 'workitem' ? 'linkedWorkItems' : undefined);
+    for (const key of Object.keys(ids)) { const missing: Record<string, unknown> = { ...args }; delete missing[key]; assert.equal((await getObjectHistory.handler(missing, ctx)).isError, true, `${type} missing ${key}`); }
+    const extra = type === 'workitem' ? { planId: 'wrong' } : { workItemId: 'wrong' };
+    assert.equal((await getObjectHistory.handler({ ...args, ...extra }, ctx)).isError, true, `${type} wrong ID`);
+    if (type !== 'workitem') assert.equal((await getObjectHistory.handler({ ...args, include_links: false }, ctx)).isError, true, type);
+  }
+  assert.equal((await getObjectHistory.handler({ type: 'collection', projectId: 'P', collectionId: 'abc' }, context(async () => response({})))).isError, true);
+  assert.equal((await getObjectHistory.handler({ type: 'testrun', projectId: 'P', testRunId: 'P/TR-1' }, context(async () => response({})))).isError, true);
 });

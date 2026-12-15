@@ -24,16 +24,44 @@ function links(result: JsonObject) {
   }));
 }
 
-export const getWorkItemHistory: VirtualTool = {
-  name: 'get_work_item_history', title: 'Get work item history', toolset: 'composites',
-  description: 'List changes to one work item, newest first. Incoming links and edits to work items inside a Document do not appear. Comment and attachment steps show as no_field_change. History needs permission to read repository revisions.',
+const kinds: Record<string, { tool: string; resource: string; ids: string[] }> = {
+  workitem: { tool: 'getWorkItem', resource: 'workitems', ids: ['workItemId'] },
+  document: { tool: 'getDocument', resource: 'documents', ids: ['spaceId', 'documentName'] },
+  page: { tool: 'getPage', resource: 'pages', ids: ['spaceId', 'pageName'] },
+  testrun: { tool: 'getTestRun', resource: 'testruns', ids: ['testRunId'] },
+  plan: { tool: 'getPlan', resource: 'plans', ids: ['planId'] },
+  collection: { tool: 'getCollection', resource: 'collections', ids: ['collectionId'] },
+};
+const idNames = [...new Set(Object.values(kinds).flatMap(kind => kind.ids))];
+
+export const getObjectHistory: VirtualTool = {
+  name: 'get_object_history', title: 'Get object history', toolset: 'composites',
+  description: 'List changes to a work item, document, page, test run, plan or collection, newest first. Needs repository revision read access and about three reads per change plus revision searches. Incoming work item links and work item edits inside documents are omitted. Document comments and work item moves, page comments, test record changes and run comments, plan item additions, and collection document additions can move the parent timestamp. Document and plan history do not track contained work item title edits. Test record changes appear as run changes without record details. Comments and attachments may show no_field_change.',
   inputSchema: { type: 'object', properties: {
-    projectId: { type: 'string', minLength: 1, description: 'Project ID.' }, workItemId: { type: 'string', minLength: 1, description: 'Work item ID.' },
+    type: { type: 'string', enum: ['workitem', 'document', 'page', 'testrun', 'plan', 'collection'], description: 'Object type.' },
+    projectId: { type: 'string', minLength: 1, description: 'Project ID.' },
+    workItemId: { type: 'string', minLength: 1, description: 'Work item ID.' },
+    spaceId: { type: 'string', minLength: 1, description: 'Document or page space ID.' },
+    documentName: { type: 'string', minLength: 1, description: 'Document name.' },
+    pageName: { type: 'string', minLength: 1, description: 'Page name.' },
+    testRunId: { type: 'string', minLength: 1, description: 'Test run ID within the project.' },
+    planId: { type: 'string', minLength: 1, description: 'Plan ID.' },
+    collectionId: { type: 'string', pattern: '^[0-9]+$', description: 'Numeric collection ID.' },
     limit: { type: 'integer', minimum: 1, maximum: 30, default: 10, description: 'Maximum number of changes.' },
-    before_revision: { type: 'string', pattern: '^[0-9]+$', description: 'Only return changes before this revision.' }, include_links: { type: 'boolean', default: true, description: 'Include outgoing link changes.' },
-  }, required: ['projectId', 'workItemId'] },
+    before_revision: { type: 'string', pattern: '^[0-9]+$', description: 'Only return changes before this revision.' },
+    include_links: { type: 'boolean', description: 'Include outgoing work item link changes; only valid for work items.' },
+  }, required: ['type', 'projectId'] },
   annotations: { readOnlyHint: true, openWorldHint: true },
   async handler(args, ctx) {
+    const kind = typeof args.type === 'string' && Object.hasOwn(kinds, args.type) ? kinds[args.type] : undefined;
+    if (!kind) return errorResult('type must be workitem, document, page, testrun, plan or collection.');
+    if (typeof args.projectId !== 'string' || !args.projectId) return errorResult('projectId is required.');
+    for (const id of idNames) {
+      if (kind.ids.includes(id) ? typeof args[id] !== 'string' || !(args[id] as string).length : args[id] !== undefined) return errorResult(`For ${String(args.type)}, provide exactly these ID parameters: ${kind.ids.join(', ')}.`);
+    }
+    if ((args.type === 'workitem' || args.type === 'testrun') && String(args[kind.ids[0]!]).includes('/')) return errorResult(`${kind.ids[0]} must be a plain ID, not a project-scoped ID.`);
+    if (args.type === 'collection' && !/^\d+$/.test(args.collectionId as string)) return errorResult('collectionId must be numeric.');
+    if (args.type !== 'workitem' && args.include_links !== undefined) return errorResult('include_links is only valid for workitem.');
     const limit = args.limit ?? 10;
     if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 30) return errorResult('limit must be an integer from 1 to 30.');
     if (args.before_revision !== undefined && (typeof args.before_revision !== 'string' || !/^\d+$/.test(args.before_revision))) return errorResult('before_revision must be a numeric string.');
@@ -41,7 +69,7 @@ export const getWorkItemHistory: VirtualTool = {
     const entries: JsonObject[] = [];
     const finish = (reason: string, message?: string) => textResult({ entries, next_before_revision: reason === 'limit' ? entries.at(-1)?.revision ?? null : null, stopped_reason: reason, ...(message ? { message } : {}) });
     const call = async (name: string, params: JsonObject) => { ctx.signal.throwIfAborted(); const result = await ctx.callPolarionTool(name, params); ctx.signal.throwIfAborted(); return result; };
-    const item = async (revision?: string) => call('getWorkItem', { projectId: args.projectId, workItemId: args.workItemId, fields: { workitems: '@all' }, ...(args.include_links === false ? {} : { include: 'linkedWorkItems' }), ...(revision === undefined ? {} : { revision }) });
+    const item = async (revision?: string) => call(kind.tool, { projectId: args.projectId, ...Object.fromEntries(kind.ids.map(id => [id, args[id]])), fields: { [kind.resource]: '@all' }, ...(args.type === 'workitem' && args.include_links !== false ? { include: 'linkedWorkItems' } : {}), ...(revision === undefined ? {} : { revision }) });
     const before = args.before_revision === undefined ? undefined : (BigInt(args.before_revision as string) - 1n).toString();
     let current = await item(before);
     if (resultFailed(current)) return current;
@@ -61,7 +89,7 @@ export const getWorkItemHistory: VirtualTool = {
     };
     while (entries.length < limit) {
       const time = timestamp(first(current));
-      if (!Number.isFinite(time)) return errorResult('Work item is missing a valid updated timestamp.');
+      if (!Number.isFinite(time)) return errorResult('Object is missing a valid updated timestamp.');
       const matched: JsonObject[] = [];
       for (const offset of [0, -1, 1]) {
         const result = await day(new Date(time + offset * 86400000));
@@ -90,14 +118,14 @@ export const getWorkItemHistory: VirtualTool = {
       const oldLinks = resultFailed(previous) ? [] : links(object(previous.structuredContent)); const newLinks = links(object(atRevision.structuredContent));
       const added = newLinks.filter(x => !oldLinks.some(y => JSON.stringify(x) === JSON.stringify(y))); const removed = oldLinks.filter(x => !newLinks.some(y => JSON.stringify(x) === JSON.stringify(y)));
       const info = first(detail); const author = object(object(object(info.relationships).author).data).id;
-      entries.push({ revision: r, created: attrs(chosen).created, ...(author ? { author } : {}), message: attrs(info).message, changes, links: { added, removed }, ...(changes.length === 0 && added.length === 0 && removed.length === 0 ? { no_field_change: true } : {}) });
+      entries.push({ type: args.type, revision: r, created: attrs(chosen).created, ...(author ? { author } : {}), message: attrs(info).message, changes, ...(args.type === 'workitem' ? { links: { added, removed } } : {}), ...(changes.length === 0 && added.length === 0 && removed.length === 0 ? { no_field_change: true } : {}) });
       if (resultFailed(previous)) return finish('created');
       const prevTime = timestamp(first(previous));
-      if (!Number.isFinite(prevTime)) return errorResult('Work item is missing a valid updated timestamp.');
+      if (!Number.isFinite(prevTime)) return errorResult('Object is missing a valid updated timestamp.');
       if (prevTime >= time) return finish('non_monotonic');
       current = previous;
     }
     return finish('limit');
   },
 };
-registerVirtualTool(getWorkItemHistory);
+registerVirtualTool(getObjectHistory);

@@ -99,7 +99,7 @@ test('read-only grant allows reads and blocks direct, Code Mode and Custom GPT w
         const read = await client.callTool(mode === 'full' ? { name: 'getProjects', arguments: {} } : { name: 'execute', arguments: { code: 'return await polarion.getProjects({})' } })
         assert.notEqual(read.isError, true, JSON.stringify(read))
         assert.match(JSON.stringify(read), /demo/i)
-        const history = await client.callTool(mode === 'full' ? { name: 'get_work_item_history', arguments: { projectId: 'demo', workItemId: 'WI-1' } } : { name: 'execute', arguments: { code: "return await polarion.get_work_item_history({projectId:'demo',workItemId:'WI-1'})" } })
+        const history = await client.callTool(mode === 'full' ? { name: 'get_object_history', arguments: { type: 'workitem', projectId: 'demo', workItemId: 'WI-1' } } : { name: 'execute', arguments: { code: "return await polarion.get_object_history({type:'workitem',projectId:'demo',workItemId:'WI-1'})" } })
         assert.notEqual(history.isError, true, JSON.stringify(history))
         assert.match(JSON.stringify(history), /revisions_forbidden/)
         const result = await write(client, mode).catch(error => ({ error: String(error) }))

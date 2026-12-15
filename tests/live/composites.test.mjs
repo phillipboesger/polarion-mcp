@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { PROJECT, call, connectStdio, json } from "./helpers.mjs";
 
 const createdItems = [];
+const createdRuns = [];
 const tag = `mcp-live-${randomUUID()}`;
 const parseComposite = (result) => JSON.parse(result.text);
 
@@ -79,6 +80,10 @@ describe("composite tools against disposable Polarion data", () => {
       });
       if (result.isError) cleanupErrors.push(result.text.slice(0, 300));
     }
+    if (createdRuns.length) {
+      const result = await call(client, "deleteTestRuns", { projectId: PROJECT, requestBody: { data: createdRuns.map(id => ({ type: "testruns", id: `${PROJECT}/${id}` })) } });
+      if (result.isError) cleanupErrors.push(result.text.slice(0, 300));
+    }
     await client.close();
     assert.deepEqual(cleanupErrors, [], "failed to remove test-owned Work Items");
   });
@@ -89,11 +94,38 @@ describe("composite tools against disposable Polarion data", () => {
       const result = await call(client, "patchWorkItem", { projectId: PROJECT, workItemId: id, requestBody: { data: { type: "workitems", id: `${PROJECT}/${id}`, attributes: { title: `${tag}-history-${suffix}` } } } });
       assert.equal(result.isError, false, result.text);
     }
-    const result = await call(client, "get_work_item_history", { projectId: PROJECT, workItemId: id, limit: 2 });
+    const result = await call(client, "get_object_history", { type: "workitem", projectId: PROJECT, workItemId: id, limit: 2 });
     assert.equal(result.isError, false, result.text);
     const entries = parseComposite(result).entries;
     assert.equal(entries.length, 2);
     assert.deepEqual(entries.map(entry => entry.changes.find(change => change.field === "title")).map(({ from, to }) => [from, to]), [[`${tag}-history-1`, `${tag}-history-2`], [`${tag}-history-0`, `${tag}-history-1`]]);
+  });
+
+  test("document and test run history return title edits", async () => {
+    // Polarion has no document deletion endpoint; the unique LiveDoc remains in the disposable project.
+    const documentName = `history-${randomUUID()}`;
+    const documentScope = { projectId: PROJECT, spaceId: "_default", documentName };
+    const createdDoc = await call(client, "postDocuments", { projectId: PROJECT, spaceId: "_default", requestBody: { data: [{ type: "documents", attributes: { moduleName: documentName, title: `${tag}-document-0` } }] } });
+    assert.equal(createdDoc.isError, false, createdDoc.text);
+    const createdRun = await call(client, "postTestRuns", { projectId: PROJECT, requestBody: { data: [{ type: "testruns", attributes: { id: `history-${randomUUID()}`, title: `${tag}-testrun-0`, selectTestCasesBy: "manualSelection" } }] } });
+    assert.equal(createdRun.isError, false, createdRun.text);
+    const runId = json(createdRun.text).data[0].id.split("/").at(-1);
+    createdRuns.push(runId);
+    const cases = [
+      { type: "document", scope: documentScope, patch: "patchDocument", resource: "documents", id: `${PROJECT}/_default/${documentName}` },
+      { type: "testrun", scope: { projectId: PROJECT, testRunId: runId }, patch: "patchTestRun", resource: "testruns", id: `${PROJECT}/${runId}` },
+    ];
+    for (const fixture of cases) {
+      for (const suffix of [1, 2]) {
+        const result = await call(client, fixture.patch, { ...fixture.scope, requestBody: { data: { type: fixture.resource, id: fixture.id, attributes: { title: `${tag}-${fixture.type}-${suffix}` } } } });
+        assert.equal(result.isError, false, result.text);
+      }
+      const history = await call(client, "get_object_history", { type: fixture.type, ...fixture.scope, limit: 2 });
+      assert.equal(history.isError, false, history.text);
+      const entries = parseComposite(history).entries;
+      assert.equal(entries.length, 2);
+      assert.deepEqual(entries.map(entry => entry.changes.find(change => change.field === "title")).map(({ from, to }) => [from, to]), [[`${tag}-${fixture.type}-1`, `${tag}-${fixture.type}-2`], [`${tag}-${fixture.type}-0`, `${tag}-${fixture.type}-1`]]);
+    }
   });
 
   test("workflow transitions a disposable work item", async () => {
