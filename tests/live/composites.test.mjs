@@ -10,6 +10,9 @@ import { PROJECT, call, connectStdio, json } from "./helpers.mjs";
 
 const createdItems = [];
 const createdRuns = [];
+const createdPlans = [];
+const createdCollections = [];
+const createdPages = [];
 const tag = `mcp-live-${randomUUID()}`;
 const parseComposite = (result) => JSON.parse(result.text);
 
@@ -84,6 +87,14 @@ describe("composite tools against disposable Polarion data", () => {
       const result = await call(client, "deleteTestRuns", { projectId: PROJECT, requestBody: { data: createdRuns.map(id => ({ type: "testruns", id: `${PROJECT}/${id}` })) } });
       if (result.isError) cleanupErrors.push(result.text.slice(0, 300));
     }
+    for (const [tool, params] of [
+      ...createdPlans.map(planId => ["deletePlan", { projectId: PROJECT, planId }]),
+      ...createdCollections.map(collectionId => ["deleteCollection", { projectId: PROJECT, collectionId }]),
+      ...createdPages.map(pageName => ["deletePage", { projectId: PROJECT, spaceId: "_default", pageName }]),
+    ]) {
+      const result = await call(client, tool, params);
+      if (result.isError) cleanupErrors.push(result.text.slice(0, 300));
+    }
     await client.close();
     assert.deepEqual(cleanupErrors, [], "failed to remove test-owned Work Items");
   });
@@ -126,6 +137,34 @@ describe("composite tools against disposable Polarion data", () => {
       assert.equal(entries.length, 2);
       assert.deepEqual(entries.map(entry => entry.changes.find(change => change.field === "title")).map(({ from, to }) => [from, to]), [[`${tag}-${fixture.type}-1`, `${tag}-${fixture.type}-2`], [`${tag}-${fixture.type}-0`, `${tag}-${fixture.type}-1`]]);
     }
+  });
+
+  test("plan, collection and page history return name or title edits", async t => {
+    const planId = `history-${randomUUID()}`;
+    const pageName = `history-${randomUUID()}`;
+    const cases = [
+      { type: "plan", resource: "plans", field: "name", create: "postPlans", patch: "patchPlan", createScope: { projectId: PROJECT }, attrs: { id: planId }, scope: id => ({ projectId: PROJECT, planId: id }), track: createdPlans },
+      { type: "collection", resource: "collections", field: "name", create: "postCollections", patch: "patchCollections", createScope: { projectId: PROJECT }, attrs: {}, scope: id => ({ projectId: PROJECT, collectionId: id }), track: createdCollections },
+      { type: "page", resource: "pages", field: "title", create: "postPages", patch: "patchRichPage", createScope: { projectId: PROJECT, spaceId: "_default" }, attrs: { pageName }, scope: id => ({ projectId: PROJECT, spaceId: "_default", pageName: id }), track: createdPages },
+    ];
+    for (const fixture of cases) await t.test(fixture.type, async () => {
+      const created = await call(client, fixture.create, { ...fixture.createScope, requestBody: { data: [{ type: fixture.resource, attributes: { ...fixture.attrs, [fixture.field]: `${tag}-${fixture.type}-0` } }] } });
+      assert.equal(created.isError, false, `${fixture.create}: ${created.text}`);
+      const resourceId = json(created.text).data[0].id;
+      const id = resourceId.split("/").at(-1);
+      fixture.track.push(id);
+      if (fixture.type === "collection") assert.match(id, /^\d+$/, "collection ID must be numeric");
+      const scope = fixture.scope(id);
+      for (const suffix of [1, 2]) {
+        const result = await call(client, fixture.patch, { ...scope, requestBody: { data: { type: fixture.resource, id: resourceId, attributes: { [fixture.field]: `${tag}-${fixture.type}-${suffix}` } } } });
+        assert.equal(result.isError, false, `${fixture.patch}: ${result.text}`);
+      }
+      const history = await call(client, "get_object_history", { type: fixture.type, ...scope, limit: 2 });
+      assert.equal(history.isError, false, history.text);
+      const entries = parseComposite(history).entries;
+      assert.equal(entries.length, 2);
+      assert.deepEqual(entries.map(entry => entry.changes.find(change => change.field === fixture.field)).map(({ from, to }) => [from, to]), [[`${tag}-${fixture.type}-1`, `${tag}-${fixture.type}-2`], [`${tag}-${fixture.type}-0`, `${tag}-${fixture.type}-1`]]);
+    });
   });
 
   test("workflow transitions a disposable work item", async () => {
