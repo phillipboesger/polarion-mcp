@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.11.0
+
 - Fall back to revision reads when repository revision listing is unavailable or incomplete.
 
 - Include test record differences in test run history.
