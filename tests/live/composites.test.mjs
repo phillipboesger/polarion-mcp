@@ -9,6 +9,10 @@ import { randomUUID } from "node:crypto";
 import { PROJECT, call, connectStdio, json } from "./helpers.mjs";
 
 const createdItems = [];
+const createdRuns = [];
+const createdPlans = [];
+const createdCollections = [];
+const createdPages = [];
 const tag = `mcp-live-${randomUUID()}`;
 const parseComposite = (result) => JSON.parse(result.text);
 
@@ -79,8 +83,92 @@ describe("composite tools against disposable Polarion data", () => {
       });
       if (result.isError) cleanupErrors.push(result.text.slice(0, 300));
     }
+    if (createdRuns.length) {
+      const result = await call(client, "deleteTestRuns", { projectId: PROJECT, requestBody: { data: createdRuns.map(id => ({ type: "testruns", id: `${PROJECT}/${id}` })) } });
+      if (result.isError) cleanupErrors.push(result.text.slice(0, 300));
+    }
+    for (const [tool, params] of [
+      ...createdPlans.map(planId => ["deletePlan", { projectId: PROJECT, planId }]),
+      ...createdCollections.map(collectionId => ["deleteCollection", { projectId: PROJECT, collectionId }]),
+      ...createdPages.map(pageName => ["deletePage", { projectId: PROJECT, spaceId: "_default", pageName }]),
+    ]) {
+      const result = await call(client, tool, params);
+      if (result.isError) cleanupErrors.push(result.text.slice(0, 300));
+    }
     await client.close();
     assert.deepEqual(cleanupErrors, [], "failed to remove test-owned Work Items");
+  });
+
+  test("work item history returns title edits newest first", async () => {
+    const id = await createItem(client, "task", `${tag}-history-0`);
+    for (const suffix of [1, 2]) {
+      const result = await call(client, "patchWorkItem", { projectId: PROJECT, workItemId: id, requestBody: { data: { type: "workitems", id: `${PROJECT}/${id}`, attributes: { title: `${tag}-history-${suffix}` } } } });
+      assert.equal(result.isError, false, result.text);
+    }
+    const result = await call(client, "get_object_history", { type: "workitem", projectId: PROJECT, workItemId: id, limit: 2 });
+    assert.equal(result.isError, false, result.text);
+    const entries = parseComposite(result).entries;
+    assert.equal(entries.length, 2);
+    assert.deepEqual(entries.map(entry => entry.changes.find(change => change.field === "title")).map(({ from, to }) => [from, to]), [[`${tag}-history-1`, `${tag}-history-2`], [`${tag}-history-0`, `${tag}-history-1`]]);
+  });
+
+  test("document and test run history return title edits", async () => {
+    // Polarion has no document deletion endpoint; the unique LiveDoc remains in the disposable project.
+    const documentName = `history-${randomUUID()}`;
+    const documentScope = { projectId: PROJECT, spaceId: "_default", documentName };
+    const createdDoc = await call(client, "postDocuments", { projectId: PROJECT, spaceId: "_default", requestBody: { data: [{ type: "documents", attributes: { moduleName: documentName, title: `${tag}-document-0` } }] } });
+    assert.equal(createdDoc.isError, false, createdDoc.text);
+    const createdRun = await call(client, "postTestRuns", { projectId: PROJECT, requestBody: { data: [{ type: "testruns", attributes: { id: `history-${randomUUID()}`, title: `${tag}-testrun-0`, selectTestCasesBy: "manualSelection" } }] } });
+    assert.equal(createdRun.isError, false, createdRun.text);
+    const runId = json(createdRun.text).data[0].id.split("/").at(-1);
+    createdRuns.push(runId);
+    const cases = [
+      { type: "document", scope: documentScope, patch: "patchDocument", resource: "documents", id: `${PROJECT}/_default/${documentName}` },
+      { type: "testrun", scope: { projectId: PROJECT, testRunId: runId }, patch: "patchTestRun", resource: "testruns", id: `${PROJECT}/${runId}` },
+    ];
+    for (const fixture of cases) {
+      for (const suffix of [1, 2]) {
+        const result = await call(client, fixture.patch, { ...fixture.scope, requestBody: { data: { type: fixture.resource, id: fixture.id, attributes: { title: `${tag}-${fixture.type}-${suffix}` } } } });
+        assert.equal(result.isError, false, result.text);
+      }
+      const history = await call(client, "get_object_history", { type: fixture.type, ...fixture.scope, limit: 2 });
+      assert.equal(history.isError, false, history.text);
+      const entries = parseComposite(history).entries;
+      assert.equal(entries.length, 2);
+      assert.deepEqual(entries.map(entry => entry.changes.find(change => change.field === "title")).map(({ from, to }) => [from, to]), [[`${tag}-${fixture.type}-1`, `${tag}-${fixture.type}-2`], [`${tag}-${fixture.type}-0`, `${tag}-${fixture.type}-1`]]);
+    }
+  });
+
+  test("plan, collection and page history return name or title edits", async t => {
+    const planId = `history-${randomUUID()}`;
+    const pageName = `history-${randomUUID()}`;
+    const cases = [
+      { type: "plan", resource: "plans", field: "name", create: "postPlans", patch: "patchPlan", createScope: { projectId: PROJECT }, attrs: { id: planId }, scope: id => ({ projectId: PROJECT, planId: id }), track: createdPlans },
+      { type: "collection", resource: "collections", field: "name", create: "postCollections", patch: "patchCollections", createScope: { projectId: PROJECT }, attrs: {}, scope: id => ({ projectId: PROJECT, collectionId: id }), track: createdCollections },
+      { type: "page", resource: "pages", field: "title", create: "postPages", patch: "patchRichPage", createScope: { projectId: PROJECT, spaceId: "_default" }, attrs: { pageName }, scope: id => ({ projectId: PROJECT, spaceId: "_default", pageName: id }), track: createdPages },
+    ];
+    for (const fixture of cases) await t.test(fixture.type, async subtest => {
+      const created = await call(client, fixture.create, { ...fixture.createScope, requestBody: { data: [{ type: fixture.resource, attributes: { ...fixture.attrs, [fixture.field]: `${tag}-${fixture.type}-0` } }] } });
+      if (fixture.type === "page" && created.isError && /\bHTTP 404\b/.test(created.text)) {
+        subtest.skip("This release cannot create pages through REST in the project.");
+        return;
+      }
+      assert.equal(created.isError, false, `${fixture.create}: ${created.text}`);
+      const resourceId = json(created.text).data[0].id;
+      const id = resourceId.split("/").at(-1);
+      fixture.track.push(id);
+      if (fixture.type === "collection") assert.match(id, /^\d+$/, "collection ID must be numeric");
+      const scope = fixture.scope(id);
+      for (const suffix of [1, 2]) {
+        const result = await call(client, fixture.patch, { ...scope, requestBody: { data: { type: fixture.resource, id: resourceId, attributes: { [fixture.field]: `${tag}-${fixture.type}-${suffix}` } } } });
+        assert.equal(result.isError, false, `${fixture.patch}: ${result.text}`);
+      }
+      const history = await call(client, "get_object_history", { type: fixture.type, ...scope, limit: 2 });
+      assert.equal(history.isError, false, history.text);
+      const entries = parseComposite(history).entries;
+      assert.equal(entries.length, 2);
+      assert.deepEqual(entries.map(entry => entry.changes.find(change => change.field === fixture.field)).map(({ from, to }) => [from, to]), [[`${tag}-${fixture.type}-1`, `${tag}-${fixture.type}-2`], [`${tag}-${fixture.type}-0`, `${tag}-${fixture.type}-1`]]);
+    });
   });
 
   test("workflow transitions a disposable work item", async () => {

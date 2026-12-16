@@ -18,6 +18,7 @@
 ## Polarion-specific behavior
 
 - MCP instructions, offline guides, and prompts for common Work Item tasks.
+- `get_object_history` shows changes to work items, documents, pages, test runs, plans and collections using revision listing or a bounded search of revision reads, including test record differences for test runs.
 - `patchWorkItem` and `patchDocument` accept `expected_updated` from a prior read and refuse stale writes or failed checks, including previews. This read-then-write check cannot detect changes between the check and the write.
 - Fail-closed write guards for enumeration values (standard and custom Work Item fields; a label instead of an option id is refused with the id to use), custom-field keys, and Work Item user references.
 - Mutating generated and composite tools support validated `dry_run` previews. Boolean values and the compatibility inputs `"true"`, `"false"`, `1`, and `0` normalize to booleans; malformed values are rejected before side effects.

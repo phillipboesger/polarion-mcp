@@ -2621,6 +2621,75 @@
       }
     }
   },
+  "get_object_history": {
+    "type": "object",
+    "required": [
+      "projectId",
+      "type"
+    ],
+    "properties": {
+      "before_revision": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "collectionId": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "documentName": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "include_links": {
+        "type": "boolean",
+        "required": [],
+        "properties": {}
+      },
+      "limit": {
+        "type": "integer",
+        "required": [],
+        "properties": {}
+      },
+      "pageName": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "planId": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "projectId": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "spaceId": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "testRunId": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "type": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      },
+      "workItemId": {
+        "type": "string",
+        "required": [],
+        "properties": {}
+      }
+    }
+  },
   "get_workitem_actions": {
     "type": "object",
     "required": [
