@@ -38,9 +38,18 @@ test('direct work item status is refused', async () => {
   assert.match(r.text, /^Write refused: Status write refused:/)
   assert.equal(patch(r.calls), false)
 })
-test('workflowAction skips status guard', async () => {
-  const r = await run('patchWorkItem', { ...item, workflowAction: 'finish' })
+test('workflowAction without body status makes no status-guard requests', async () => {
+  const r = await run('patchWorkItem', { ...item, workflowAction: 'finish', requestBody: { data: { attributes: { title: 'new' } } } })
   assert.equal(guardCalls(r.calls).length, 0)
+  assert.equal(patch(r.calls), true)
+})
+test('workflowAction combined with a body status is refused', async () => {
+  const r = await run('patchWorkItem', { ...item, workflowAction: 'finish' })
+  assert.match(r.text, /^Write refused: Status write refused:.*not both/)
+  assert.equal(patch(r.calls), false)
+})
+test('override permits workflowAction with a body status', async () => {
+  const r = await run('patchWorkItem', { ...item, workflowAction: 'finish' }, false, { allowDirectStatusWrite: true })
   assert.equal(patch(r.calls), true)
 })
 test('override permits direct status write', async () => {

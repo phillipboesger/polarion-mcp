@@ -150,9 +150,10 @@ function writtenAttributes(item: any): Record<string, unknown> | null {
 
 /**
  * Builds the status-guard targets for a write that sets `attributes.status`
- * directly, or `null` when the guard does not apply: no covered route, no
- * string status in the body, or a request-level `workflowAction` (the
- * transition runs through Polarion's workflow then). Covers Work Items, Test
+ * directly, or `null` when the guard does not apply: no covered route or no
+ * string status in the body, or a `changeTypeTo` (new workflow, validated by the
+ * enum guard). A request-level `workflowAction` does not exempt a body status:
+ * the caller checks that combination. Covers Work Items, Test
  * Runs and Documents; see `checkStatusTransitions` for the verdict per resource.
  */
 function buildStatusGuardTargets(
@@ -162,8 +163,6 @@ function buildStatusGuardTargets(
   requestBodyData: any
 ): StatusGuardTarget[] | null {
   if (definition.method.toLowerCase() !== 'patch') return null;
-  const action = readArg(validatedArgs, 'workflowAction', nameMap);
-  if (typeof action === 'string' && action) return null;
   const items: unknown[] = Array.isArray(requestBodyData?.data)
     ? requestBodyData.data
     : requestBodyData?.data ? [requestBodyData.data] : [];
@@ -178,7 +177,7 @@ function buildStatusGuardTargets(
     const resource = template.endsWith('{workItemId}') ? 'workitem' : 'testrun';
     const id = readArg(validatedArgs, resource === 'workitem' ? 'workItemId' : 'testRunId', nameMap);
     const status = statusOf(items[0]);
-    // changeTypeTo moves the item to another workflow, so its status is not a transition of the current one.
+    // changeTypeTo moves the item to another workflow; the enum guard validates the status against the destination type.
     const changeTypeTo = readArg(validatedArgs, 'changeTypeTo', nameMap);
     if (typeof changeTypeTo === 'string' && changeTypeTo) return null;
     if (fallback && typeof id === 'string' && status) targets.push({ resource, projectId: fallback, id, status });
@@ -1001,7 +1000,11 @@ export async function executeApiTool(
 
     const statusTargets = buildStatusGuardTargets(definition, validatedArgs, nameMap, requestBodyData);
     if (statusTargets) {
-      const statusResult = await checkStatusTransitions(statusTargets, guardRequestContext, sendOpts, { allowDirectStatusWrite: limits.allowDirectStatusWrite });
+      const action = readArg(validatedArgs, 'workflowAction', nameMap);
+      // An action plus a body status is still a direct status write: Polarion would not validate the status against the action.
+      const statusResult: EnumGuardResult = typeof action === 'string' && action && limits.allowDirectStatusWrite !== true
+        ? { ok: false, reason: `Status write refused: ${statusTargets[0].id}. Send either workflowAction or attributes.status, not both: the body status is not validated against the action. Remove attributes.status; the action sets the target status.` }
+        : await checkStatusTransitions(statusTargets, guardRequestContext, sendOpts, { allowDirectStatusWrite: limits.allowDirectStatusWrite });
       if (!statusResult.ok) {
         if (dryRun) warnings.push(statusResult.reason);
         else return { content: [{ type: 'text', text: `Write refused: ${statusResult.reason}` }], isError: true };
