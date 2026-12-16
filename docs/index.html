@@ -21,7 +21,7 @@
   <meta name="twitter:image" content="https://polarion-mcp.boesger.com/assets/site-hero.png" />
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "Polarion MCP Server", "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.", "url": "https://polarion-mcp.boesger.com/", "codeRepository": "https://github.com/phillipboesger/polarion-mcp", "programmingLanguage": ["TypeScript", "Python"], "runtimePlatform": "Node.js 22+", "license": "https://opensource.org/license/mit", "author": {"@type": "Person", "name": "Phillip Bösger"}, "keywords": "Polarion ALM, MCP server, Model Context Protocol, requirements management, LiveDocs, test management", "sameAs": ["https://www.npmjs.com/package/polarion-mcp", "https://glama.ai/mcp/servers/phillipboesger/polarion-mcp"]}</script>
   <link rel="preload" href="fonts/geist-var.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="site.css?v=3026992c" />
+  <link rel="stylesheet" href="site.css?v=6327bfaa" />
   <script src="viz.js?v=2e346ee8" defer></script>
   <script src="paths.js?v=6dc54c0f" defer></script>
   <script src="carousel.js?v=477b0091" defer></script>
@@ -44,11 +44,17 @@
       <p class="hero-sub">Find requirements. Review a document.<br class="desktop-break" /> Prepare your next test run. Ask your AI.</p>
       <p class="hero-explainer">An open-source MCP server connecting Polarion to Claude, ChatGPT,<br class="desktop-break" /> Copilot, Gemini and the tools you already use.</p>
       <div class="hero-actions"><a class="button primary" href="#clients">Connect your assistant <span aria-hidden="true">↗</span></a></div>
+      <div class="hero-quickstart" aria-label="Quick start">
+        <p>Run locally · <a href="#clients">other setups</a></p>
+        <pre><code>API_BASE_URL="https://polarion.example.com/polarion/rest/v1" \
+BEARER_TOKEN="YOUR_POLARION_TOKEN" \
+npx -y polarion-mcp</code></pre>
+      </div>
       <ul class="proof" aria-label="Project features">
         <li><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/src/tools.ts"><strong>304</strong> tools</a></li>
         <li><a href="#features"><strong>Preview</strong> before saving, verify supported writes</a></li>
         <li><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/LICENSE"><strong>Open source</strong> · MIT</a></li>
-        <li><a href="https://github.com/phillipboesger/polarion-mcp/releases/latest"><strong id="gh-release">Releases</strong></a></li>
+        <li><a href="https://github.com/phillipboesger/polarion-mcp/releases/latest"><strong id="gh-release">Latest release</strong></a></li>
         <li><a href="https://github.com/phillipboesger/polarion-mcp/stargazers"><strong id="gh-stars">6 stars</strong> on GitHub</a></li>
       </ul>
     </div>
@@ -68,7 +74,9 @@
       <div class="flow-node"><span class="flow-icon" aria-hidden="true"><svg class="polarion-mark" viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Polarion"><rect x="2" y="2" width="60" height="60" rx="10" fill="#0b2a3f" stroke="#62d6ff" stroke-opacity=".55" stroke-width="2"/><path d="M17 44V19h9.5a7 7 0 0 1 0 14H17M38 19v25" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="2" y="52" width="60" height="10" rx="0" fill="#00d6a4" clip-path="inset(0 0 0 0 round 0 0 10px 10px)"/></svg></span><span class="eyebrow">03 / WORK</span><h3>Your Polarion</h3><p>Requirements, tests &amp; releases</p><small>Your PAT · your permissions</small></div>
     </div>
     <p class="flow-caption">The assistant summarizes returned data and proposes changes. Every write can be previewed first: the server shows the exact request without sending it. Approval is a workflow you set in your client; the server does not add a universal approval dialog.</p>
-    <p class="flow-caption">Optional controls include a metadata-only audit log, tool and project policy rules, and an OAuth read-only scope. Project rules do not filter GET responses; use a restricted Polarion token to limit access. Eight bundled skills are available to compatible clients. The server supports MCP 2026-07-28, and releases include an attested CycloneDX SBOM.</p>
+    <p class="flow-caption">Optional controls include a metadata-only audit log, tool and project policy rules, and an OAuth read-only scope. Project rules do not filter GET responses; use a restricted Polarion token to limit access. The server supports MCP 2026-07-28, and releases include an attested CycloneDX SBOM.</p>
+    <p class="flow-caption"><strong>Ready-made skills:</strong> The server ships nine Polarion skills that compatible Skills over MCP clients can load. They help your assistant write Polarion queries, review documents and make changes safely without extra prompting.</p>
+    <p class="flow-caption">See changes and their dates across work items, LiveDocs, pages, test runs, plans and collections, with the author when available. History works even without permission to list repository revisions.</p>
     <div class="coverage">
       <p class="eyebrow">Complete REST coverage</p>
       <h3><strong>Every Polarion REST operation</strong> is a tool.</h3>

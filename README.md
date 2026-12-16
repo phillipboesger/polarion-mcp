@@ -146,8 +146,10 @@ The server generates 304 operations from the Polarion API definition: work items
 On top of the plain REST calls:
 
 - Higher-level tools search work items by structured filters, lint queries, trace links, read LiveDocs as Markdown, change status after checking required fields, upload attachments and wait for jobs ([usage](docs/usage.md#composite-tools)).
-- Wrong enum values, custom-field keys and user references on work items are refused before the call. After creating or updating a work item, or updating a LiveDoc, the server reads the result back and reports it as verified, mismatch or uncertain.
-- The model gets guided prompts and offline query guides ([details](docs/resources-and-prompts.md)). Clients that support [Skills over MCP](https://modelcontextprotocol.io/specification/2026-07-28) also get nine bundled skills, including document review, traceability audit and safe writes.
+- Wrong enum values, custom-field keys and user references on work items are refused before the call.
+- **History:** `get_object_history` shows what changed and when across work items, LiveDocs, pages, test runs, plans and collections, with the author when available. It works even without permission to list repository revisions ([usage](docs/usage.md#composite-tools)).
+- **Safer writing:** use Markdown for rich text, `expected_updated` to refuse stale writes, and read-back verification for supported writes ([features](docs/features.md#polarion-specific-behavior)).
+- **Nine ready-made skills:** compatible [Skills over MCP](https://modelcontextprotocol.io/specification/2026-07-28) clients can load document-review, polarion-query-syntax, reporting-and-bulk-queries, requirement-authoring, safe-writes, test-management, traceability-audit, work-item-and-document-editing and workflow-actions-and-status. They give the assistant Polarion query and safe writing guidance without extra prompts.
 - Operators get HTTP proxy and private CA support, JSON logs, upload allowlists ([configuration](docs/configuration.md)), MIT source, an attested CycloneDX SBOM, build provenance and signed container images ([supply chain](docs/quality/supply-chain.md)).
 
 ## Supported clients

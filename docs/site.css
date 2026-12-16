@@ -30,6 +30,10 @@ h1 { font-size:clamp(44px,5.5vw,78px); line-height:1.05; letter-spacing:-.065em;
 h1 span { color:var(--accent); }
 .hero-sub { font-size:clamp(18px,1.7vw,23px); line-height:1.4; letter-spacing:-.02em; }
 .hero-explainer { color:var(--sub); font-size:15px; margin-top:14px; }
+.hero-quickstart { max-width:620px; margin:24px auto 0; text-align:left; }
+.hero-quickstart p { color:var(--sub); font-size:12px; margin-bottom:6px; }
+.hero-quickstart a { color:var(--accent); }
+.hero-quickstart pre { border-top:1px solid var(--line); border-radius:7px; }
 .hero-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; margin-top:28px; }
 .button { display:inline-flex; gap:24px; align-items:center; justify-content:center; min-height:48px; padding:11px 20px; border:1px solid var(--line); border-radius:7px; text-decoration:none; font-size:14px; font-weight:600; }
 .primary { background:var(--accent); border-color:var(--accent); color:#0b2a4c; }

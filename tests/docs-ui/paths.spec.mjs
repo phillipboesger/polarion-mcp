@@ -237,6 +237,11 @@ test('the hero has one CTA to the chooser and shows the star count; old #setup l
   await expect(page.locator('#clients-title')).toBeInViewport();
   await expect(page.getByRole('link', { name: 'Run with Docker' })).toHaveCount(0);
   await expect(page.locator('#gh-stars')).toHaveText(/^\d+ stars?$/);
+  await expect(page.locator('.hero-quickstart code')).toContainText('npx -y polarion-mcp');
+  await expect(page.locator('.hero-quickstart code')).toContainText('API_BASE_URL=');
+  await expect(page.locator('.hero-quickstart code')).toContainText('BEARER_TOKEN=');
+  await expect(page.locator('#features')).toContainText('nine Polarion skills');
+  await expect(page.locator('#features')).toContainText('with the author when available');
   await page.goto('/#setup/claude-code');
   await expect(page).toHaveURL(/#clients$/);
 });
