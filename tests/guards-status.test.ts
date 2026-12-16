@@ -1,53 +1,89 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AxiosError, type AxiosRequestConfig, type AxiosResponse } from 'axios'
-import { checkStatusTransitions, MAX_STATUS_LOOKUPS } from '../src/guards.js'
+import { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
+import { checkStatusTransitions, type StatusGuardTarget } from '../src/guards.js'
 
 const context = { baseUrl: 'http://example.test', headers: {}, rejectUnauthorized: true }
-const target = { resource: 'workitem' as const, projectId: 'P', id: 'A/1', status: 'done' }
+const target: StatusGuardTarget = { resource: 'workitem', projectId: 'P', id: 'A/1', status: 'done' }
 const action = { nativeActionId: 'finish', targetStatus: 'done', available: true, requiredFields: ['resolution'] }
 
-test('status transitions enforce workflow and fail closed', async () => {
-  let calls: string[] = []
-  let current = 'open'
-  let actions: unknown[] = [action]
-  let fail = false
-  const httpClient = async (config: AxiosRequestConfig): Promise<AxiosResponse> => {
-    calls.push(String(config.url))
-    if (fail) throw new Error('lookup failed')
-    return { data: { data: String(config.url).includes('getWorkflowActions') ? actions : { attributes: { status: current } } }, status: 200, statusText: 'OK', headers: {}, config: {} as any }
-  }
-  const run = (t = target) => checkStatusTransitions([t], context, { httpClient })
-  let result = await run()
-  assert.equal(result.ok, false); if (!result.ok) assert.match(result.reason, /workflowAction=finish/)
-  assert.match(calls[0], /A%2F1/)
-  actions = [{ ...action, available: false, unavailableReason: 'blocked' }]
-  result = await run(); if (!result.ok) assert.match(result.reason, /blocked/); else assert.fail()
-  actions = []; result = await run(); if (!result.ok) assert.match(result.reason, /Workflow actions/); else assert.fail()
-  current = 'done'; calls = []; assert.deepEqual(await run(), { ok: true }); assert.equal(calls.length, 1)
-  calls = []; assert.deepEqual(await checkStatusTransitions([target], context, { httpClient }, { allowDirectStatusWrite: true }), { ok: true }); assert.equal(calls.length, 0)
-  result = await checkStatusTransitions(Array(MAX_STATUS_LOOKUPS + 1).fill(target), context, { httpClient }); assert.equal(result.ok, false); assert.equal(calls.length, 0)
-  current = 'open'; actions = [action]
-  assert.deepEqual(await run({ ...target, resource: 'testrun' as any }), { ok: true })
-  actions = []; assert.equal((await run({ ...target, resource: 'testrun' as any })).ok, false)
-  assert.equal((await run({ ...target, resource: 'document' as any })).ok, false)
-  current = 'done'; assert.deepEqual(await run({ ...target, resource: 'document' as any }), { ok: true })
-  current = 'open'; fail = true; assert.equal((await run()).ok, false)
-})
-
-test('bulk and HTTP failures block with context', async () => {
-  let lookupError = false
-  let readError = false
-  const httpClient = async (config: AxiosRequestConfig): Promise<AxiosResponse> => {
+function fake(options: { current?: string; actions?: unknown[]; fail?: 'read' | 'lookup' } = {}) {
+  const calls: string[] = []
+  const httpClient = async (config: AxiosRequestConfig) => {
     const url = String(config.url)
-    if (readError || (lookupError && url.includes('getWorkflowActions'))) throw new AxiosError('failure', undefined, undefined, undefined, { status: 500, statusText: 'Error', data: {}, headers: {}, config: {} as any })
-    return { data: { data: url.includes('getWorkflowActions') ? [] : { attributes: { status: url.includes('first') ? 'done' : 'open' } } }, status: 200, statusText: 'OK', headers: {}, config: {} as any }
+    calls.push(url)
+    const lookup = url.includes('getWorkflowActions')
+    if (options.fail === (lookup ? 'lookup' : 'read')) {
+      throw new AxiosError('failure', undefined, undefined, undefined, { status: 500, statusText: 'Error', data: {}, headers: {}, config: {} as InternalAxiosRequestConfig })
+    }
+    return { data: { data: lookup ? (options.actions ?? []) : { attributes: { status: options.current ?? 'open' } } }, status: 200, statusText: 'OK', headers: {}, config: {} as InternalAxiosRequestConfig }
   }
-  const opts = { httpClient, maxRetries: 0 }
-  let result = await checkStatusTransitions([{ ...target, id: 'first' }, { ...target, id: 'second', status: 'unknown-id' }], context, opts)
-  assert.equal(result.ok, false); if (!result.ok) assert.match(result.reason, /second.*unknown-id/)
-  lookupError = true; result = await checkStatusTransitions([target], context, opts)
-  assert.equal(result.ok, false); if (!result.ok) assert.match(result.reason, /500/)
-  readError = true; result = await checkStatusTransitions([target], context, opts)
-  assert.equal(result.ok, false); if (!result.ok) assert.match(result.reason, /unknown.*500/)
+  return { calls, opts: { httpClient, maxRetries: 0 } }
+}
+
+async function refused(targets: StatusGuardTarget[], options: ReturnType<typeof fake>['opts']) {
+  const result = await checkStatusTransitions(targets, context, options)
+  assert.equal(result.ok, false)
+  if (result.ok) throw new Error('Expected refusal')
+  return result.reason
+}
+
+test('no matching action lists available actions', async () => {
+  const f = fake({ actions: [{ ...action, targetStatus: 'other' }] })
+  assert.match(await refused([target], f.opts), /finish.*other/)
+})
+test('unknown status is refused', async () => {
+  assert.match(await refused([{ ...target, status: 'unknown-id' }], fake().opts), /unknown-id/)
+})
+test('matching action recommends workflow action and required fields', async () => {
+  const reason = await refused([target], fake({ actions: [action] }).opts)
+  assert.match(reason, /workflowAction=finish/)
+  assert.match(reason, /requiredFields.*resolution/)
+})
+test('unavailable action reports reason', async () => {
+  assert.match(await refused([target], fake({ actions: [{ ...action, available: false, unavailableReason: 'blocked' }] }).opts), /blocked/)
+})
+test('unchanged status needs one request', async () => {
+  const f = fake({ current: 'done' })
+  assert.deepEqual(await checkStatusTransitions([target], context, f.opts), { ok: true })
+  assert.equal(f.calls.length, 1)
+})
+test('override makes no requests', async () => {
+  const f = fake()
+  assert.deepEqual(await checkStatusTransitions([target], context, f.opts, { allowDirectStatusWrite: true }), { ok: true })
+  assert.equal(f.calls.length, 0)
+})
+test('lookup cap refuses before requests', async () => {
+  const f = fake()
+  assert.match(await refused(Array.from({ length: 26 }, () => target), f.opts), /current status unknown.*cap/)
+  assert.equal(f.calls.length, 0)
+})
+test('bulk checks subsequent items after unchanged item', async () => {
+  const f = fake()
+  const first = { ...target, status: 'open', id: 'first' }
+  assert.match(await refused([first, { ...target, id: 'second' }], f.opts), /second/)
+  assert.equal(f.calls.length, 3)
+})
+test('reachable test run passes', async () => {
+  assert.deepEqual(await checkStatusTransitions([{ ...target, resource: 'testrun' }], context, fake({ actions: [action] }).opts), { ok: true })
+})
+test('unreachable test run is refused', async () => {
+  assert.match(await refused([{ ...target, resource: 'testrun' }], fake().opts), /Workflow actions/)
+})
+test('changed document status is refused', async () => {
+  assert.match(await refused([{ ...target, resource: 'document', spaceId: 'S' }], fake().opts), /Documents expose no workflow lookup/)
+})
+test('unchanged document status passes', async () => {
+  assert.deepEqual(await checkStatusTransitions([{ ...target, resource: 'document', spaceId: 'S' }], context, fake({ current: 'done' }).opts), { ok: true })
+})
+test('workflow lookup failure fails closed', async () => {
+  assert.match(await refused([target], fake({ fail: 'lookup' }).opts), /500/)
+})
+test('status read failure fails closed', async () => {
+  assert.match(await refused([target], fake({ fail: 'read' }).opts), /unknown.*500/)
+})
+test('path segments are encoded', async () => {
+  const f = fake({ current: 'done' })
+  await checkStatusTransitions([{ ...target, projectId: 'P /', id: 'A/1', resource: 'document', spaceId: 'S /' }], context, f.opts)
+  assert.match(f.calls[0], /P%20%2F\/spaces\/S%20%2F\/documents\/A%2F1/)
 })

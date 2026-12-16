@@ -724,7 +724,11 @@ test("executeApiTool sends a patchWorkItem write once the guard confirms a valid
     patchWorkItemDefinition,
     { projectId: "DEMO", workItemId: "DEMO-2", requestBody: { data: { type: "workitems", id: "DEMO/DEMO-2", attributes: { status: "closed" } } } },
     {},
-    { httpClient, minIntervalMs: 0, postMutationDelayMs: 0 }
+    { httpClient, minIntervalMs: 0, postMutationDelayMs: 0 },
+    undefined,
+    undefined,
+    true,
+    { allowDirectStatusWrite: true } // this test covers the enum guard, not the status transition guard
   )
 
   assert.ok(patchCalled, "PATCH should be sent once the guard confirms the value is valid")
