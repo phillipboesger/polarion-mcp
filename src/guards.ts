@@ -1,7 +1,7 @@
 /**
  * Fail-closed pre-write validation ("guards") for Work Item writes, with type-scoped fallback on Polarion 2506/2512.
  *
- * Three independent checks, run in sequence by `executor.ts` (first failure
+ * Four independent checks, run in sequence by `executor.ts` (first failure
  * blocks the write, remaining checks are skipped):
  *
  * 1. **Enum fields** (`checkWorkItemEnumFields`/`checkWorkItemsEnumFields`) --
@@ -30,6 +30,8 @@
  * 3. **User references** (`checkWorkItemUserReferences`) -- every user id
  *    in `relationships.assignee`/`votes`/`watches` against `getUser`,
  *    across all 4 covered write tools.
+ * 4. **Status transitions** (`checkStatusTransitions`) -- check current status
+ *    and workflow actions before allowing direct status writes.
  *
  * Deliberately NOT covered (documented, not silently dropped -- see
  * docs/usage.md):
@@ -127,6 +129,58 @@ export interface EnumGuardRequestContext {
 }
 
 export type EnumGuardResult = { ok: true } | { ok: false; reason: string };
+
+export type StatusGuardResource = 'workitem' | 'testrun' | 'document';
+export interface StatusGuardTarget {
+  resource: StatusGuardResource;
+  projectId: string;
+  id: string;
+  spaceId?: string;
+  status: string;
+}
+export const MAX_STATUS_LOOKUPS = 25;
+
+export async function checkStatusTransitions(
+  targets: StatusGuardTarget[], requestContext: EnumGuardRequestContext,
+  sendOpts: SendWithRetryOpts | undefined, options?: { allowDirectStatusWrite?: boolean },
+): Promise<EnumGuardResult> {
+  if (options?.allowDirectStatusWrite === true) return { ok: true };
+  const refusal = (target: StatusGuardTarget, current: string, detail: string): EnumGuardResult => ({
+    ok: false,
+    reason: `Status write refused: ${target.id}, current status ${current}, requested status ${target.status}. ${detail} Direct status writes skip transitions, conditions, functions and cleared fields and are only allowed through the admin override MCP_ALLOW_DIRECT_STATUS_WRITE=true.`,
+  });
+  if (targets.length > MAX_STATUS_LOOKUPS) return refusal(targets[0], 'unknown', `Count ${targets.length} exceeds cap ${MAX_STATUS_LOOKUPS}; split the request or use workflowAction.`);
+  for (const target of targets) {
+    let current = 'unknown';
+    try {
+      const collection = target.resource === 'workitem' ? 'workitems' : target.resource === 'testrun' ? 'testruns' : 'documents';
+      const prefix = `/projects/${encodeSegment(target.projectId)}`;
+      const path = target.resource === 'document'
+        ? `${prefix}/spaces/${encodeSegment(target.spaceId ?? '')}/documents/${encodeSegment(target.id)}`
+        : `${prefix}/${collection}/${encodeSegment(target.id)}`;
+      const config = { method: 'GET', url: `${requestContext.baseUrl}${path}`, headers: requestContext.headers, httpsAgent: httpsAgent(requestContext.rejectUnauthorized) };
+      const response = await sendWithRetry({ ...config, params: { [`fields[${collection}]`]: 'status' } }, sendOpts);
+      if (typeof response.data?.data?.attributes?.status !== 'string') throw new Error('Unexpected current status response shape');
+      current = response.data.data.attributes.status;
+      if (current === target.status) continue;
+      if (target.resource === 'document') return refusal(target, current, 'Documents expose no workflow lookup; change status through workflowAction (action id from the Polarion workflow configuration), or an administrator may enable the override.');
+      const lookup = await sendWithRetry({ ...config, url: `${config.url}/actions/getWorkflowActions`, params: { 'page[size]': 100 } }, sendOpts);
+      const actions: unknown = lookup.data?.data;
+      if (!Array.isArray(actions) || actions.some((a) => !a || typeof a !== 'object' || typeof a.nativeActionId !== 'string' || typeof a.targetStatus !== 'string' || (a.available !== undefined && typeof a.available !== 'boolean'))) throw new Error('Unexpected workflow actions response shape');
+      const matches = actions.filter((a) => a.targetStatus === target.status);
+      const available = matches.filter((a) => a.available !== false);
+      // Test Run REST cannot execute workflow actions, so conditions and functions do not run.
+      if (target.resource === 'testrun' && available.length) continue;
+      if (target.resource === 'workitem' && available.length) return refusal(target, current, `Use ${available.map((a) => `workflowAction=${a.nativeActionId} (requiredFields: ${JSON.stringify(a.requiredFields ?? [])})`).join(', ')}.`);
+      if (target.resource === 'workitem' && matches.length) return refusal(target, current, `Unavailable actions: ${JSON.stringify(matches.map((a) => ({ nativeActionId: a.nativeActionId, unavailableReason: a.unavailableReason }))) }.`);
+      return refusal(target, current, `Workflow actions: ${JSON.stringify(actions.map((a) => ({ nativeActionId: a.nativeActionId, targetStatus: a.targetStatus, available: a.available, requiredFields: a.requiredFields, unavailableReason: a.unavailableReason })))}.`);
+    } catch (error) {
+      const detail = axios.isAxiosError(error) ? formatApiError(error) : error instanceof Error ? error.message : String(error);
+      return refusal(target, current, `Workflow validation failed: ${detail}.`);
+    }
+  }
+  return { ok: true };
+}
 
 /** One Work Item to validate: either an existing item (`workItemId` set) or a new one (`type` set). */
 export interface WorkItemEnumCheckTarget {
