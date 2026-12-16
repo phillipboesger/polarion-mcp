@@ -240,8 +240,16 @@ test('the hero has one CTA to the chooser and shows the star count; old #setup l
   await expect(page.locator('.hero-quickstart code')).toContainText('npx -y polarion-mcp');
   await expect(page.locator('.hero-quickstart code')).toContainText('API_BASE_URL=');
   await expect(page.locator('.hero-quickstart code')).toContainText('BEARER_TOKEN=');
-  await expect(page.locator('#features')).toContainText('nine Polarion skills');
-  await expect(page.locator('#features')).toContainText('with the author when available');
+  await expect(page.locator('#features .feature-card')).toHaveCount(7);
+  await expect(page.locator('#official table')).toHaveAccessibleName(/Built-in server and Polarion MCP comparison/);
+  await expect(page.locator('#official table tbody tr')).toHaveCount(8);
+  const comparison = page.locator('#official .comparison-scroll');
+  await expect(page.locator('#official td[data-label="Built-in server"]')).toHaveCount(8);
+  await expect(page.locator('#official td[data-label="Polarion MCP"]')).toHaveCount(8);
+  if (page.viewportSize().width <= 700) {
+    expect(await comparison.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(page.locator('#official tbody tr').first().locator('td').last()).toBeVisible();
+  }
   await page.goto('/#setup/claude-code');
   await expect(page).toHaveURL(/#clients$/);
 });
@@ -263,6 +271,47 @@ test('FAQ is usable inline and community links match enabled repository features
   await page.locator('#faq details').nth(1).locator('summary').click();
   await page.locator('#faq').scrollIntoViewIfNeeded();
   await screenshot(page, `after-${info.project.name}-faq-open.png`);
+});
+
+test('seven feature cards each show an icon and expand to an example with a doc link', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.locator('#features .feature-cards > details.feature-card');
+  await expect(cards).toHaveCount(7);
+  await expect(page.locator('#features .coverage')).toHaveCount(0);
+  await expect(page.locator('#features .topics-label')).toHaveText('What the 304 operations cover');
+  await expect(page.locator('#feature-rest h3')).toHaveText('Everything the REST API can do.');
+  for (const card of await cards.all()) {
+    await expect(card.locator('summary .feature-icon svg')).toHaveCount(1);
+    await expect(card.locator('summary h3')).toBeVisible();
+    await expect(card).not.toHaveAttribute('open', '');
+    await expect(card.locator('.feature-ask')).toBeHidden();
+    await expect(card.locator('.feature-detail a')).toHaveAttribute('href', /^https:\/\/github\.com\/phillipboesger\/polarion-mcp\/blob\/main\/docs\/[a-z-]+\.md(#[a-z-]+)?$/);
+  }
+  const history = page.locator('#feature-history');
+  await history.locator('summary').click();
+  await expect(history).toHaveAttribute('open', '');
+  await expect(history.locator('.feature-ask')).toContainText('Who changed the braking requirement last week');
+  await expect(history.locator('.feature-detail li').first()).toBeVisible();
+  await expect(history.getByRole('link', { name: /Learn more about history/ })).toBeVisible();
+  await noOverflow(page);
+  await history.locator('summary').press('Enter');
+  await expect(history).not.toHaveAttribute('open', '');
+  const codeMode = page.locator('#feature-code-mode');
+  await codeMode.locator('summary').focus();
+  await page.keyboard.press('Space');
+  await expect(codeMode).toHaveAttribute('open', '');
+  await expect(codeMode.locator('.feature-ask')).toContainText('Which approved requirements have no linked test case?');
+  await expect(codeMode.getByRole('link', { name: /Learn more about Code Mode/ })).toHaveAttribute('href', /docs\/code-mode\.md$/);
+});
+
+test('feature cards expand without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/');
+  const card = page.locator('#feature-safe-writes');
+  await card.locator('summary').click();
+  await expect(card.locator('.feature-ask')).toBeVisible();
+  await context.close();
 });
 
 test('canvas stops for reduced motion and when the hero leaves the viewport', async ({ page }) => {

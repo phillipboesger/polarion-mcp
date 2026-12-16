@@ -21,7 +21,7 @@
   <meta name="twitter:image" content="https://polarion-mcp.boesger.com/assets/site-hero.png" />
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "Polarion MCP Server", "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.", "url": "https://polarion-mcp.boesger.com/", "codeRepository": "https://github.com/phillipboesger/polarion-mcp", "programmingLanguage": ["TypeScript", "Python"], "runtimePlatform": "Node.js 22+", "license": "https://opensource.org/license/mit", "author": {"@type": "Person", "name": "Phillip Bösger"}, "keywords": "Polarion ALM, MCP server, Model Context Protocol, requirements management, LiveDocs, test management", "sameAs": ["https://www.npmjs.com/package/polarion-mcp", "https://glama.ai/mcp/servers/phillipboesger/polarion-mcp"]}</script>
   <link rel="preload" href="fonts/geist-var.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="site.css?v=6327bfaa" />
+  <link rel="stylesheet" href="site.css?v=b7bfd3c9" />
   <script src="viz.js?v=2e346ee8" defer></script>
   <script src="paths.js?v=6dc54c0f" defer></script>
   <script src="carousel.js?v=477b0091" defer></script>
@@ -60,28 +60,44 @@ npx -y polarion-mcp</code></pre>
     </div>
   </section>
   <section id="demo" class="section demo" aria-labelledby="demo-title">
-    <div class="section-heading"><div><p class="eyebrow">See it in 60 seconds</p><h2 id="demo-title">A real session,<br />start to finish.</h2></div><p>Claude finds critical requirements without a test, previews the change and writes the links only after you approve. Then it reads them back to confirm. A real claude.ai session, sped up.</p></div>
+    <div class="section-heading"><div><p class="eyebrow">See it in 60 seconds</p><h2 id="demo-title">A real session, start to finish.</h2></div><p>Claude finds critical requirements without a test, previews the change and writes the links only after you approve. Then it reads them back to confirm. A real claude.ai session, sped up.</p></div>
     <video class="demo-video" src="assets/demo.mp4" poster="assets/demo-poster.jpg" width="1920" height="1080" autoplay muted loop playsinline controls preload="metadata" aria-label="Demo: Claude checks a Polarion document for critical requirements without tests and links new test cases after approval."></video>
     <script>if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const v = document.querySelector('.demo-video'); v.removeAttribute('autoplay'); v.pause(); }</script>
   </section>
   <section id="features" class="section capabilities" aria-labelledby="features-title">
-    <div class="section-heading"><div><p class="eyebrow">From a question to the right action</p><h2 id="features-title">What the connector<br />does for you.</h2></div><p>Your assistant chooses the tools. The server turns each call into a Polarion REST request. You keep the project context and control the changes.</p></div>
-    <div class="flow" role="img" aria-label="Your AI client sends MCP tool calls to your MCP server, which calls the Polarion REST API. Reads and writes can be previewed before they are saved. An optional read-only mode blocks writes. Your PAT and Polarion permissions govern access.">
-      <div class="flow-node"><span class="flow-icon" aria-hidden="true">✳</span><span class="eyebrow">01 / ASK</span><h3>Your AI client</h3><p>Your question + project context</p><small>Claude · ChatGPT · your MCP client</small></div>
-      <span class="flow-arrow" aria-hidden="true">→<small>MCP</small></span>
-      <div class="flow-node flow-server"><span class="flow-icon" aria-hidden="true">⇄</span><span class="eyebrow">02 / CONNECT</span><h3>Polarion MCP</h3><p>Tools → validated REST requests</p><div class="guard-chips"><span>Read and write</span><span>Preview before saving</span><span>Optional read-only mode</span></div></div>
-      <span class="flow-arrow" aria-hidden="true">→<small>REST</small></span>
-      <div class="flow-node"><span class="flow-icon" aria-hidden="true"><svg class="polarion-mark" viewBox="0 0 64 64" width="44" height="44" role="img" aria-label="Polarion"><rect x="2" y="2" width="60" height="60" rx="10" fill="#0b2a3f" stroke="#62d6ff" stroke-opacity=".55" stroke-width="2"/><path d="M17 44V19h9.5a7 7 0 0 1 0 14H17M38 19v25" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="2" y="52" width="60" height="10" rx="0" fill="#00d6a4" clip-path="inset(0 0 0 0 round 0 0 10px 10px)"/></svg></span><span class="eyebrow">03 / WORK</span><h3>Your Polarion</h3><p>Requirements, tests &amp; releases</p><small>Your PAT · your permissions</small></div>
+    <div class="section-heading"><div><p class="eyebrow">From a question to the right action</p><h2 id="features-title">What the connector does for you.</h2></div><p>Ask in plain language: your assistant picks the right Polarion action, and you keep control of every change.</p></div>
+    <div class="feature-cards">
+      <details class="feature-card feature-card-wide" id="feature-rest">
+        <summary><span class="feature-top"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="feature-name">Every REST operation</span></span><span class="feature-stat" aria-hidden="true"><strong>304</strong>REST operations</span><h3>Everything the REST API can do.</h3><span class="feature-text">From work items to test runs, plans and jobs: all 304 operations, generated from the Polarion OpenAPI definition.</span><span class="feature-toggle" aria-hidden="true"><span class="show">Show example</span><span class="hide">Hide example</span></span></summary>
+        <div class="feature-detail"><p class="feature-ask"><span>Ask</span>“Which test runs from last week still have failed results?”</p><ul><li>Every operation in the Polarion REST API is available, from work items to test runs, plans and jobs.</li><li>Live-tested on Polarion 2506, 2512, 2606 and 2612.</li><li>Your configuration can expose a smaller set, for example read-only.</li></ul><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/features.md#core-capabilities">Learn more about the tools <span aria-hidden="true">↗</span></a></div>
+      </details>
+      <details class="feature-card" id="feature-code-mode">
+        <summary><span class="feature-top"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7 3 12l5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg></span><span class="feature-name">Code Mode</span></span><h3>Small context, big tasks.</h3><span class="feature-text">Two tools use about 700 tokens instead of a long tool list.</span><span class="feature-toggle" aria-hidden="true"><span class="show">Show example</span><span class="hide">Hide example</span></span></summary>
+        <div class="feature-detail"><p class="feature-ask"><span>Ask</span>“Which approved requirements have no linked test case?”</p><ul><li>The assistant looks up only the operations it needs.</li><li>It runs one small script that reads, filters and combines the data.</li><li>Only the short answer comes back into the chat.</li></ul><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/code-mode.md">Learn more about Code Mode <span aria-hidden="true">↗</span></a></div>
+      </details>
+      <details class="feature-card" id="feature-markdown">
+        <summary><span class="feature-top"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 15V9l3 3 3-3v6M17 9v6M14.5 12.5 17 15l2.5-2.5"/></svg></span><span class="feature-name">Markdown</span></span><h3>Plain Markdown in and out.</h3><span class="feature-text">Markdown becomes Polarion rich text; LiveDocs read back as Markdown.</span><span class="feature-toggle" aria-hidden="true"><span class="show">Show example</span><span class="hide">Hide example</span></span></summary>
+        <div class="feature-detail"><p class="feature-ask"><span>Ask</span>“Turn this meeting note into three requirements.”</p><ul><li>The assistant writes each description in Markdown.</li><li>The server stores it as Polarion rich text.</li><li>LiveDocs can be read whole or section by section.</li></ul><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/features.md#polarion-specific-behavior">Learn more about Markdown <span aria-hidden="true">↗</span></a></div>
+      </details>
+      <details class="feature-card" id="feature-skills">
+        <summary><span class="feature-top"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5A2.5 2.5 0 0 0 6.5 22H20"/><path d="M9 8h6M9 11.5h4"/></svg></span><span class="feature-name">Ready-made skills</span></span><h3>Polarion know-how, built in.</h3><span class="feature-text">Nine skills for clients that support Skills over MCP.</span><span class="feature-toggle" aria-hidden="true"><span class="show">Show example</span><span class="hide">Hide example</span></span></summary>
+        <div class="feature-detail"><p class="feature-ask"><span>Ask</span>“Check the brake document for requirements without a test.”</p><ul><li>The assistant already knows Polarion query syntax.</li><li>It follows safe-write rules: preview first, then save.</li><li>Skills cover reviews, traceability, test management and more.</li></ul><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/features.md#core-capabilities">Learn more about skills <span aria-hidden="true">↗</span></a></div>
+      </details>
+      <details class="feature-card" id="feature-history">
+        <summary><span class="feature-top"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V8H8"/><path d="M12 7.5V12l3 2"/></svg></span><span class="feature-name">History</span></span><h3>See who changed what.</h3><span class="feature-text">For work items, LiveDocs, pages, test runs, plans and collections.</span><span class="feature-toggle" aria-hidden="true"><span class="show">Show example</span><span class="hide">Hide example</span></span></summary>
+        <div class="feature-detail"><p class="feature-ask"><span>Ask</span>“Who changed the braking requirement last week, and what changed?”</p><ul><li>Each change comes with its time and, when available, its author.</li><li>Test runs show added, removed and changed results.</li><li>Works even without permission to list repository revisions.</li></ul><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/usage.md#composite-tools">Learn more about history <span aria-hidden="true">↗</span></a></div>
+      </details>
+      <details class="feature-card" id="feature-safe-writes">
+        <summary><span class="feature-top"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 6v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="feature-name">Safe writes</span></span><h3>Check changes before saving.</h3><span class="feature-text">Preview each change, then confirm it was saved as intended.</span><span class="feature-toggle" aria-hidden="true"><span class="show">Show example</span><span class="hide">Hide example</span></span></summary>
+        <div class="feature-detail"><p class="feature-ask"><span>Ask</span>“Link these five requirements to their tests, but show me first.”</p><ul><li>A preview (<code>dry_run</code>) shows the change without saving it.</li><li>Wrong values are refused before the call, and supported changes are read back after saving.</li><li>An update is refused if someone changed the item in the meantime.</li><li>Read-only mode blocks all writes.</li></ul><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/features.md#polarion-specific-behavior">Learn more about safe writes <span aria-hidden="true">↗</span></a></div>
+      </details>
+      <details class="feature-card" id="feature-compatibility">
+        <summary><span class="feature-top"><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><span class="feature-name">Compatibility</span></span><h3>Runs on the Polarion you have.</h3><span class="feature-text">Live-tested on Polarion 2506, 2512, 2606 and 2612.</span><span class="feature-toggle" aria-hidden="true"><span class="show">Show example</span><span class="hide">Hide example</span></span></summary>
+        <div class="feature-detail"><p class="feature-ask"><span>Ask</span>“Which requirements in our project changed this month?”</p><ul><li>2512, 2606 and 2612 are fully supported; 2506 works with some limits.</li><li>If a safety check needs a newer release, the server refuses the write and names the release you need.</li></ul><a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/polarion-versioning.md#supported-polarion-releases">Learn more about versions <span aria-hidden="true">↗</span></a></div>
+      </details>
     </div>
-    <p class="flow-caption">The assistant summarizes returned data and proposes changes. Every write can be previewed first: the server shows the exact request without sending it. Approval is a workflow you set in your client; the server does not add a universal approval dialog.</p>
-    <p class="flow-caption">Optional controls include a metadata-only audit log, tool and project policy rules, and an OAuth read-only scope. Project rules do not filter GET responses; use a restricted Polarion token to limit access. The server supports MCP 2026-07-28, and releases include an attested CycloneDX SBOM.</p>
-    <p class="flow-caption"><strong>Ready-made skills:</strong> The server ships nine Polarion skills that compatible Skills over MCP clients can load. They help your assistant write Polarion queries, review documents and make changes safely without extra prompting.</p>
-    <p class="flow-caption">See changes and their dates across work items, LiveDocs, pages, test runs, plans and collections, with the author when available. History works even without permission to list repository revisions.</p>
-    <div class="coverage">
-      <p class="eyebrow">Complete REST coverage</p>
-      <h3><strong>Every Polarion REST operation</strong> is a tool.</h3>
-      <p>All <strong>304</strong> operations of the current Polarion REST API definition, generated from its OpenAPI spec and live-tested on Polarion 2506, 2512, 2606 and 2612. Your configuration can expose a smaller set.</p>
-    </div>
+    <p class="feature-controls">Optional audit log, tool and project policy rules, OAuth read-only scope, attested SBOM and MCP 2026-07-28 support.</p>
+    <p class="eyebrow topics-label">What the 304 operations cover</p>
     <!-- domains:start -->
 <div class="carousel" role="region" aria-roledescription="carousel" aria-label="Polarion topics covered by the tools">
 <div class="carousel-track" tabindex="0">
@@ -98,8 +114,26 @@ npx -y polarion-mcp</code></pre>
 </div>
 <!-- domains:end -->
   </section>
-  <section id="official" class="section" aria-labelledby="official-title">
-    <div class="section-heading"><div><p class="eyebrow">Polarion 2612 and newer</p><h2 id="official-title">Built-in server or<br />this one?</h2></div><p>Polarion 2612 ships its own MCP server. For quick questions on 2612 it is the easiest start: nothing to install. Polarion MCP adds checks before a write, previews, read-back after a write, a read-only switch and Markdown for LiveDocs, and it also runs on 2506, 2512 and 2606. Use either, or both side by side. <a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/comparison.md">Read the comparison</a>.</p></div>
+  <section id="official" class="section comparison" aria-labelledby="official-title">
+    <div class="section-heading"><div><p class="eyebrow">Choose your setup</p><h2 id="official-title">Built-in Polarion 2612 server or Polarion MCP?</h2></div><p>Compare the options for your team and Polarion release.</p></div>
+    <div class="comparison-scroll" role="region" aria-label="Server comparison">
+      <table>
+        <caption>Built-in server and Polarion MCP comparison</caption>
+        <thead><tr><th scope="col">Capability</th><th scope="col">Built-in server (Polarion 2612, Siemens)</th><th scope="col">Polarion MCP</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Polarion versions</th><td data-label="Built-in server">2612 and newer</td><td data-label="Polarion MCP">2506, 2512, 2606 and 2612</td></tr>
+          <tr><th scope="row">Tool list</th><td data-label="Built-in server"><strong>67</strong> tools, 44,070 tokens</td><td data-label="Polarion MCP">Code Mode: 2 tools, 698 tokens</td></tr>
+          <tr><th scope="row">Writing</th><td data-label="Built-in server">Values go to Polarion as sent</td><td data-label="Polarion MCP">Checks before the call, <code>dry_run</code> preview and read-back verification</td></tr>
+          <tr><th scope="row">Conflicts</th><td data-label="Built-in server">Not documented</td><td data-label="Polarion MCP"><code>expected_updated</code> refuses stale updates</td></tr>
+          <tr><th scope="row">LiveDocs</th><td data-label="Built-in server">Reads HTML, no Markdown</td><td data-label="Polarion MCP">Markdown and section reading, plus import</td></tr>
+          <tr><th scope="row">Skills</th><td data-label="Built-in server">Not documented</td><td data-label="Polarion MCP">Nine bundled skills</td></tr>
+          <tr><th scope="row">History</th><td data-label="Built-in server">Not documented</td><td data-label="Polarion MCP"><code>get_object_history</code> for six object types</td></tr>
+          <tr><th scope="row">Setup</th><td data-label="Built-in server">Nothing to install: enable one property</td><td data-label="Polarion MCP">npx, Docker or .mcpb</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="comparison-note">On 2612 the built-in server needs nothing deployed; you can use either or both. <a href="https://github.com/phillipboesger/polarion-mcp/blob/main/docs/comparison.md">Full comparison</a></p>
+    <p class="comparison-method">Token method: Anthropic count_tokens, Claude Sonnet 5.5, Polarion 2612 early-access build, polarion-mcp 1.6.0, November 2026.</p>
   </section>
   <section id="clients" class="section setup-section" aria-labelledby="clients-title">
     <div class="section-heading"><div><p class="eyebrow">Get connected</p><h2 id="clients-title">How to install it for your client</h2></div><p>Every client uses one of two setups. Find yours, then follow its guide on GitHub. You need a REST-enabled Polarion instance and a PAT.</p></div>
