@@ -243,6 +243,13 @@ test('the hero has one CTA to the chooser and shows the star count; old #setup l
   await expect(page.locator('#features .feature-tile')).toHaveCount(6);
   await expect(page.locator('#official table')).toHaveAccessibleName(/Built-in server and Polarion MCP comparison/);
   await expect(page.locator('#official table tbody tr')).toHaveCount(8);
+  const comparison = page.locator('#official .comparison-scroll');
+  await expect(page.locator('#official td[data-label="Built-in server"]')).toHaveCount(8);
+  await expect(page.locator('#official td[data-label="Polarion MCP"]')).toHaveCount(8);
+  if (page.viewportSize().width <= 700) {
+    expect(await comparison.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(page.locator('#official tbody tr').first().locator('td').last()).toBeVisible();
+  }
   await page.goto('/#setup/claude-code');
   await expect(page).toHaveURL(/#clients$/);
 });

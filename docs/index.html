@@ -21,7 +21,7 @@
   <meta name="twitter:image" content="https://polarion-mcp.boesger.com/assets/site-hero.png" />
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "Polarion MCP Server", "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.", "url": "https://polarion-mcp.boesger.com/", "codeRepository": "https://github.com/phillipboesger/polarion-mcp", "programmingLanguage": ["TypeScript", "Python"], "runtimePlatform": "Node.js 22+", "license": "https://opensource.org/license/mit", "author": {"@type": "Person", "name": "Phillip Bösger"}, "keywords": "Polarion ALM, MCP server, Model Context Protocol, requirements management, LiveDocs, test management", "sameAs": ["https://www.npmjs.com/package/polarion-mcp", "https://glama.ai/mcp/servers/phillipboesger/polarion-mcp"]}</script>
   <link rel="preload" href="fonts/geist-var.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="site.css?v=5dc71dfa" />
+  <link rel="stylesheet" href="site.css?v=89deaf92" />
   <script src="viz.js?v=2e346ee8" defer></script>
   <script src="paths.js?v=6dc54c0f" defer></script>
   <script src="carousel.js?v=477b0091" defer></script>
@@ -98,19 +98,19 @@ npx -y polarion-mcp</code></pre>
   </section>
   <section id="official" class="section comparison" aria-labelledby="official-title">
     <div class="section-heading"><div><p class="eyebrow">Choose your setup</p><h2 id="official-title">Built-in Polarion 2612 server or Polarion MCP?</h2></div><p>Compare the options for your team and Polarion release.</p></div>
-    <div class="comparison-scroll" role="region" aria-label="Server comparison, scroll horizontally" tabindex="0">
+    <div class="comparison-scroll" role="region" aria-label="Server comparison">
       <table>
-        <caption>Built-in server and Polarion MCP comparison <span class="comparison-hint">Scroll to compare →</span></caption>
+        <caption>Built-in server and Polarion MCP comparison</caption>
         <thead><tr><th scope="col">Capability</th><th scope="col">Built-in server (Polarion 2612, Siemens)</th><th scope="col">Polarion MCP</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Polarion versions</th><td>2612 and newer</td><td>2506, 2512, 2606 and 2612</td></tr>
-          <tr><th scope="row">Tool list</th><td><strong>67</strong> tools, 44,070 tokens</td><td>Code Mode: 2 tools, 698 tokens</td></tr>
-          <tr><th scope="row">Writing</th><td>Values go to Polarion as sent</td><td>Checks before the call, <code>dry_run</code> preview and read-back verification</td></tr>
-          <tr><th scope="row">Conflicts</th><td>Not documented</td><td><code>expected_updated</code> refuses stale updates</td></tr>
-          <tr><th scope="row">LiveDocs</th><td>Reads HTML, no Markdown</td><td>Markdown and section reading, plus import</td></tr>
-          <tr><th scope="row">Skills</th><td>Not documented</td><td>Nine bundled skills</td></tr>
-          <tr><th scope="row">History</th><td>Not documented</td><td><code>get_object_history</code> for six object types</td></tr>
-          <tr><th scope="row">Setup</th><td>Nothing to install: enable one property</td><td>npx, Docker or .mcpb</td></tr>
+          <tr><th scope="row">Polarion versions</th><td data-label="Built-in server">2612 and newer</td><td data-label="Polarion MCP">2506, 2512, 2606 and 2612</td></tr>
+          <tr><th scope="row">Tool list</th><td data-label="Built-in server"><strong>67</strong> tools, 44,070 tokens</td><td data-label="Polarion MCP">Code Mode: 2 tools, 698 tokens</td></tr>
+          <tr><th scope="row">Writing</th><td data-label="Built-in server">Values go to Polarion as sent</td><td data-label="Polarion MCP">Checks before the call, <code>dry_run</code> preview and read-back verification</td></tr>
+          <tr><th scope="row">Conflicts</th><td data-label="Built-in server">Not documented</td><td data-label="Polarion MCP"><code>expected_updated</code> refuses stale updates</td></tr>
+          <tr><th scope="row">LiveDocs</th><td data-label="Built-in server">Reads HTML, no Markdown</td><td data-label="Polarion MCP">Markdown and section reading, plus import</td></tr>
+          <tr><th scope="row">Skills</th><td data-label="Built-in server">Not documented</td><td data-label="Polarion MCP">Nine bundled skills</td></tr>
+          <tr><th scope="row">History</th><td data-label="Built-in server">Not documented</td><td data-label="Polarion MCP"><code>get_object_history</code> for six object types</td></tr>
+          <tr><th scope="row">Setup</th><td data-label="Built-in server">Nothing to install: enable one property</td><td data-label="Polarion MCP">npx, Docker or .mcpb</td></tr>
         </tbody>
       </table>
     </div>
