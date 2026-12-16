@@ -241,15 +241,37 @@ test('the hero has one CTA to the chooser and shows the star count; old #setup l
   await expect(page.locator('.hero-quickstart code')).toContainText('API_BASE_URL=');
   await expect(page.locator('.hero-quickstart code')).toContainText('BEARER_TOKEN=');
   await expect(page.locator('#features .feature-card')).toHaveCount(7);
-  await expect(page.locator('#official table')).toHaveAccessibleName(/Built-in server and Polarion MCP comparison/);
-  await expect(page.locator('#official table tbody tr')).toHaveCount(8);
-  const comparison = page.locator('#official .comparison-scroll');
-  await expect(page.locator('#official td[data-label="Built-in server"]')).toHaveCount(8);
-  await expect(page.locator('#official td[data-label="Polarion MCP"]')).toHaveCount(8);
-  if (page.viewportSize().width <= 700) {
-    expect(await comparison.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await expect(page.locator('#official tbody tr').first().locator('td').last()).toBeVisible();
+  const builtin = page.locator('#compare-builtin');
+  const mcp = page.locator('#compare-mcp');
+  await expect(builtin.getByRole('heading', { level: 3 })).toHaveText('Built-in Polarion 2612 server');
+  await expect(mcp.getByRole('heading', { level: 3 })).toHaveText('Polarion MCP');
+  await expect(builtin.locator('.compare-number')).toHaveText('44,070 tokens');
+  await expect(builtin.locator('.compare-figure-note')).toHaveText('Tool list: 67 tool definitions');
+  await expect(mcp.locator('.compare-number')).toHaveText('698 tokens');
+  await expect(mcp.locator('.compare-figure-note')).toHaveText('Code Mode tool list: 2 tool definitions');
+  const labels = ['Setup', 'Polarion releases', 'Writes', 'Edit conflicts', 'LiveDocs', 'History', 'Skills'];
+  for (const card of [builtin, mcp]) {
+    await expect(card.locator('.compare-row dt')).toHaveText(labels);
+    await expect(card.locator('.compare-row dd')).toHaveCount(labels.length);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.locator('.compare-row dd').last()).toBeVisible();
+    expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
+  await expect(builtin.locator('dd.no')).toHaveText(['Not documented', 'Not documented', 'Not documented']);
+  await expect(mcp.locator('dd.no')).toHaveCount(0);
+  await expect(builtin.locator('.compare-row', { hasText: 'Polarion releases' }).locator('dd')).toHaveText('2612 and newer');
+  await expect(mcp.locator('.compare-row', { hasText: 'Polarion releases' }).locator('dd')).toHaveText('2506, 2512, 2606 and 2612');
+  await expect(page.locator('#official table')).toHaveCount(0);
+  await expect(page.locator('#official a[href$="docs/comparison.md"]')).toHaveCount(1);
+  const [builtinBox, mcpBox] = [await builtin.boundingBox(), await mcp.boundingBox()];
+  if (page.viewportSize().width <= 700) expect(mcpBox.y).toBeGreaterThan(builtinBox.y + builtinBox.height - 1);
+  else {
+    expect(Math.abs(mcpBox.y - builtinBox.y)).toBeLessThan(1);
+    // Rows line up across both cards on desktop.
+    const tops = async card => card.locator('.compare-row').evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().top)));
+    expect(await tops(mcp)).toEqual(await tops(builtin));
+  }
+  await noOverflow(page);
   await page.goto('/#setup/claude-code');
   await expect(page).toHaveURL(/#clients$/);
 });
@@ -273,45 +295,23 @@ test('FAQ is usable inline and community links match enabled repository features
   await screenshot(page, `after-${info.project.name}-faq-open.png`);
 });
 
-test('seven feature cards each show an icon and expand to an example with a doc link', async ({ page }) => {
+test('seven feature cards each show an icon, a headline and one sentence without expanders', async ({ page }) => {
   await page.goto('/');
-  const cards = page.locator('#features .feature-cards > details.feature-card');
+  const cards = page.locator('#features .feature-cards > article.feature-card');
   await expect(cards).toHaveCount(7);
   await expect(page.locator('#features .coverage')).toHaveCount(0);
+  await expect(page.locator('#features details, #features summary, #features .feature-detail')).toHaveCount(0);
+  await expect(page.locator('#features')).not.toContainText(/Show example|Hide example/);
   await expect(page.locator('#features .topics-label')).toHaveText('What the 304 operations cover');
   await expect(page.locator('#feature-rest h3')).toHaveText('Everything the REST API can do.');
+  await expect(page.locator('#feature-history .feature-text')).toContainText('work items, LiveDocs, pages');
   for (const card of await cards.all()) {
-    await expect(card.locator('summary .feature-icon svg')).toHaveCount(1);
-    await expect(card.locator('summary h3')).toBeVisible();
-    await expect(card).not.toHaveAttribute('open', '');
-    await expect(card.locator('.feature-ask')).toBeHidden();
-    await expect(card.locator('.feature-detail a')).toHaveAttribute('href', /^https:\/\/github\.com\/phillipboesger\/polarion-mcp\/blob\/main\/docs\/[a-z-]+\.md(#[a-z-]+)?$/);
+    await expect(card.locator('.feature-icon svg')).toHaveCount(1);
+    await expect(card.locator('h3')).toBeVisible();
+    await expect(card.locator('.feature-text')).toBeVisible();
   }
-  const history = page.locator('#feature-history');
-  await history.locator('summary').click();
-  await expect(history).toHaveAttribute('open', '');
-  await expect(history.locator('.feature-ask')).toContainText('Who changed the braking requirement last week');
-  await expect(history.locator('.feature-detail li').first()).toBeVisible();
-  await expect(history.getByRole('link', { name: /Learn more about history/ })).toBeVisible();
+  if (page.viewportSize().width > 700) await expect(page.locator('#feature-rest .feature-stat strong')).toHaveText('304');
   await noOverflow(page);
-  await history.locator('summary').press('Enter');
-  await expect(history).not.toHaveAttribute('open', '');
-  const codeMode = page.locator('#feature-code-mode');
-  await codeMode.locator('summary').focus();
-  await page.keyboard.press('Space');
-  await expect(codeMode).toHaveAttribute('open', '');
-  await expect(codeMode.locator('.feature-ask')).toContainText('Which approved requirements have no linked test case?');
-  await expect(codeMode.getByRole('link', { name: /Learn more about Code Mode/ })).toHaveAttribute('href', /docs\/code-mode\.md$/);
-});
-
-test('feature cards expand without JavaScript', async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto('/');
-  const card = page.locator('#feature-safe-writes');
-  await card.locator('summary').click();
-  await expect(card.locator('.feature-ask')).toBeVisible();
-  await context.close();
 });
 
 test('canvas stops for reduced motion and when the hero leaves the viewport', async ({ page }) => {
