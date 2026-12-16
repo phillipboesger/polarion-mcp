@@ -148,10 +148,10 @@ export const TOOL_GUIDANCE = {
   patchWorkItem: 'Updates one Work Item. Use `workflowAction` for status transitions; direct status changes are refused unless an administrator enables the override.',
   patchWorkItems: 'Updates multiple Work Items. Use `workflowAction` for status transitions; direct status changes are guarded and limited to 25 targets.',
   patchAllWorkItems: 'Updates Work Items across projects. Use `workflowAction` for status transitions; direct status changes are guarded and limited to 25 targets.',
-  patchTestRun: 'Updates one Test Run. Status changes require an available action to reach the target; PATCH has no `workflowAction` and does not run conditions or functions.',
-  patchTestRuns: 'Updates Test Runs. Status changes require an available action to reach each target; PATCH does not run conditions or functions and checks at most 25 targets.',
+  patchTestRun: 'Updates one Test Run. Direct status writes are the only REST route; they skip conditions and functions and accept invalid IDs. Use `getWorkflowActionsForTestRun` to inspect reachable targets.',
+  patchTestRuns: 'Updates Test Runs. Direct status writes skip conditions and functions and accept invalid IDs. Use `getWorkflowActionsForTestRun` to inspect reachable targets.',
   patchDocument:
-    'Updates attributes of one LiveDoc using its JSON:API request body; only supplied attributes change. Changed status requires `workflowAction` unless the administrator enables the direct status override. Rich text uses `{type: "text/html", value: "<p>…</p>"}`. Set `verify: false` to skip read-back. Use `patchDocumentParts` for structured body parts or `patchRichPage` for a wiki page.',
+    'Updates attributes of one LiveDoc using its JSON:API request body; only supplied attributes change. Use `workflowAction` with an action ID from the project workflow configuration to run the workflow. REST cannot list document actions. Direct status writes skip conditions and functions and accept any status ID. Rich text uses `{type: "text/html", value: "<p>…</p>"}`. Set `verify: false` to skip read-back. Use `patchDocumentParts` for structured body parts or `patchRichPage` for a wiki page.',
   patchLicense:
     'Updates the server license configuration from the supplied request body. This is a global administrative change requiring license administration permission. Inspect capacity with `getLicense` and assignments with `getLicenseSlots` first.',
   patchPageRelationships:
@@ -264,7 +264,7 @@ export const TOOL_GUIDANCE = {
   getWorkflowActionsForWorkItem:
     'Returns the workflow actions (transitions) possible from one Work Item\'s current status, each with its action ID, name, target status, whether it is available to the calling user (with an `unavailableReason` if not), and the fields, roles, or signatures it requires. Call it before patchWorkItem with `workflowAction` to choose a valid transition; setting `status` directly bypasses workflow conditions and functions.',
   getWorkflowActionsForTestRun:
-    'Returns the workflow actions (transitions) possible from one Test Run\'s current status, each with its action ID, name, target status, whether it is available to the calling user (with an `unavailableReason` if not), and the fields, roles, or signatures it requires. Call it before patchTestRun to check target status reachability; Test Run PATCH has no `workflowAction` and does not execute conditions or functions; for Work Items use `getWorkflowActionsForWorkItem`.',
+    'Returns the workflow actions (transitions) possible from one Test Run\'s current status, each with its action ID, name, target status, whether it is available to the calling user (with an `unavailableReason` if not), and the fields, roles, or signatures it requires. Use it to inspect reachable targets; direct status writes accept invalid IDs; Test Run PATCH has no `workflowAction` and does not execute conditions or functions; for Work Items use `getWorkflowActionsForWorkItem`.',
 
   // --- OSLC links ----------------------------------------------------------
   getOslcResources:

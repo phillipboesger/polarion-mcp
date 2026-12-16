@@ -75,7 +75,7 @@ const INSTRUCTION_LINES: { text: string; needsWrite?: boolean }[] = [
   { text: `- Ask for fewer fields with \`fields\`, e.g. {"workitems": "id,title,status"}, and expand relations with \`include\`, e.g. "author,assignee".` },
   { text: `- IDs in request bodies are composite: "PROJECT/WI-123" for Work Items. Path parameters take the plain parts.` },
   { text: `- Writes take a JSON:API body ({"data": ...}); see polarion://guide/writing. Every write tool accepts dry_run: true to validate and preview without writing.`, needsWrite: true },
-  { text: `- Status changes go through workflowAction on patchWorkItem; list the allowed ones with getWorkflowActionsForWorkItem. Direct status writes are guarded; Test Run PATCH checks reachability but does not execute workflow conditions or functions.`, needsWrite: true },
+  { text: `- Status changes go through workflowAction on patchWorkItem; list the allowed ones with getWorkflowActionsForWorkItem. Work Item direct status writes are guarded. Test Run and Document status writes are not guarded and skip workflow conditions and functions.`, needsWrite: true },
   { text: `- Rich text fields (description) are {"type": "text/html", "value": "<p>...</p>"}; responses add a value_markdown copy for reading.` },
 ];
 

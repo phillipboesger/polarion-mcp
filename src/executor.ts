@@ -153,8 +153,7 @@ function writtenAttributes(item: any): Record<string, unknown> | null {
  * directly, or `null` when the guard does not apply: no covered route or no
  * string status in the body, or a `changeTypeTo` (new workflow, validated by the
  * enum guard). A request-level `workflowAction` does not exempt a body status:
- * the caller checks that combination. Covers Work Items, Test
- * Runs and Documents; see `checkStatusTransitions` for the verdict per resource.
+ * the caller checks that combination. Covers Work Items.
  */
 function buildStatusGuardTargets(
   definition: McpToolDefinition,
@@ -173,23 +172,16 @@ function buildStatusGuardTargets(
   const template = definition.pathTemplate;
   const targets: StatusGuardTarget[] = [];
 
-  if (template === '/projects/{projectId}/workitems/{workItemId}' || template === '/projects/{projectId}/testruns/{testRunId}') {
-    const resource = template.endsWith('{workItemId}') ? 'workitem' : 'testrun';
-    const id = readArg(validatedArgs, resource === 'workitem' ? 'workItemId' : 'testRunId', nameMap);
+  if (template === '/projects/{projectId}/workitems/{workItemId}') {
+    const resource = 'workitem';
+    const id = readArg(validatedArgs, 'workItemId', nameMap);
     const status = statusOf(items[0]);
     // changeTypeTo moves the item to another workflow; the enum guard validates the status against the destination type.
     const changeTypeTo = readArg(validatedArgs, 'changeTypeTo', nameMap);
     if (typeof changeTypeTo === 'string' && changeTypeTo) return null;
     if (fallback && typeof id === 'string' && status) targets.push({ resource, projectId: fallback, id, status });
-  } else if (template === '/projects/{projectId}/spaces/{spaceId}/documents/{documentName}') {
-    const spaceId = readArg(validatedArgs, 'spaceId', nameMap);
-    const id = readArg(validatedArgs, 'documentName', nameMap);
-    const status = statusOf(items[0]);
-    if (fallback && typeof spaceId === 'string' && typeof id === 'string' && status) {
-      targets.push({ resource: 'document', projectId: fallback, spaceId, id, status });
-    }
-  } else if (template === '/projects/{projectId}/workitems' || template === '/all/workitems' || template === '/projects/{projectId}/testruns') {
-    const resource = template.endsWith('/testruns') ? 'testrun' : 'workitem';
+  } else if (template === '/projects/{projectId}/workitems' || template === '/all/workitems') {
+    const resource = 'workitem';
     for (const item of items) {
       const id = (item as any)?.id;
       const status = statusOf(item);
@@ -978,8 +970,8 @@ export async function executeApiTool(
     // Four independent checks, in this order (first failure blocks the write):
     // 1. Enum fields -- Work Item write tools only (patchWorkItem, postWorkItems,
     //    patchWorkItems, patchAllWorkItems).
-    // 2. Status transitions -- direct `attributes.status` writes on Work Items,
-    //    Test Runs and Documents (see checkStatusTransitions). In dry_run the
+    // 2. Status transitions -- direct `attributes.status` writes on Work Items
+    //    (see checkStatusTransitions). In dry_run the
     //    refusal becomes a warning.
     // 3. Custom field keys -- every custom-field-capable resource type's create
     //    AND update tools (Work Items, Documents, Plans, Collections, Test Runs,

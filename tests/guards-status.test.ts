@@ -64,18 +64,6 @@ test('bulk checks subsequent items after unchanged item', async () => {
   assert.match(await refused([first, { ...target, id: 'second' }], f.opts), /second/)
   assert.equal(f.calls.length, 3)
 })
-test('reachable test run passes', async () => {
-  assert.deepEqual(await checkStatusTransitions([{ ...target, resource: 'testrun' }], context, fake({ actions: [action] }).opts), { ok: true })
-})
-test('unreachable test run is refused', async () => {
-  assert.match(await refused([{ ...target, resource: 'testrun' }], fake().opts), /Workflow actions/)
-})
-test('changed document status is refused', async () => {
-  assert.match(await refused([{ ...target, resource: 'document', spaceId: 'S' }], fake().opts), /Documents expose no workflow lookup/)
-})
-test('unchanged document status passes', async () => {
-  assert.deepEqual(await checkStatusTransitions([{ ...target, resource: 'document', spaceId: 'S' }], context, fake({ current: 'done' }).opts), { ok: true })
-})
 test('workflow lookup failure fails closed', async () => {
   assert.match(await refused([target], fake({ fail: 'lookup' }).opts), /500/)
 })
@@ -84,6 +72,6 @@ test('status read failure fails closed', async () => {
 })
 test('path segments are encoded', async () => {
   const f = fake({ current: 'done' })
-  await checkStatusTransitions([{ ...target, projectId: 'P /', id: 'A/1', resource: 'document', spaceId: 'S /' }], context, f.opts)
-  assert.match(f.calls[0], /P%20%2F\/spaces\/S%20%2F\/documents\/A%2F1/)
+  await checkStatusTransitions([{ ...target, projectId: 'P /', id: 'A/1', resource: 'workitem' }], context, f.opts)
+  assert.match(f.calls[0], /P%20%2F\/workitems\/A%2F1/)
 })

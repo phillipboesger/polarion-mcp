@@ -130,7 +130,7 @@ export interface EnumGuardRequestContext {
 
 export type EnumGuardResult = { ok: true } | { ok: false; reason: string };
 
-export type StatusGuardResource = 'workitem' | 'testrun' | 'document';
+export type StatusGuardResource = 'workitem';
 export interface StatusGuardTarget {
   resource: StatusGuardResource;
   projectId: string;
@@ -153,26 +153,20 @@ export async function checkStatusTransitions(
   for (const target of targets) {
     let current = 'unknown';
     try {
-      const collection = target.resource === 'workitem' ? 'workitems' : target.resource === 'testrun' ? 'testruns' : 'documents';
-      const prefix = `/projects/${encodeSegment(target.projectId)}`;
-      const path = target.resource === 'document'
-        ? `${prefix}/spaces/${encodeSegment(target.spaceId ?? '')}/documents/${encodeSegment(target.id)}`
-        : `${prefix}/${collection}/${encodeSegment(target.id)}`;
+      const collection = 'workitems';
+      const path = `/projects/${encodeSegment(target.projectId)}/workitems/${encodeSegment(target.id)}`;
       const config = { method: 'GET', url: `${requestContext.baseUrl}${path}`, headers: requestContext.headers, httpsAgent: httpsAgent(requestContext.rejectUnauthorized) };
       const response = await sendWithRetry({ ...config, params: { [`fields[${collection}]`]: 'status' } }, sendOpts);
       if (typeof response.data?.data?.attributes?.status !== 'string') throw new Error('Unexpected current status response shape');
       current = response.data.data.attributes.status;
       if (current === target.status) continue;
-      if (target.resource === 'document') return refusal(target, current, 'Documents expose no workflow lookup; change status through workflowAction (action id from the Polarion workflow configuration), or an administrator may enable the override.');
       const lookup = await sendWithRetry({ ...config, url: `${config.url}/actions/getWorkflowActions`, params: { 'page[size]': 100 } }, sendOpts);
       const actions: unknown = lookup.data?.data;
       if (!Array.isArray(actions) || actions.some((a) => !a || typeof a !== 'object' || typeof a.nativeActionId !== 'string' || typeof a.targetStatus !== 'string' || (a.available !== undefined && typeof a.available !== 'boolean'))) throw new Error('Unexpected workflow actions response shape');
       const matches = actions.filter((a) => a.targetStatus === target.status);
       const available = matches.filter((a) => a.available !== false);
-      // Test Run REST cannot execute workflow actions, so conditions and functions do not run.
-      if (target.resource === 'testrun' && available.length) continue;
-      if (target.resource === 'workitem' && available.length) return refusal(target, current, `Use ${available.map((a) => `workflowAction=${a.nativeActionId} (requiredFields: ${JSON.stringify(a.requiredFields ?? [])})`).join(', ')}.`);
-      if (target.resource === 'workitem' && matches.length) return refusal(target, current, `Unavailable actions: ${JSON.stringify(matches.map((a) => ({ nativeActionId: a.nativeActionId, unavailableReason: a.unavailableReason }))) }.`);
+      if (available.length) return refusal(target, current, `Use ${available.map((a) => `workflowAction=${a.nativeActionId} (requiredFields: ${JSON.stringify(a.requiredFields ?? [])})`).join(', ')}.`);
+      if (matches.length) return refusal(target, current, `Unavailable actions: ${JSON.stringify(matches.map((a) => ({ nativeActionId: a.nativeActionId, unavailableReason: a.unavailableReason }))) }.`);
       return refusal(target, current, `Workflow actions: ${JSON.stringify(actions.map((a) => ({ nativeActionId: a.nativeActionId, targetStatus: a.targetStatus, available: a.available, requiredFields: a.requiredFields, unavailableReason: a.unavailableReason })))}.`);
     } catch (error) {
       const detail = axios.isAxiosError(error) ? formatApiError(error) : error instanceof Error ? error.message : String(error);

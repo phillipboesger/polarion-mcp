@@ -31,7 +31,7 @@ async function run(name: string, args: Record<string, unknown>, reachable = fals
 const body = { data: { attributes: { status: 'done' } } }
 const item = { projectId: 'P', workItemId: 'W', requestBody: body }
 const patch = (calls: AxiosRequestConfig[]) => calls.some(c => String(c.method).toUpperCase() === 'PATCH')
-const guardCalls = (calls: AxiosRequestConfig[]) => calls.filter(c => String(c.url).includes('getWorkflowActions') || Boolean(c.params?.['fields[workitems]']) || Boolean(c.params?.['fields[testruns]']))
+const guardCalls = (calls: AxiosRequestConfig[]) => calls.filter(c => String(c.url).includes('getWorkflowActions') || Boolean(c.params?.['fields[workitems]']) || Boolean(c.params?.['fields[testruns]']) || Boolean(c.params?.['fields[documents]']))
 
 test('direct work item status is refused', async () => {
   const r = await run('patchWorkItem', item)
@@ -66,20 +66,17 @@ test('bulk refusal blocks the write', async () => {
   assert.match(r.text, /Status write refused:/)
   assert.equal(patch(r.calls), false)
 })
-test('reachable test run permits write', async () => {
-  const r = await run('patchTestRun', { projectId: 'P', testRunId: 'T', requestBody: body }, true)
-  assert.equal(patch(r.calls), true)
-})
-test('unreachable test run is refused', async () => {
-  const r = await run('patchTestRun', { projectId: 'P', testRunId: 'T', requestBody: body })
-  assert.match(r.text, /Status write refused:/)
-  assert.equal(patch(r.calls), false)
-})
-test('document status change is refused', async () => {
-  const r = await run('patchDocument', { projectId: 'P', spaceId: 'S', documentName: 'D', requestBody: body })
-  assert.match(r.text, /Status write refused:/)
-  assert.equal(patch(r.calls), false)
-})
+for (const [name, args] of [
+  ['patchTestRun', { projectId: 'P', testRunId: 'T', requestBody: body }],
+  ['patchTestRuns', { projectId: 'P', requestBody: { data: [{ id: 'P/T', attributes: { status: 'done' } }] } }],
+  ['patchDocument', { projectId: 'P', spaceId: 'S', documentName: 'D', requestBody: body }],
+] as const) {
+  test(`${name} passes status without guard requests`, async () => {
+    const r = await run(name, args)
+    assert.equal(guardCalls(r.calls).length, 0)
+    assert.equal(patch(r.calls), true)
+  })
+}
 test('changeTypeTo skips status guard', async () => {
   const r = await run('patchWorkItem', { ...item, changeTypeTo: 'task' })
   assert.equal(guardCalls(r.calls).length, 0)

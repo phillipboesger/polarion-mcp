@@ -14,6 +14,6 @@ For a Work Item:
 3. Call `patchWorkItem` with `workflowAction` set to that action ID and the required fields filled in. Ask the user for any required field you cannot derive.
 4. Read the item back with `getWorkItem` and confirm the new status to the user.
 
-Test Run PATCH has no `workflowAction` parameter. Call `getWorkflowActionsForTestRun`, then set the target `status` with `patchTestRun` only if an available action reaches it. The guard checks reachability, but conditions and functions do not run. Unchanged status passes; failed lookups and batches over 25 targets are refused. `dry_run` reports refusals as warnings.
+The status guard applies only to Work Items. Test Run PATCH has no `workflowAction`: direct status writes skip conditions and functions and accept invalid IDs. Use `getWorkflowActionsForTestRun` to inspect reachable targets. Document PATCH accepts `workflowAction`, but REST cannot list document actions. Use an action ID from the project workflow configuration to run the workflow; direct status writes skip conditions and functions and accept any status ID.
 
 If the action is unavailable, report `unavailableReason` (for example a missing signature, role or required field) instead of retrying the same call. Setting `status` directly bypasses workflow conditions and functions, so it can leave required approvals and signatures undone.

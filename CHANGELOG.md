@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Guard direct status writes with workflow-aware checks and an administrator override.
+- Guard direct Work Item status writes with workflow-aware checks and an administrator override. Test Run and Document status writes remain unguarded due to REST limitations.
 
 ## 1.11.0
 
