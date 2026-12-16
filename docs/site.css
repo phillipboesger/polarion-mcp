@@ -78,19 +78,23 @@ footer div { display:flex; gap:20px; }
 /* Pass 3: quiet hero, visible workflow, and an explicit server decision. */
 .hero { padding-block:76px 78px; }
 .hero-explainer { max-width:620px; margin-inline:auto; }
-.flow { display:grid; grid-template-columns:minmax(0,1fr) 58px minmax(0,1.1fr) 58px minmax(0,1fr); align-items:center; padding:32px; border:1px solid var(--line); border-radius:16px; background:rgba(9,37,64,.55); }
-.flow-node { min-width:0; display:flex; flex-direction:column; align-items:center; text-align:center; padding:20px 8px; }
-.flow-icon { color:var(--accent); font:32px/1 var(--mono); margin-bottom:22px; }
-.flow-node h3 { margin:9px 0; font-size:24px; }
-.flow-node p { color:var(--sub); font-size:13px; }
-.flow-node small { color:var(--sub); font-size:11px; margin-top:12px; }
-.flow-server { padding-block:28px; border:1px solid rgba(98,214,255,.45); border-radius:12px; background:#12385f; box-shadow:0 0 44px rgba(98,214,255,.07); }
-.flow-arrow { display:flex; flex-direction:column; align-items:center; color:var(--accent); font-size:28px; }
-.flow-arrow small { font:9px var(--mono); color:var(--sub); letter-spacing:.08em; }
-.guard-chips { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:18px; }
-.polarion-mark { display:block; }
-.guard-chips span { border:1px solid var(--line); border-radius:4px; padding:4px 7px; font-size:10px; color:var(--accent); }
-.flow-caption { max-width:860px; margin:18px auto 0; text-align:center; font-size:12px; color:var(--sub); }
+.feature-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.feature-tile { display:block; min-width:0; padding:22px; border:1px solid var(--line); border-radius:12px; background:rgba(9,37,64,.55); color:var(--ink); text-decoration:none; }
+.feature-tile:hover, .feature-tile:focus-visible { border-color:var(--accent); }
+.feature-tile h3 { font-size:17px; color:var(--accent); }
+.feature-tile p { margin-top:9px; color:var(--sub); font-size:13px; line-height:1.55; }
+.feature-controls { color:var(--sub); font-size:12px; margin-top:20px; }
+.comparison-scroll { overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+.comparison-scroll:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.comparison table { width:100%; min-width:680px; border-collapse:collapse; text-align:left; font-size:14px; }
+.comparison caption { text-align:left; padding:18px 20px; color:var(--sub); }
+.comparison-hint { display:none; color:var(--accent); margin-top:6px; font-size:12px; }
+.comparison th, .comparison td { padding:15px 20px; border-top:1px solid var(--line); vertical-align:top; }
+.comparison thead th { background:rgba(9,37,64,.6); color:var(--accent); }
+.comparison tbody th { width:19%; }
+.comparison td { width:40.5%; color:var(--sub); }
+.comparison-note { margin-top:22px; font-size:14px; }
+.comparison-method { color:var(--sub); font-size:11px; margin-top:12px; }
 .coverage { max-width:760px; margin:64px auto 28px; text-align:center; }
 .coverage h3 { font-size:clamp(26px,4vw,40px); line-height:1.15; margin:8px 0 14px; }
 .coverage h3 strong { color:var(--accent); }
@@ -132,20 +136,15 @@ footer { max-width:1264px; padding:28px 32px; align-items:start; }
 footer>p { max-width:320px; }
 footer div { flex-wrap:wrap; gap:12px 20px; justify-content:end; }
 @media(max-width:1000px) {
+  .feature-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .domain-card { flex-basis:calc((100% - 16px) / 2); }
-  .flow { padding:20px 12px; grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr); }
-  .flow-node h3 { font-size:20px; }
   .community-layout { gap:32px; }
 }
 @media(max-width:700px) {
   .hero { padding:52px 20px 58px; }
-  .flow { grid-template-columns:minmax(0,1fr); padding:20px; }
-  .flow-node { padding:16px 8px; }
-  .flow-icon { margin-bottom:14px; font-size:28px; }
-  .flow-server { width:100%; }
-  .flow-arrow { font-size:0; padding:12px 0; }
-  .flow-arrow::before { content:'↓'; font-size:24px; }
-  .flow-caption { text-align:left; font-size:11px; }
+  .comparison-hint { display:block; }
+  .feature-tiles { grid-template-columns:minmax(0,1fr); }
+  .feature-tile { padding:18px; }
   .coverage { margin-top:44px; text-align:left; }
   .domain-card { flex-basis:82%; padding:18px; }
   .domain-icon svg { width:23px; height:23px; }

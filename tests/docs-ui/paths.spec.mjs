@@ -240,8 +240,9 @@ test('the hero has one CTA to the chooser and shows the star count; old #setup l
   await expect(page.locator('.hero-quickstart code')).toContainText('npx -y polarion-mcp');
   await expect(page.locator('.hero-quickstart code')).toContainText('API_BASE_URL=');
   await expect(page.locator('.hero-quickstart code')).toContainText('BEARER_TOKEN=');
-  await expect(page.locator('#features')).toContainText('nine Polarion skills');
-  await expect(page.locator('#features')).toContainText('with the author when available');
+  await expect(page.locator('#features .feature-tile')).toHaveCount(6);
+  await expect(page.locator('#official table')).toHaveAccessibleName(/Built-in server and Polarion MCP comparison/);
+  await expect(page.locator('#official table tbody tr')).toHaveCount(8);
   await page.goto('/#setup/claude-code');
   await expect(page).toHaveURL(/#clients$/);
 });
