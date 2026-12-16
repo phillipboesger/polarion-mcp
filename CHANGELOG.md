@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Guard direct Work Item status writes with workflow-aware checks and an administrator override. Test Run and Document status writes remain unguarded due to REST limitations.
+
 ## 1.11.0
 
 - Fall back to revision reads when repository revision listing is unavailable or incomplete.

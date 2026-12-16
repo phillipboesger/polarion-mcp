@@ -29,7 +29,7 @@ function verificationOf(result: Awaited<ReturnType<typeof executeApiTool>>): Ver
   return JSON.parse(body.slice(body.indexOf('\n') + 1)).verification as Verification;
 }
 
-/** Runs one document PATCH against a fake Polarion whose read-back returns `readBack`. */
+/** Runs one document PATCH (status guard overridden: these tests cover read-back verification) against a fake Polarion whose read-back returns `readBack`. */
 async function verifyPatch(sent: Record<string, unknown>, readBack: Record<string, unknown>, body?: unknown) {
   const server = createServer((req, res) => {
     if (req.method === 'PATCH') return res.writeHead(204).end();
@@ -40,7 +40,7 @@ async function verifyPatch(sent: Record<string, unknown>, readBack: Record<strin
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     const requestBody = body ?? { data: { attributes: sent } };
-    const result = await executeApiTool('patchDocument', documentDefinition, { projectId: 'p', spaceId: 's', documentName: 'd', requestBody }, {}, FAST, undefined, base, true);
+    const result = await executeApiTool('patchDocument', documentDefinition, { projectId: 'p', spaceId: 's', documentName: 'd', requestBody }, {}, FAST, undefined, base, true, { allowDirectStatusWrite: true });
     return { result, text: JSON.stringify(result), verification: verificationOf(result) };
   } finally { server.close(); await once(server, 'close'); }
 }

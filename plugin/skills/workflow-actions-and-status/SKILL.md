@@ -1,11 +1,11 @@
 ---
 name: workflow-actions-and-status
-description: Changes Polarion Work Item and Test Run status through workflow actions instead of raw status writes.
+description: Changes Polarion status with workflow-aware safeguards.
 ---
 
 # Workflow actions and status
 
-Status changes must respect the project workflow. Write `status` directly only when the user explicitly asks to bypass the workflow.
+Status changes must respect the project workflow. Direct Work Item and Document status writes require an explicit administrator exception via `MCP_ALLOW_DIRECT_STATUS_WRITE`.
 
 For a Work Item:
 
@@ -14,6 +14,6 @@ For a Work Item:
 3. Call `patchWorkItem` with `workflowAction` set to that action ID and the required fields filled in. Ask the user for any required field you cannot derive.
 4. Read the item back with `getWorkItem` and confirm the new status to the user.
 
-Test Runs work the same way: `getWorkflowActionsForTestRun`, then `patchTestRun` with `workflowAction`.
+The status guard applies only to Work Items. Test Run PATCH has no `workflowAction`: direct status writes skip conditions and functions and accept invalid IDs. Use `getWorkflowActionsForTestRun` to inspect reachable targets. Document PATCH accepts `workflowAction`, but REST cannot list document actions. Use an action ID from the project workflow configuration to run the workflow; direct status writes skip conditions and functions and accept any status ID.
 
 If the action is unavailable, report `unavailableReason` (for example a missing signature, role or required field) instead of retrying the same call. Setting `status` directly bypasses workflow conditions and functions, so it can leave required approvals and signatures undone.

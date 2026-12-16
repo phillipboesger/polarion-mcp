@@ -40,3 +40,7 @@ Deviations on older releases are listed below. When an older release lacks an en
 2. Add the release to [polarion-versions.json](./polarion-versions.json) with `allowFailure: true` initially. This makes its live matrix job non-blocking while the image and compatibility are verified. `allowFailure: true` is allowed on any status for a not-yet-published image. Remove the flag when the job is ready to gate changes.
 3. Run the `Update Polarion tools` workflow with `spec_url` pointing to the new release's OpenAPI definition, then review the generated `src/tools.ts` diff.
 4. Update the support table above, then promote the new release to `latest` and demote prior statuses so the newest three releases are guaranteed. Set `allowFailure: true` on every release demoted to `best-effort`, and keep older releases in the matrix until they break.
+
+## Status writes
+
+The status guard applies only to Work Items. Polarion 2612 Test Run PATCH has no `workflowAction`; direct status writes skip conditions and functions and accept invalid IDs. Document PATCH accepts `workflowAction`, but REST cannot list document actions. Use an action ID from the project workflow configuration; direct status writes skip conditions and functions and accept any ID. See [usage.md](./usage.md#status-transition-guard).

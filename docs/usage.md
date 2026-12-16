@@ -84,3 +84,11 @@ Generated MCP list tools, composite search, and REST tool entry points that expo
 ## Quality checks
 
 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:coverage`, `npm run test:mutation`, `npm run test:e2e`, `npm run check:docs`, and `npm run check:package` as applicable. See [quality/e2e.md](./quality/e2e.md), [contribution guidelines](../.github/CONTRIBUTING.md#mutation-testing), [quality/static-analysis.md](./quality/static-analysis.md), and [quality/distribution.md](./quality/distribution.md).
+
+## Status transition guard
+
+The status guard checks PATCH writes to Work Items when `attributes.status` is set. Sending `workflowAction` together with a body status is refused too. Unchanged status passes. Changed status is refused with matching action IDs and required fields, unavailable reasons, or the available action list. Lookups fail closed and are limited to 25 targets per call; split larger batches. `dry_run` reports refusals as warnings. POST creates and `changeTypeTo` (the enum guard checks the destination type) are outside this guard.
+
+Test Runs and Documents are outside the guard due to REST limitations. In Polarion 2612 Test Run PATCH has no `workflowAction`: direct status writes are the only REST route, skip conditions and functions, and accept invalid status IDs. Call `getWorkflowActionsForTestRun` to inspect reachable targets. Document PATCH accepts `workflowAction`, but REST has no endpoint listing available document actions. Pass an action ID from the project workflow configuration to run the workflow. Direct Document status writes skip conditions and functions and accept any status ID.
+
+An administrator can set `MCP_ALLOW_DIRECT_STATUS_WRITE=true` to bypass the guard; it defaults off and accepts `1`, `true`, `yes` or `on`. Direct writes skip workflow transitions, conditions, functions and cleared fields. There is no per-call override.

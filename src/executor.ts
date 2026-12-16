@@ -30,6 +30,7 @@ import { checkProjectEgress } from "./project-scope.js";
 import { MUTATING_METHODS, sendWithRetry, httpsAgent, type SendWithRetryOpts } from "./httpClient.js";
 import {
   checkWorkItemsEnumFields,
+  checkStatusTransitions,
   checkResourceCustomFieldKeys,
   checkWorkItemUserReferences,
   splitWorkItemId,
@@ -37,6 +38,7 @@ import {
   type WorkItemEnumCheckTarget,
   type CustomFieldKeyCheckTarget,
   type EnumGuardResult,
+  type StatusGuardTarget,
 } from "./guards.js";
 import { renderRichTextFieldsAsMarkdown } from "./markdown.js";
 import { containsUntrustedMarker, OPEN, CLOSE, UNTRUSTED_CONTENT_NOTICE } from "./untrusted-content.js";
@@ -144,6 +146,51 @@ export function parseMaxResponseChars(value: string | undefined): number {
 function writtenAttributes(item: any): Record<string, unknown> | null {
   if (item?.attributes && typeof item.attributes === 'object') return item.attributes;
   return item?.relationships && typeof item.relationships === 'object' ? {} : null;
+}
+
+/**
+ * Builds the status-guard targets for a write that sets `attributes.status`
+ * directly, or `null` when the guard does not apply: no covered route or no
+ * string status in the body, or a `changeTypeTo` (new workflow, validated by the
+ * enum guard). A request-level `workflowAction` does not exempt a body status:
+ * the caller checks that combination. Covers Work Items.
+ */
+function buildStatusGuardTargets(
+  definition: McpToolDefinition,
+  validatedArgs: JsonObject,
+  nameMap: Record<string, string>,
+  requestBodyData: any
+): StatusGuardTarget[] | null {
+  if (definition.method.toLowerCase() !== 'patch') return null;
+  const items: unknown[] = Array.isArray(requestBodyData?.data)
+    ? requestBodyData.data
+    : requestBodyData?.data ? [requestBodyData.data] : [];
+  const statusOf = (item: any): string | undefined =>
+    typeof item?.attributes?.status === 'string' && item.attributes.status ? item.attributes.status : undefined;
+  const projectId = readArg(validatedArgs, 'projectId', nameMap);
+  const fallback = typeof projectId === 'string' ? projectId : undefined;
+  const template = definition.pathTemplate;
+  const targets: StatusGuardTarget[] = [];
+
+  if (template === '/projects/{projectId}/workitems/{workItemId}') {
+    const resource = 'workitem';
+    const id = readArg(validatedArgs, 'workItemId', nameMap);
+    const status = statusOf(items[0]);
+    // changeTypeTo moves the item to another workflow; the enum guard validates the status against the destination type.
+    const changeTypeTo = readArg(validatedArgs, 'changeTypeTo', nameMap);
+    if (typeof changeTypeTo === 'string' && changeTypeTo) return null;
+    if (fallback && typeof id === 'string' && status) targets.push({ resource, projectId: fallback, id, status });
+  } else if (template === '/projects/{projectId}/workitems' || template === '/all/workitems') {
+    const resource = 'workitem';
+    for (const item of items) {
+      const id = (item as any)?.id;
+      const status = statusOf(item);
+      if (typeof id !== 'string' || !status) continue;
+      const split = splitWorkItemId(id, template === '/all/workitems' ? undefined : fallback);
+      if (split) targets.push({ resource, projectId: split.projectId, id: split.workItemId, status });
+    }
+  }
+  return targets.length > 0 ? targets : null;
 }
 
 function buildWorkItemEnumTargets(
@@ -920,13 +967,16 @@ export async function executeApiTool(
     requestFacts = `Method: ${definition.method.toUpperCase()}; path template: ${definition.pathTemplate}; content-type: ${definition.requestBodyContentType ?? 'none'}${parts ? `; multipart parts: ${parts}` : ''}`;
 
     // ===== STEP 7a: Pre-write guards (fail-closed validation) =====
-    // Three independent checks, in this order (first failure blocks the write):
+    // Four independent checks, in this order (first failure blocks the write):
     // 1. Enum fields -- Work Item write tools only (patchWorkItem, postWorkItems,
     //    patchWorkItems, patchAllWorkItems).
-    // 2. Custom field keys -- every custom-field-capable resource type's create
+    // 2. Status transitions -- direct `attributes.status` writes on Work Items
+    //    (see checkStatusTransitions). In dry_run the
+    //    refusal becomes a warning.
+    // 3. Custom field keys -- every custom-field-capable resource type's create
     //    AND update tools (Work Items, Documents, Plans, Collections, Test Runs,
     //    Test Records).
-    // 3. User references (assignee/votes/watches) -- Work Item write tools only.
+    // 4. User references (assignee/votes/watches) -- Work Item write tools only.
     // See guards.ts for exactly what's validated and what's an explicit,
     // documented follow-up (categories, module/linkedRevisions existence).
     const guardRequestContext = { baseUrl: apiBaseUrl, headers, rejectUnauthorized: shouldRejectUnauthorized() };
@@ -937,6 +987,19 @@ export async function executeApiTool(
       const enumResult = await checkWorkItemsEnumFields(enumTargets, guardRequestContext, sendOpts);
       if (!enumResult.ok) {
         return { content: [{ type: 'text', text: `Write refused: ${enumResult.reason}` }], isError: true };
+      }
+    }
+
+    const statusTargets = buildStatusGuardTargets(definition, validatedArgs, nameMap, requestBodyData);
+    if (statusTargets) {
+      const action = readArg(validatedArgs, 'workflowAction', nameMap);
+      // An action plus a body status is still a direct status write: Polarion would not validate the status against the action.
+      const statusResult: EnumGuardResult = typeof action === 'string' && action && limits.allowDirectStatusWrite !== true
+        ? { ok: false, reason: `Status write refused: ${statusTargets[0].id}. Send either workflowAction or attributes.status, not both: the body status is not validated against the action. Remove attributes.status; the action sets the target status.` }
+        : await checkStatusTransitions(statusTargets, guardRequestContext, sendOpts, { allowDirectStatusWrite: limits.allowDirectStatusWrite });
+      if (!statusResult.ok) {
+        if (dryRun) warnings.push(statusResult.reason);
+        else return { content: [{ type: 'text', text: `Write refused: ${statusResult.reason}` }], isError: true };
       }
     }
 
