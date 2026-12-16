@@ -9,6 +9,7 @@
  * `uncertain`, a warning that keeps the result successful.
  */
 
+import { flagOn } from './config.js';
 import { parseUploadMaxBytes } from './utils.js';
 
 export const DEFAULT_VERIFY_MAX_ITEMS = 10;
@@ -19,11 +20,17 @@ export interface WriteLimits {
   verifyMaxItems?: number;
   /** Maximum decoded attachment size in bytes. */
   uploadMaxBytes?: number;
+  /** Admin override: let a direct `status` write skip the transition guard. Off unless MCP_ALLOW_DIRECT_STATUS_WRITE is set. */
+  allowDirectStatusWrite?: boolean;
 }
 
 /** Reads the write limits from the entry-point environment; an invalid `MCP_UPLOAD_MAX_BYTES` throws, as it does in `upload_attachment`. */
 export function writeLimitsFromEnv(env: NodeJS.ProcessEnv): WriteLimits {
-  return { verifyMaxItems: DEFAULT_VERIFY_MAX_ITEMS, uploadMaxBytes: parseUploadMaxBytes(env.MCP_UPLOAD_MAX_BYTES) };
+  return {
+    verifyMaxItems: DEFAULT_VERIFY_MAX_ITEMS,
+    uploadMaxBytes: parseUploadMaxBytes(env.MCP_UPLOAD_MAX_BYTES),
+    ...(flagOn(env.MCP_ALLOW_DIRECT_STATUS_WRITE) ? { allowDirectStatusWrite: true } : {}),
+  };
 }
 
 export type VerificationStatus = 'verified' | 'mismatch' | 'uncertain' | 'skipped';
