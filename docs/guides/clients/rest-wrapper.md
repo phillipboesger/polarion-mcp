@@ -25,7 +25,7 @@ docker run -d --name polarion-rest \
   -e HTTP_API_KEY=YOUR_WRAPPER_API_KEY \
   -e MCP_PUBLIC_URL=https://YOUR-SERVER \
   -e TRUST_PROXY=1 \
-  ghcr.io/phillipboesger/polarion-mcp:1.12.1 \
+  ghcr.io/phillipboesger/polarion-mcp:1.12.2 \
   node build/http-server.js
 ```
 
@@ -74,7 +74,7 @@ Checked against the vendor documentation on 2026-10-24.
 
 Verified end to end:
 
-- Server: verified on 2026-12-17 with curl 8, polarion-mcp 1.12.1, Polarion 2606 (health, /openapi.json, /openapi-gpt.json (30 actions, no getCurrentUser), POST /api/tools/getCurrentUser with HTTP_API_KEY returned the user, wrong key 401).
+- Server: verified on 2026-12-17 with curl 8, polarion-mcp 1.12.2, Polarion 2606 (health, /openapi.json, /openapi-gpt.json (30 actions, no getCurrentUser), POST /api/tools/getCurrentUser with HTTP_API_KEY returned the user, wrong key 401).
 
 Back to the [client index](../../clients.md).
 

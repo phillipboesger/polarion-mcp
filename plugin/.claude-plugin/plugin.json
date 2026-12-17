@@ -1,6 +1,6 @@
 {
   "name": "polarion-mcp",
-  "version": "1.12.1",
+  "version": "1.12.2",
   "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
   "author": {
     "name": "Phillip Bösger"
@@ -27,7 +27,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "polarion-mcp@1.12.1"
+        "polarion-mcp@1.12.2"
       ],
       "env": {
         "API_BASE_URL": "${user_config.api_base_url}",

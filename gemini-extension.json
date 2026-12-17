@@ -1,13 +1,13 @@
 {
   "name": "polarion-mcp",
-  "version": "1.12.1",
+  "version": "1.12.2",
   "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
   "mcpServers": {
     "polarion": {
       "command": "npx",
       "args": [
         "-y",
-        "polarion-mcp@1.12.1"
+        "polarion-mcp@1.12.2"
       ]
     }
   },

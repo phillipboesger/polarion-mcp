@@ -102,7 +102,7 @@ Then replace the two placeholders in Kiro's MCP config.
 docker run -d --name polarion-mcp -p 127.0.0.1:3000:3000 \
   -e API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 \
   -e MCP_ALLOWED_HOSTS=localhost:3000,127.0.0.1:3000 \
-  ghcr.io/phillipboesger/polarion-mcp:1.12.1
+  ghcr.io/phillipboesger/polarion-mcp:1.12.2
 ```
 
 The endpoint is `http://localhost:3000/mcp`. To check the connection, ask your assistant: "Which Polarion projects can I see?" Step-by-step guides with troubleshooting: [local setup](docs/guides/local-npm.md) · [server setup](docs/guides/server-docker.md).
