@@ -38,19 +38,7 @@ Confirmation does not cover every write. Client support and explicit settings af
 
 ## Skills
 
-The nine bundled skills provide instructions for specific tasks:
-
-- **document-review**: Review a LiveDoc and propose comments.
-- **polarion-query-syntax**: Build and refine work item search queries.
-- **reporting-and-bulk-queries**: Query and page data for reports.
-- **requirement-authoring**: Draft and safely create verifiable requirements.
-- **safe-writes**: Preview and verify writes.
-- **test-management**: Manage test runs and import results.
-- **traceability-audit**: Find gaps in work item relationships.
-- **work-item-and-document-editing**: Edit work items and documents.
-- **workflow-actions-and-status**: Change status with workflow safeguards.
-
-See [the skills](../plugin/skills/) for details.
+The nine bundled skills give your assistant guidance for common Polarion tasks. See [Use and skills](use-and-skills.md) for examples and installation.
 
 <!-- book-nav:start -->
 Previous: [Overview](introduction.md) | Next: [Prerequisites: Polarion access, Node.js or Docker](guides/prerequisites.md)

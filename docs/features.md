@@ -1,5 +1,7 @@
 # Features
 
+For a short introduction, see [Use and skills](use-and-skills.md).
+
 ## Core capabilities
 
 - Optional `MCP_AUDIT_LOG` records tool-call metadata as JSON lines.

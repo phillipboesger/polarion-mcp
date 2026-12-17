@@ -1,5 +1,7 @@
 # Resources and Prompts
 
+For a short introduction, see [Use and skills](use-and-skills.md).
+
 ## Server instructions
 
 The MCP server supplies instructions describing project discovery, query syntax, paging, sparse fields, composite IDs, JSON:API writes, `dry_run`, and workflow actions. Instructions are provided during initialization to clients that support them.

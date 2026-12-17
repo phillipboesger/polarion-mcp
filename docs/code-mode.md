@@ -1,5 +1,7 @@
 # Code Mode
 
+For a short introduction, see [Use and skills](use-and-skills.md).
+
 Code Mode is the default and replaces the tool list with two tools, so the model's context stays small however many operations the server has.
 
 - `search` finds operations by keyword and returns TypeScript declarations for them.
