@@ -206,6 +206,8 @@ More answers: [docs/clients.md](docs/clients.md#more-questions).
 
 ## Documentation
 
+Start the full guide with the [introduction](docs/introduction.md) and consult the [glossary](docs/glossary.md).
+
 | I want to | Read |
 |---|---|
 | Set it up | [Local](docs/guides/local-npm.md) · [Server](docs/guides/server-docker.md) · [Clients](docs/clients.md) |

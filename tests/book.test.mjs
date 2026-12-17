@@ -20,7 +20,7 @@ test('book order: titles appear in the order declared in docs/book.json', () => 
   const expected = [
     'Polarion MCP Server: the guide',
     'Contents',
-    book.front[0].title,
+    ...book.front.map(chapter => chapter.title),
     ...book.parts.flatMap(part => [part.title, ...part.chapters.map(chapter => chapter.title)]),
     book.appendix.title,
     ...book.appendix.chapters.map(chapter => chapter.title),
