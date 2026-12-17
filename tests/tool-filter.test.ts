@@ -7,7 +7,7 @@ import express from "express"
 // modules that read it at import time are loaded.
 process.env.MCP_READ_ONLY = "true"
 process.env.MCP_MODE = "full"
-const { filterTools, parseToolFilter, parseFlag, enabledTools } = await import("../src/tool-filter.js")
+const { filterTools, parseToolFilter, parseFlag, enabledTools, dependencyTools, toolFilterWarnings } = await import("../src/tool-filter.js")
 const { toolDefinitionMap } = await import("../src/tools.js")
 const { createMcpHttpApp } = await import("../src/mcp-http-server.js")
 const { createRestToolsRouter } = await import("../src/rest-api.js")
@@ -132,4 +132,113 @@ test("startup fails loudly on an invalid flag and ignores removed variables", as
   const removed = load({ MCP_TOOLS: "getWorkItem" })
   assert.equal(removed.status, 0)
   assert.equal(removed.stdout.trim(), "1")
+})
+
+test("parseToolFilter: a blank or whitespace-only MCP_TOOLS is no allowlist, and names split on commas and any whitespace", () => {
+  assert.equal(parseToolFilter({ MCP_TOOLS: "  " }).allow, undefined)
+  assert.equal("allow" in parseToolFilter({ MCP_TOOLS: "\t" }), false)
+  assert.deepEqual(parseToolFilter({ MCP_TOOLS: "a\tb\nc,d  e" }).allow, new Set(["a", "b", "c", "d", "e"]))
+  assert.deepEqual(parseToolFilter({ MCP_TOOLS: ",a,,b," }).allow, new Set(["a", "b"]))
+  assert.deepEqual(parseToolFilter({ MCP_TOOLS: ",," }).allow, new Set())
+  assert.deepEqual(parseToolFilter({ MCP_TOOLS: "getWorkItem" }), { readOnly: false, allow: new Set(["getWorkItem"]) })
+})
+
+test("filterTools: an allowlist keeps exactly the named tools, and an empty or unknown one keeps none", () => {
+  assert.deepEqual([...filterTools(toolDefinitionMap, { allow: new Set(["getWorkItem", "deleteWorkItems"]) }).keys()].sort(), ["deleteWorkItems", "getWorkItem"])
+  assert.deepEqual([...filterTools(toolDefinitionMap, { allow: new Set() }).keys()], [])
+  assert.deepEqual([...filterTools(toolDefinitionMap, { allow: new Set(["noSuchTool"]) }).keys()], [])
+})
+
+test("filterTools: the read-only flag still applies to an allowlist", () => {
+  assert.deepEqual([...filterTools(toolDefinitionMap, { readOnly: true, allow: new Set(["getWorkItem", "deleteWorkItems"]) }).keys()], ["getWorkItem"])
+  assert.deepEqual([...filterTools(toolDefinitionMap, { readOnly: true, allow: new Set(["deleteWorkItems"]) }).keys()], [])
+})
+
+test("filterTools: all-reads admits every read-only tool and no write tool", () => {
+  const readOnly = [...filterTools(toolDefinitionMap, { readOnly: true }).keys()].sort()
+  const reads = [...filterTools(toolDefinitionMap, { allow: new Set(["all-reads"]) }).keys()].sort()
+  assert.deepEqual(reads, readOnly)
+  assert.deepEqual([...filterTools(toolDefinitionMap, { allow: new Set(["all-reads", "deleteWorkItems"]) }).keys()].sort(), [...readOnly, "deleteWorkItems"].sort())
+  assert.deepEqual([...filterTools(toolDefinitionMap, { readOnly: true, allow: new Set(["all-reads", "deleteWorkItems"]) }).keys()].sort(), readOnly)
+})
+
+test("filterTools: all-reads never admits an unannotated tool", () => {
+  const reader = [...toolDefinitionMap.values()].find((def) => def.annotations?.readOnlyHint === true)
+  const writer = [...toolDefinitionMap.values()].find((def) => def.annotations?.readOnlyHint !== true)
+  assert.ok(reader && writer, "generated tools should include read and write definitions")
+  const fixture = new Map([
+    ["reader", reader],
+    ["writer", writer],
+    ["unannotated", { ...reader, annotations: undefined }],
+  ])
+  assert.deepEqual([...filterTools(fixture, { allow: new Set(["all-reads"]) }).keys()], ["reader"])
+  assert.deepEqual([...filterTools(fixture, { readOnly: true, allow: new Set(["unannotated"]) }).keys()], [])
+  assert.deepEqual([...filterTools(fixture, { allow: new Set(["unannotated", "writer"]) }).keys()].sort(), ["unannotated", "writer"])
+})
+
+test("dependencyTools is the read-only catalogue when MCP_READ_ONLY is set", () => {
+  assert.ok(dependencyTools.size > 0 && dependencyTools.size < toolDefinitionMap.size)
+  assert.equal(dependencyTools.size, filterTools(toolDefinitionMap, { readOnly: true }).size)
+  assert.ok(!dependencyTools.has("deleteWorkItems"))
+  for (const def of dependencyTools.values()) assert.equal(def.annotations?.readOnlyHint, true, def.name)
+})
+
+test("startup logs how many tools the filter enabled, and stays silent when nothing is filtered", async () => {
+  const { spawnSync } = await import("node:child_process")
+  const run = (env: Record<string, string>) =>
+    spawnSync(process.execPath, ["-e", "import('./build-tests/src/tool-filter.js')"], {
+      env: { ...process.env, MCP_MODE: "full", MCP_TOOLS: "", MCP_READ_ONLY: "", ...env },
+      encoding: "utf8",
+    })
+  const filtered = run({ MCP_READ_ONLY: "true" })
+  assert.equal(filtered.status, 0, filtered.stderr)
+  const enabled = filterTools(toolDefinitionMap, { readOnly: true }).size
+  assert.ok(filtered.stderr.includes(`[INFO] Tool filter: ${enabled}/${toolDefinitionMap.size} tools enabled`), filtered.stderr)
+  const open = run({})
+  assert.equal(open.status, 0, open.stderr)
+  assert.doesNotMatch(open.stderr, /Tool filter:/)
+})
+
+test("toolFilterWarnings: no allowlist reports nothing", () => {
+  assert.deepEqual(toolFilterWarnings([], { readOnly: true }), [])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: false }), [])
+  assert.deepEqual(toolFilterWarnings([]), [])
+})
+
+test("toolFilterWarnings: an existing name is not unknown, a typo is reported with its exact message", () => {
+  assert.deepEqual(toolFilterWarnings([], { readOnly: false, allow: new Set(["getWorkItem", "deleteWorkItems"]) }), [])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: false, allow: new Set(["getWorkItem", "getWorkItm"]) }), ["Unknown MCP_TOOLS names: getWorkItm"])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: false, allow: new Set(["bogus", "bogus2"]) }), ["Unknown MCP_TOOLS names: bogus, bogus2", "WARNING: MCP_TOOLS enables zero operations"])
+})
+
+test("toolFilterWarnings: the reserved names all-reads, search and execute are never unknown", () => {
+  assert.deepEqual(toolFilterWarnings([], { readOnly: true, allow: new Set(["all-reads"]) }), [])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: false, allow: new Set(["all-reads"]) }), [])
+  for (const name of ["search", "execute"]) {
+    assert.doesNotMatch(toolFilterWarnings([], { readOnly: false, allow: new Set([name]) }).join(" "), /Unknown/, name)
+  }
+})
+
+test("toolFilterWarnings: under MCP_READ_ONLY a write name is reported as dropped, a read name is not", () => {
+  assert.deepEqual(toolFilterWarnings([], { readOnly: true, allow: new Set(["getWorkItem", "deleteWorkItems"]) }), ["MCP_READ_ONLY dropped writes: deleteWorkItems"])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: true, allow: new Set(["deleteWorkItems"]) }), ["MCP_READ_ONLY dropped writes: deleteWorkItems", "WARNING: MCP_TOOLS enables zero operations"])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: false, allow: new Set(["deleteWorkItems"]) }), [])
+})
+
+test("toolFilterWarnings: warns that the allowlist enables zero operations only when nothing survives", () => {
+  assert.deepEqual(toolFilterWarnings([], { readOnly: true, allow: new Set(["getWorkItem"]) }), [])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: false, allow: new Set(["getWorkItem"]) }), [])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: true, allow: new Set(["all-reads"]) }), [])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: true, allow: new Set(["nothing"]) }), ["Unknown MCP_TOOLS names: nothing", "WARNING: MCP_TOOLS enables zero operations"])
+  assert.deepEqual(toolFilterWarnings([], { readOnly: false, allow: new Set() }), ["WARNING: MCP_TOOLS enables zero operations"])
+})
+
+test("toolFilterWarnings: a composite tool is judged by its own annotations and must be served to count", () => {
+  const search = { name: "search", annotations: { readOnlyHint: true } }
+  const run = { name: "run", annotations: { readOnlyHint: false } }
+  assert.deepEqual(toolFilterWarnings([search], { readOnly: true, allow: new Set(["search"]) }), [])
+  assert.deepEqual(toolFilterWarnings([run], { readOnly: true, allow: new Set(["run"]) }), ["MCP_READ_ONLY dropped writes: run", "WARNING: MCP_TOOLS enables zero operations"])
+  assert.deepEqual(toolFilterWarnings([{ name: "bare" }], { readOnly: true, allow: new Set(["bare"]) }), ["MCP_READ_ONLY dropped writes: bare", "WARNING: MCP_TOOLS enables zero operations"])
+  assert.deepEqual(toolFilterWarnings([run], { readOnly: false, allow: new Set(["run"]) }), [])
+  assert.deepEqual(toolFilterWarnings([search], { readOnly: false, allow: new Set(["search"]) }, []), ["WARNING: MCP_TOOLS enables zero operations"])
 })
