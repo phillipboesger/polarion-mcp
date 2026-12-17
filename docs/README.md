@@ -38,6 +38,7 @@ The [landing page](https://polarion-mcp.boesger.com/#clients) lists every client
 - [Configuration](configuration.md)
 - [Security](security.md)
 - [Deployment](deployment.md)
+- [Upgrade, uninstall and operate](operations.md)
 - [Polarion Version Support and Upgrades](polarion-versioning.md)
 - [Polarion MCP and the built-in MCP server in Polarion 2612](comparison.md)
 

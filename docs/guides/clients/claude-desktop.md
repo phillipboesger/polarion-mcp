@@ -6,8 +6,8 @@ Documentation: [modelcontextprotocol.io/docs/develop/connect-local-servers](http
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 Local servers go through claude_desktop_config.json; remote servers use Customize > Connectors. Both work in Claude Desktop.
 

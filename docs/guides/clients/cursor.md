@@ -6,8 +6,8 @@ Documentation: [cursor.com/docs/mcp](https://cursor.com/docs/mcp)
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 ## Prerequisites
 

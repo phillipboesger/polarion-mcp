@@ -6,7 +6,7 @@ Documentation: [support.claude.com/en/articles/11175166-get-started-with-custom-
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 On Team / Enterprise, an owner adds the connector under Organization settings > Connectors > Add > Custom > Web; members then choose Connect.
 

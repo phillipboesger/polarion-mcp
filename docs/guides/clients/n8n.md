@@ -6,7 +6,7 @@ Documentation: [docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httpr
 
 Verification status:
 
-- Server: verified by developer
+- Server: tested by us
 
 Use the MCP Client node in a workflow.
 
@@ -19,7 +19,7 @@ Use the MCP Client node in a workflow.
 - [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
 - Server address and Polarion PAT
 
-Server example (Team server for self-hosted chat UIs):
+Server example (Server for self-hosted chat UIs):
 
 ```bash
 docker network create chat
@@ -29,7 +29,7 @@ docker run -d --name polarion-mcp --network chat \
   ghcr.io/phillipboesger/polarion-mcp:1.12.1
 ```
 
-Put Open WebUI on the same Docker network and use http://polarion-mcp:3000/mcp as the URL. localhost inside the Open WebUI container is the container itself, not your host. Each user sends their own PAT; for a shared instance use a service account PAT and restrict who can use the tool.
+Put your client on the same Docker network and use http://polarion-mcp:3000/mcp as the URL. localhost inside a client container is that container itself, not your host. Each user sends their own PAT; for a shared instance use a service account PAT and restrict who can use the tool.
 
 ## Steps
 
@@ -67,7 +67,7 @@ Expect success true and your Polarion user.
 
 ### Server
 
-Ask your assistant: `Execute the MCP Client node.`
+Do: `Execute the MCP Client node.`
 
 Expected: The output item contains your Polarion user in data.attributes.name.
 

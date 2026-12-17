@@ -6,8 +6,8 @@ Documentation: [antigravity.google/docs/mcp](https://antigravity.google/docs/mcp
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 Antigravity CLI, IDE and App read the same mcp_config.json schema. Gemini CLI users can import their servers once; Gemini CLI itself keeps working for Code Assist and API-key users.
 

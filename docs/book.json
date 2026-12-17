@@ -76,6 +76,10 @@
           "title": "Deployment"
         },
         {
+          "file": "docs/operations.md",
+          "title": "Upgrade, uninstall and operate"
+        },
+        {
           "file": "docs/polarion-versioning.md",
           "title": "Polarion versions"
         },

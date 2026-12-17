@@ -6,7 +6,7 @@ Documentation: [platform.claude.com/docs/en/agents-and-tools/mcp-connector](http
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 - **Local is not supported:** Only public HTTP servers work; local stdio cannot connect.
 

@@ -6,8 +6,8 @@ Documentation: [docs.windsurf.com/windsurf/cascade/mcp](https://docs.windsurf.co
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 The vendor now documents this as legacy Cascade in Devin Desktop. Its 100-tool budget requires selecting a subset of Polarion tools. This config does not apply to the Devin Local agent.
 

@@ -6,7 +6,7 @@ Documentation: [docs.mistral.ai/le-chat/knowledge-integrations/connectors/mcp-co
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 Operated by Mistral AI in France. Le Chat registers itself (DCR) and may send an empty client secret.
 

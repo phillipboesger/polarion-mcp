@@ -4,7 +4,7 @@ Host the server yourself in a container. Default: **Server**.
 
 Verification status:
 
-- Server: verified by developer
+- Server: tested by us
 
 - **Local is not supported:** This entry deploys a server. Pick your AI client for npx.
 

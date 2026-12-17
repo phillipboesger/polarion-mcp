@@ -6,7 +6,7 @@ Documentation: [learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/pl
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 Sideloading for development needs the Upload custom apps setting; publishing to the whole organisation depends on the method and may need an admin. Preview alternative: Work IQ Dev Tools (wiqd CLI, Node.js 24+) or the agentConnectors section of the app manifest.
 

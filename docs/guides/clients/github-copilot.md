@@ -6,8 +6,8 @@ Documentation: [code.visualstudio.com/docs/agents/reference/mcp-configuration](h
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 MCP works in VS Code, Visual Studio, JetBrains IDEs, Xcode and Eclipse. On Copilot Business and Enterprise an organization policy ("MCP servers in Copilot") is off by default and an admin must enable it; Copilot Free, Pro, Pro+ and Max are not governed by it. JetBrains AI Assistant is a separate client.
 

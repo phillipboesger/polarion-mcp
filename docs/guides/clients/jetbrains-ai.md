@@ -6,7 +6,7 @@ Documentation: [jetbrains.com/help/ai-assistant/mcp.html](https://www.jetbrains.
 
 Verification status:
 
-- Local: verified by documentation only
+- Local: based on vendor docs, not tested by us
 
 The vendor documents Streamable HTTP but no authentication configuration matching this server. This guide therefore offers npx or Docker stdio; remote URL is disabled rather than inventing a PAT header field.
 

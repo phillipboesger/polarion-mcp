@@ -6,8 +6,8 @@ Documentation: [learn.chatgpt.com/docs/extend/mcp](https://learn.chatgpt.com/doc
 
 Verification status:
 
-- Local: verified by developer
-- Server: verified by developer
+- Local: tested by us
+- Server: tested by us
 
 ## Prerequisites
 

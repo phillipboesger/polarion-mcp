@@ -6,8 +6,8 @@ Documentation: [code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp
 
 Verification status:
 
-- Local: verified by developer
-- Server: verified by developer
+- Local: tested by us
+- Server: tested by us
 
 ## Prerequisites
 

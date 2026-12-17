@@ -153,7 +153,7 @@
         html('div', { class: 'envs' }, envButton('local'), envButton('server')),
         ...(why.length ? [text('p', { class: 'why' }, why.join(' '))] : []),
         text('p', { class: 'lab' }, 'Requirements'), chips, flow,
-        ...(modes[state.env].supported ? [text('p', { class: 'ver' }, modes[state.env].verifiedByDeveloper ? 'Verified by developer' : 'Verified by documentation')] : []), guide);
+        ...(modes[state.env].supported ? [text('p', { class: 'ver' }, modes[state.env].verifiedByDeveloper ? 'Tested by us' : 'Based on vendor docs, not tested by us')] : []), guide);
       target.querySelector('.x').addEventListener('click', closeClient);
       target.querySelectorAll('.env').forEach(button => button.addEventListener('click', () => {
         if (button.getAttribute('aria-disabled') === 'true') return;

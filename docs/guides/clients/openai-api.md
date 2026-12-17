@@ -6,7 +6,7 @@ Documentation: [developers.openai.com/api/docs/guides/tools-connectors-mcp](http
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 - **Local is not supported:** OpenAI's cloud cannot start npx. Use a public HTTPS server. OpenAI documents tunnel_id (Secure MCP Tunnel) for private servers, which needs its own tunnel runtime and is not covered here.
 

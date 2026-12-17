@@ -6,7 +6,7 @@ Documentation: [docs.cloud.google.com/gemini/enterprise/docs/connectors/custom-m
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 An administrator may need to override the organization policy that blocks custom MCP data stores. Tools are disabled until you enable them.
 

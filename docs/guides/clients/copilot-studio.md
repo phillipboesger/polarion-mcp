@@ -6,7 +6,7 @@ Documentation: [learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-exist
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 Generative orchestration must be on (it is the default for new agents); MCP tools cannot be called from topics. Only the Streamable transport is supported (SSE is not). Microsoft caps the tools per agent (the limit is 128) and 25 to 30 give the best results, but the default Code Mode lists only two tools (`search`, `execute`), which stays far below that limit. Alternative: Add a tool > New tool > Custom connector with an OpenAPI file (Power Apps).
 

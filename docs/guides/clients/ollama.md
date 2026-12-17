@@ -6,7 +6,7 @@ Documentation: [docs.openwebui.com/features/extensibility/mcp](https://docs.open
 
 Verification status:
 
-- Server: verified by developer
+- Server: tested by us
 
 Ollama runs the model; Open WebUI or LibreChat is the MCP client that talks to this server. The model must support tool calling.
 
@@ -21,7 +21,7 @@ Ollama runs the model; Open WebUI or LibreChat is the MCP client that talks to t
 - WEBUI_SECRET_KEY set on Open WebUI
 - A model with tool calling support
 
-Server example (Team server for self-hosted chat UIs):
+Server example (Server for self-hosted chat UIs):
 
 ```bash
 docker network create chat
@@ -31,7 +31,7 @@ docker run -d --name polarion-mcp --network chat \
   ghcr.io/phillipboesger/polarion-mcp:1.12.1
 ```
 
-Put Open WebUI on the same Docker network and use http://polarion-mcp:3000/mcp as the URL. localhost inside the Open WebUI container is the container itself, not your host. Each user sends their own PAT; for a shared instance use a service account PAT and restrict who can use the tool.
+Put your client on the same Docker network and use http://polarion-mcp:3000/mcp as the URL. localhost inside a client container is that container itself, not your host. Each user sends their own PAT; for a shared instance use a service account PAT and restrict who can use the tool.
 
 ## Steps
 

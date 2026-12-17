@@ -6,8 +6,8 @@ Documentation: [modelcontextprotocol.io/specification/2025-11-25/basic/transport
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: tested by us
+- Server: based on vendor docs, not tested by us
 
 Your AI provider does not need a dedicated integration. Use any MCP-capable client. If it accepts OpenAPI instead, choose REST / OpenAPI below.
 
@@ -120,6 +120,10 @@ Expected: The assistant runs execute (or getCurrentUser in full mode) and shows 
 Checked against the vendor documentation on 2026-10-24.
 
 - [modelcontextprotocol.io/specification/2025-11-25/basic/transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+
+Verified end to end:
+
+- Local: verified on 2026-12-17 with MCP Inspector CLI 2.19.0, polarion-mcp 1.12.1, Polarion 2606 (npx -y polarion-mcp@1.12.1 over stdio; tools/list returned search and execute; execute getCurrentUser returned the user).
 
 Back to the [client index](../../clients.md).
 

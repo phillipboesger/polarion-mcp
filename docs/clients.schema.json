@@ -639,7 +639,6 @@
             "verify": {
               "type": "object",
               "required": [
-                "prompt",
                 "expect"
               ],
               "additionalProperties": false,
@@ -651,8 +650,24 @@
                 "expect": {
                   "type": "string",
                   "minLength": 1
+                },
+                "action": {
+                  "type": "string",
+                  "minLength": 1
                 }
-              }
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "prompt"
+                  ]
+                },
+                {
+                  "required": [
+                    "action"
+                  ]
+                }
+              ]
             },
             "fails": {
               "type": "array",

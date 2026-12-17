@@ -4,7 +4,7 @@ REST/OpenAPI endpoint for clients without MCP. Default: **Server**.
 
 Verification status:
 
-- Server: verified by developer
+- Server: tested by us
 
 - **Local is not supported:** npx starts MCP stdio. This needs the separate REST wrapper.
 
@@ -52,7 +52,7 @@ REST uses the deployment PAT, shared by all calls through this wrapper.
 
 ### Server
 
-Ask your assistant: `curl -X POST https://YOUR-SERVER/api/tools/getCurrentUser -H "Authorization: Bearer YOUR_WRAPPER_API_KEY" -H "Content-Type: application/json" -d '{}'`
+Do: `curl -X POST https://YOUR-SERVER/api/tools/getCurrentUser -H "Authorization: Bearer YOUR_WRAPPER_API_KEY" -H "Content-Type: application/json" -d '{}'`
 
 Expected: JSON with your Polarion user. Without the key, /api/tools answers 401.
 
