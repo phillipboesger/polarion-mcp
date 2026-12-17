@@ -67,6 +67,8 @@ You need Node.js 22+, your Polarion REST URL (it ends in `/polarion/rest/v1`) an
 
 **Claude Code**
 
+Marketplace: `/plugin install polarion-mcp --marketplace phillipboesger/polarion-mcp`
+
 ```bash
 claude mcp add --env API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 --env BEARER_TOKEN=YOUR_PAT --transport stdio polarion -- npx -y polarion-mcp
 ```

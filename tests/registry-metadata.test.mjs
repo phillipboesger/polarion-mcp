@@ -35,7 +35,7 @@ test('package version comparison rejects mismatches', () => {
 
 test('version sync preserves current files and rejects a missing manifest version', () => {
   const temp = mkdtempSync(resolve(tmpdir(), 'registry-metadata-'));
-  const files = ['package.json', 'server.json', 'mcpb/manifest.json', 'python/polarion_alm_mcp/__init__.py', 'python/README.md'];
+  const files = ['package.json', 'server.json', 'mcpb/manifest.json', 'python/polarion_alm_mcp/__init__.py', 'python/README.md', 'plugin/.claude-plugin/plugin.json', 'plugin/plugin.json', 'plugin/mcp.json', 'plugin/.cursor-plugin/plugin.json', 'plugin/cursor-mcp.json', '.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json', 'gemini-extension.json'];
   try {
     for (const file of files) {
       mkdirSync(dirname(resolve(temp, file)), { recursive: true });

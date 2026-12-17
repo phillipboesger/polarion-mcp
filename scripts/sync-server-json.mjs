@@ -27,3 +27,16 @@ const launcher = 'python/polarion_alm_mcp/__init__.py';
 writeFileSync(launcher, readFileSync(launcher, 'utf8').replace(/__version__ = "[^"]+"/, `__version__ = "${version}"`));
 const pythonReadme = 'python/README.md';
 writeFileSync(pythonReadme, readFileSync(pythonReadme, 'utf8').replace(/polarion-alm-mcp==[0-9.]+/g, `polarion-alm-mcp==${version}`));
+
+for (const path of [
+  'plugin/.claude-plugin/plugin.json', 'plugin/plugin.json', 'plugin/mcp.json',
+  'plugin/.cursor-plugin/plugin.json', 'plugin/cursor-mcp.json',
+  '.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json', 'gemini-extension.json',
+]) {
+  const data = JSON.parse(readFileSync(path, 'utf8'));
+  if ('version' in data) data.version = version;
+  for (const server of Object.values(data.mcpServers ?? {})) {
+    if (server.args) server.args = server.args.map(arg => /^polarion-mcp@/.test(arg) ? `polarion-mcp@${version}` : arg);
+  }
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+}

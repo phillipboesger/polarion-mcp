@@ -1,0 +1,27 @@
+{
+  "name": "polarion-mcp",
+  "version": "1.12.0",
+  "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
+  "mcpServers": {
+    "polarion": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "polarion-mcp@1.12.0"
+      ]
+    }
+  },
+  "settings": [
+    {
+      "name": "Polarion REST URL",
+      "description": "Polarion REST v1 base URL",
+      "envVar": "API_BASE_URL"
+    },
+    {
+      "name": "Bearer token",
+      "description": "Polarion personal access token",
+      "envVar": "BEARER_TOKEN",
+      "sensitive": true
+    }
+  ]
+}

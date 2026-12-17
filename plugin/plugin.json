@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "polarion-mcp",
+  "version": "1.12.0",
+  "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
+  "author": "Phillip Bösger",
+  "repository": "https://github.com/phillipboesger/polarion-mcp",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "polarion",
+    "alm",
+    "rest-api",
+    "openapi",
+    "claude",
+    "custom-gpt",
+    "ai-tools"
+  ]
+}
