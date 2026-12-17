@@ -93,6 +93,10 @@ function renderChapter(ctx, chapter) {
       }
     },
     renderer: {
+      code(token) {
+        if (token.lang?.trim() === 'mermaid') return `<pre class="mermaid">${escapeHtml(token.text)}</pre>\n`;
+        return false;
+      },
       // The chapter title comes from book.json, so Markdown headings move down one level.
       // The document's own top heading would repeat that title: keep only its anchor.
       heading(token) {
@@ -167,15 +171,10 @@ export function renderBookHtml(rootDir, book) {
     const done = rendered.get(chapter.file);
     return `<section class="chapter" id="${done.id}"><h1>${escapeHtml(done.title)}</h1>\n${done.html}</section>\n`;
   };
-  const tocChapter = chapter => {
-    const done = rendered.get(chapter.file);
-    const sub = done.headings.map(h => `<li><a href="#${h.id}">${escapeHtml(h.text)}</a></li>`).join('');
-    return `<li><a href="#${done.id}">${escapeHtml(done.title)}</a>${sub ? `<ul>${sub}</ul>` : ''}</li>`;
-  };
   const toc = [
-    ...book.front.map(tocChapter),
-    ...book.parts.map(part => `<li><a href="#part-${part.id}">${escapeHtml(part.title)}</a><ol>${part.chapters.map(tocChapter).join('')}</ol></li>`),
-    `<li><a href="#part-appendix">${escapeHtml(book.appendix.title)}</a><ol>${book.appendix.chapters.map(tocChapter).join('')}</ol></li>`,
+    ...book.front.map(chapter => `<li><a href="#${chapter.id}">${escapeHtml(chapter.title)}</a></li>`),
+    ...book.parts.map(part => `<li><a href="#part-${part.id}">${escapeHtml(part.title)}</a></li>`),
+    `<li><a href="#part-appendix">${escapeHtml(book.appendix.title)}</a></li>`,
   ].join('');
   const body = [
     `<section class="title-page"><h1>${escapeHtml(book.title)}</h1><p>Setup, use, administration and contributor reference for polarion-mcp.</p></section>\n`,
@@ -206,6 +205,13 @@ async function printPdf(htmlPath, pdfPath) {
   try {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(htmlPath).href, { waitUntil: 'load' });
+    if (await page.locator('pre.mermaid').count()) {
+      await page.addScriptTag({ path: path.join(root, 'node_modules/mermaid/dist/mermaid.min.js') });
+      await page.evaluate(async () => {
+        window.mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
+        await window.mermaid.run();
+      });
+    }
     await page.pdf({
       path: pdfPath,
       format: 'A4',

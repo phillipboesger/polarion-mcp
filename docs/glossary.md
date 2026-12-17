@@ -34,5 +34,5 @@
 - **YOUR-POLARION**: Your Polarion host and optional port, without `https://` or a path.
 
 <!-- book-nav:start -->
-Previous: [Introduction](introduction.md) | Next: [Prerequisites: Polarion access, Node.js or Docker](guides/prerequisites.md)
+Previous: [Contributing](../.github/CONTRIBUTING.md) | Next: [Privacy policy](privacy.md)
 <!-- book-nav:end -->

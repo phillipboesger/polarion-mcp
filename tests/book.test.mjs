@@ -127,3 +127,14 @@ test('book navigation text is omitted from rendered HTML', () => {
   const { html } = renderBookHtml(repo, loadBook(repo));
   assert.doesNotMatch(html, /Previous:|Next:|book-nav:/);
 });
+
+test('Mermaid blocks render as escaped diagram sources', () => {
+  const root = tempRoot();
+  try {
+    fs.writeFileSync(path.join(root, 'guide.md'), '# Guide\n\n```mermaid\nflowchart LR\n A["a < b & c"] --> B\n```\n');
+    fs.writeFileSync(path.join(root, 'book.json'), JSON.stringify({ title: 'Test', front: [{ file: 'guide.md' }], parts: [], appendix: { chapters: [] } }));
+    const { html } = renderBookHtml(root, loadBook(root, 'book.json'));
+    assert.match(html, /<pre class="mermaid">flowchart LR\n A\[&quot;a &lt; b &amp; c&quot;\] --&gt; B<\/pre>/);
+    assert.doesNotMatch(html, /<code class="language-mermaid">/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

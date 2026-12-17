@@ -1,43 +1,30 @@
-# Introduction
+# Overview
 
-Polarion MCP Server connects an AI assistant to Polarion.
-It lets the assistant read and write Polarion through Polarion's REST API.
+Polarion MCP connects an AI client to Polarion through the Model Context Protocol (MCP). The server calls the Polarion REST API using your personal access token. Each call has your own Polarion permissions.
 
-The server acts with the permissions of the Polarion user who connects.
-Polarion still controls what that user can access and change.
+```mermaid
+flowchart LR
+    A[AI clients] --> B[polarion-mcp<br/>local stdio or HTTPS server]
+    B --> C[Polarion REST API]
+    N[Each call uses your token and permissions] --- B
+```
 
-## Is it for you?
+Figure 1: How a client reaches Polarion.
 
-- You work with Polarion projects, Work Items or Documents.
-- You want to ask an AI assistant to find or update Polarion data.
-- You have access to Polarion and can create a personal access token.
-- You want to use an AI client that supports MCP.
+The AI can read, query and write work items, documents and test runs. In [Code Mode](code-mode.md), it uses `search` to find operations and `execute` to run them.
 
-## Which setup?
+The server cannot grant permissions your token does not have. Available operations depend on your Polarion version and configuration. AI output can be wrong, so review changes and use previews where available. See [safe writing](safe-writing.md) and [Polarion versions](polarion-versioning.md).
 
-In the local setup, your AI app runs on your computer and starts the server.
-This suits desktop apps, IDEs and command-line clients.
+## Three choices
 
-In the server setup, the server runs in Docker and clients connect to its URL.
-This suits web apps such as claude.ai, ChatGPT and Le Chat, or a team sharing one server.
+1. **Where does your AI run?** Choose a local setup, an existing server, or a server you host. See [Choose your path](choose-your-path.md).
+2. **What may the AI do?** Pick the `standard`, `safe` or `readonly` profile. See [configuration](configuration.md).
+3. **Which skills help?** The nine bundled skills in [plugin/skills](../plugin/skills/) give the AI task-specific instructions. See the list in [Choose your path](choose-your-path.md#skills).
 
-| Your situation | Setup | Chapter |
-|---|---|---|
-| Desktop app, IDE or CLI starts the server | Local setup | [Local setup](guides/local-npm.md) |
-| Web app or shared team server | Server setup | [Server setup](guides/server-docker.md) |
+## Documentation map
 
-Start with [prerequisites](guides/prerequisites.md), then use the [client guide](clients.md) for your app.
-
-## How this guide is organized
-
-- Part I: Getting started covers prerequisites, setup and clients.
-- Part II: Using it explains the available features.
-- Part III: Administration covers configuration, security and deployment.
-- Part IV: Troubleshooting helps diagnose problems.
-- Part V: For contributors explains the repository and development.
-
-The [glossary](glossary.md) explains terms used throughout this guide.
+Start with [prerequisites](guides/prerequisites.md), then [connect your client](clients.md). Learn about [usage](usage.md) and [Code Mode](code-mode.md). For controls, see [safe writing](safe-writing.md) and [configuration](configuration.md). If something fails, see [troubleshooting](troubleshooting.md).
 
 <!-- book-nav:start -->
-Next: [Glossary](glossary.md)
+Next: [Choose your path](choose-your-path.md)
 <!-- book-nav:end -->

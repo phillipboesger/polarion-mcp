@@ -3,11 +3,11 @@
   "front": [
     {
       "file": "docs/introduction.md",
-      "title": "Introduction"
+      "title": "Overview"
     },
     {
-      "file": "docs/glossary.md",
-      "title": "Glossary"
+      "file": "docs/choose-your-path.md",
+      "title": "Choose your path"
     }
   ],
   "parts": [
@@ -137,6 +137,10 @@
   "appendix": {
     "title": "Appendix",
     "chapters": [
+      {
+        "file": "docs/glossary.md",
+        "title": "Glossary"
+      },
       {
         "file": "docs/privacy.md",
         "title": "Privacy"

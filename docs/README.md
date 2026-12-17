@@ -15,8 +15,8 @@ The [landing page](https://polarion-mcp.boesger.com/#clients) lists every client
 <!-- book-index:start -->
 ### Front matter
 
-- [Introduction](introduction.md)
-- [Glossary](glossary.md)
+- [Overview](introduction.md)
+- [Choose your path](choose-your-path.md)
 
 ### Part I: Getting started
 
@@ -58,6 +58,7 @@ The [landing page](https://polarion-mcp.boesger.com/#clients) lists every client
 
 ### Appendix
 
+- [Glossary](glossary.md)
 - [Privacy policy](privacy.md)
 - [Publishing and discovery](publishing.md)
 - [Tool catalogue](tool-catalogue.md)
