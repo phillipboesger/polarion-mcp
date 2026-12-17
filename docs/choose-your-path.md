@@ -26,15 +26,7 @@ Use this for cloud apps, shared team access or automation. You need a host with 
 
 ## Pick a profile
 
-Set `MCP_PROFILE` to choose defaults. Explicit settings override the profile. Polarion permissions still apply. See [configuration](configuration.md) and [safe writing](safe-writing.md).
-
-| Profile | What it allows | When to pick it |
-| --- | --- | --- |
-| `standard` | Reads and writes, without server confirmation by default. | You want the default behavior. |
-| `safe` | Reads and writes; enables `MCP_CONFIRM_DESTRUCTIVE` and `MCP_MARK_UNTRUSTED`. | You want confirmation for classified destructive calls and labels on user-written text. |
-| `readonly` | Blocks writes and enables the safe switches. | The AI only needs to read. |
-
-Confirmation does not cover every write. Client support and explicit settings affect its behavior. See [safe writing](safe-writing.md).
+`MCP_PROFILE` decides how much the AI may change: `standard` reads and writes, `safe` asks before deletes, `readonly` never writes. Polarion permissions always apply on top. See [Control what the AI can change](safe-writing.md#pick-a-profile).
 
 ## Skills
 
