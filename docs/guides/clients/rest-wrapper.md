@@ -4,7 +4,7 @@ REST/OpenAPI endpoint for clients without MCP. Default: **Server**.
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: verified by developer
 
 - **Local is not supported:** npx starts MCP stdio. This needs the separate REST wrapper.
 
@@ -72,8 +72,12 @@ Checked against the vendor documentation on 2026-10-24.
 - [Server implementation](https://github.com/phillipboesger/polarion-mcp/blob/main/src/http-server.ts)
 - [Server implementation](https://github.com/phillipboesger/polarion-mcp/blob/main/src/rest-api.ts)
 
+Verified end to end:
+
+- Server: verified on 2026-12-17 with curl 8, polarion-mcp 1.12.1, Polarion 2606 (health, /openapi.json, /openapi-gpt.json (30 actions, no getCurrentUser), POST /api/tools/getCurrentUser with HTTP_API_KEY returned the user, wrong key 401).
+
 Back to the [client index](../../clients.md).
 
 <!-- book-nav:start -->
-Previous: [Connect Other MCP client (connects by URL)](generic-http.md) | Next: [Connect n8n REST workflow](n8n.md)
+Previous: [Connect Other MCP client (connects by URL)](generic-http.md) | Next: [Connect n8n workflow](n8n.md)
 <!-- book-nav:end -->

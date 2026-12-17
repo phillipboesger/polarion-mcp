@@ -65,9 +65,9 @@ Sideloading for development needs the Upload custom apps setting; publishing to 
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The agent calls getCurrentUser and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -108,5 +108,5 @@ Not confirmed in the vendor documentation:
 Back to the [client index](../../clients.md).
 
 <!-- book-nav:start -->
-Previous: [Connect n8n REST workflow](n8n.md) | Next: [Connect Mistral Le Chat](mistral-le-chat.md)
+Previous: [Connect n8n workflow](n8n.md) | Next: [Connect Mistral Le Chat](mistral-le-chat.md)
 <!-- book-nav:end -->

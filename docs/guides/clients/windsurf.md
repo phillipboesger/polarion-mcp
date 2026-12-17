@@ -148,15 +148,15 @@ A 401 is reported directly with no SSE fallback. Devin Desktop supports stdio, S
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403 means this account lacks global REST read access; see Troubleshooting.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403 means this account lacks global REST read access; see Troubleshooting.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 

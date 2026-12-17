@@ -83,15 +83,15 @@ The PAT is read from POLARION_PAT at runtime. Keep it in a private environment. 
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Codex asks to call getCurrentUser; approve it. It shows your Polarion user, and /mcp shows polarion enabled.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Codex asks to call getCurrentUser; approve it. It shows your Polarion user, and /mcp shows polarion enabled.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 

@@ -58,9 +58,9 @@ Use DCR unless the administrator explicitly enabled CIMD. Access depends on work
 
 ### Server
 
-Ask your assistant: `@Polarion Which Polarion user am I? Use the Polarion tool getCurrentUser.`
+Ask your assistant: `@Polarion Which Polarion user am I? Use the Polarion tools.`
 
-Expected: ChatGPT calls a Polarion tool and shows your Polarion user. Expand the tool call details to see the full JSON input and output.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 

@@ -60,9 +60,9 @@ Only Streamable HTTP is supported (not SSE) and the server needs a certificate f
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Gemini Enterprise calls a Polarion action and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 

@@ -437,8 +437,8 @@
           "Node.js 22+ (node --version works in a terminal)"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Claude calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -476,8 +476,8 @@
           "Public HTTPS server address with OAuth (hostname with a public IPv4 A record, no redirect to another host)"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Claude calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -554,8 +554,8 @@
           "Public HTTPS server address with OAuth (hostname with a public IPv4 A record, no redirect to another host)"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Claude calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -619,8 +619,8 @@
           "Node.js 22+"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Claude shows your Polarion user. /mcp shows polarion as connected."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -668,8 +668,8 @@
           "Server address from your administrator"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Claude shows your Polarion user. /mcp shows polarion as connected."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -763,8 +763,8 @@
           "Public HTTPS MCP server address (must start with https://)"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Response has mcp_tool_use and mcp_tool_result blocks, then your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -833,8 +833,8 @@
           "OAuth set up on the server by your admin"
         ],
         "verify": {
-          "prompt": "@Polarion Which Polarion user am I? Use the Polarion tool getCurrentUser.",
-          "expect": "ChatGPT calls a Polarion tool and shows your Polarion user. Expand the tool call details to see the full JSON input and output."
+          "prompt": "@Polarion Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -964,8 +964,8 @@
           "Public HTTPS Polarion MCP server (Streamable HTTP or HTTP/SSE)"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "mcp_list_tools, mcp_approval_request; after approval, mcp_call and your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1026,8 +1026,8 @@
           "Node.js 22+"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The printed final_output names your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1059,8 +1059,8 @@
           "Python 3.10+"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The printed final_output names your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1117,8 +1117,8 @@
           "Node.js 22+"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Codex asks to call getCurrentUser; approve it. It shows your Polarion user, and /mcp shows polarion enabled."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1154,8 +1154,8 @@
           "Codex (CLI, IDE extension or desktop app)"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Codex asks to call getCurrentUser; approve it. It shows your Polarion user, and /mcp shows polarion enabled."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1246,8 +1246,8 @@
           "Power Platform data policies that allow the connector"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls getCurrentUser and shows your Polarion user. A 403 means this account lacks global REST read access; see Troubleshooting."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1323,8 +1323,8 @@
           "Node.js 22+ (npx must be on the PATH of the IDE)"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1361,8 +1361,8 @@
           "GitHub Copilot with MCP access in VS Code 1.99+, Visual Studio 2022 17.14+ or 2026, a JetBrains IDE, Eclipse 2024-09+ or Xcode (see the IDE list)"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1486,8 +1486,8 @@
           "Node.js 22+"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1522,8 +1522,8 @@
           "The https://.../mcp address from your admin"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1590,8 +1590,8 @@
           "Server on public HTTPS (publicly trusted certificate) with OAuth login enabled"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Gemini Enterprise calls a Polarion action and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1668,8 +1668,8 @@
           "Node.js 22+"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1713,8 +1713,8 @@
           "Cursor"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1782,8 +1782,8 @@
           "Node.js 22 or newer"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls getCurrentUser and shows your Polarion user. A 403 means this account lacks global REST read access; see Troubleshooting."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1837,8 +1837,8 @@
           "The https://.../mcp address from your admin"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls getCurrentUser and shows your Polarion user. A 403 means this account lacks global REST read access; see Troubleshooting."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1919,8 +1919,8 @@
           "Node.js 22 or newer"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls getCurrentUser and shows your Polarion user. A 403 means this account lacks global REST read access; see Troubleshooting."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -1992,8 +1992,8 @@
         "snippet": "https://YOUR-SERVER/mcp\nAuthorization: Bearer YOUR_POLARION_PAT",
         "note": "No new container is needed when your team already hosts the server.",
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The client shows your Polarion user, or at least the tool list."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2047,8 +2047,8 @@
         ],
         "note": "Any MCP-capable client works. For OpenAPI-only integrations, choose REST / OpenAPI.",
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2079,8 +2079,8 @@
         ],
         "note": "Remote MCP uses per-user PATs. The client must be able to reach this URL.",
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The assistant calls a Polarion tool and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2192,11 +2192,22 @@
           "Wrapper address and HTTP_API_KEY"
         ],
         "serverSetup": "rest"
+      },
+      "verified": {
+        "server": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "curl",
+          "clientVersion": "8",
+          "by": "maintainer",
+          "evidence": "health, /openapi.json, /openapi-gpt.json (30 actions, no getCurrentUser), POST /api/tools/getCurrentUser with HTTP_API_KEY returned the user, wrong key 401"
+        }
       }
     },
     {
       "id": "n8n",
-      "name": "n8n REST workflow",
+      "name": "n8n workflow",
       "label": "n8n",
       "icon": "nodes",
       "provider": "custom",
@@ -2207,32 +2218,32 @@
         "https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp/"
       ],
       "checked": "2026-10-30",
-      "note": "Use the HTTP Request node as a workflow step or attach it as a tool to an AI Agent.",
+      "note": "Use the MCP Client node in a workflow.",
       "redirectUris": [],
-      "referenceNote": "This confirmed path uses REST. The MCP Client Tool documentation still describes an SSE Endpoint, so it is not used as evidence for a Streamable HTTP setup here.",
+      "referenceNote": "",
       "defaultMode": "server",
-      "summary": "n8n workflows calling the REST wrapper.",
+      "summary": "n8n workflows calling the MCP server.",
       "local": {
-        "reason": "npx starts MCP stdio. This needs the separate REST wrapper."
+        "reason": "n8n requires a server URL."
       },
       "server": {
-        "setup": "n8n-rest",
+        "setup": "connector",
         "steps": [
-          "Ask your administrator for the wrapper address and HTTP_API_KEY.",
-          "Create a Header Auth credential (a generic credential type): Name Authorization, Value Bearer YOUR_WRAPPER_API_KEY. Bearer auth is a special case of Header Auth.",
-          "Add an HTTP Request node, select Import cURL, paste the snippet and select Import. This overwrites the node configuration and stores all values as strings; switch to Using JSON if you need typed values.",
-          "Replace the address. Under Authentication choose the generic credential type Header Auth, select the credential and remove the imported Authorization header.",
-          "Execute the node. To let an AI Agent call it, attach the node as a tool; Optimize Response can shrink the result sent to the model."
+          "Add an MCP Client node.",
+          "Set Server Transport to HTTP Streamable and MCP Endpoint URL to https://YOUR-SERVER/mcp. Inside one Docker network use http://polarion-mcp:3000/mcp.",
+          "Set Authentication to Bearer Auth and create the credential with your Polarion PAT.",
+          "Set Tool to From list and pick execute. Set Input Mode to Manual and enter code: return await polarion.getCurrentUser({}).",
+          "Click Execute step."
         ],
-        "note": "If the wrapper runs in Docker on the same host as n8n, localhost is the n8n container itself. Use host.docker.internal (on Linux add host.docker.internal:host-gateway via extra_hosts or --add-host), or the service name and internal port inside one Compose stack.",
+        "note": "For an AI Agent use the MCP Client Tool node with the same settings. This path is untested.",
         "verify": {
-          "prompt": "Execute the HTTP Request node.",
-          "expect": "Node output shows the Polarion projects as JSON."
+          "prompt": "Execute the MCP Client node.",
+          "expect": "The output item contains your Polarion user in data.attributes.name."
         },
         "fails": [
           {
             "symptom": "401 Unauthorized.",
-            "fix": "The Bearer value must be HTTP_API_KEY (the wrapper key), not your Polarion PAT."
+            "fix": "For MCP use your Polarion PAT as the Bearer credential. For the REST wrapper use HTTP_API_KEY."
           },
           {
             "symptom": "403 Forbidden - perhaps check your credentials",
@@ -2256,15 +2267,41 @@
           }
         ],
         "needs": [
-          "Wrapper address and HTTP_API_KEY"
+          "Server address and Polarion PAT"
         ],
-        "serverSetup": "rest"
+        "serverSetup": "docker-self-hosted",
+        "alternative": {
+          "title": "HTTP Request and REST wrapper",
+          "description": "Use the REST wrapper as an alternative.",
+          "needs": [
+            "Wrapper address and HTTP_API_KEY"
+          ],
+          "steps": [
+            "Ask your administrator for the wrapper address and HTTP_API_KEY.",
+            "Create a Header Auth credential (a generic credential type): Name Authorization, Value Bearer YOUR_WRAPPER_API_KEY. Bearer auth is a special case of Header Auth.",
+            "Add an HTTP Request node, select Import cURL, paste the snippet and select Import. This overwrites the node configuration and stores all values as strings; switch to Using JSON if you need typed values. After Import cURL delete the empty Body Field 1 created from -d '{}'; otherwise the server reports unknown argument(s).",
+            "Replace the address. Under Authentication choose the generic credential type Header Auth, select the credential and remove the imported Authorization header.",
+            "Execute the node. To let an AI Agent call it, attach the node as a tool; Optimize Response can shrink the result sent to the model."
+          ],
+          "language": "bash",
+          "snippet": "curl -X POST https://YOUR-SERVER/api/tools/getCurrentUser -H \"Authorization: Bearer YOUR_WRAPPER_API_KEY\" -H \"Content-Type: application/json\" -d '{}'",
+          "note": "Expect success true and your Polarion user."
+        }
       },
       "unverified": [
-        "The n8n MCP Client Tool page (n8n-nodes-langchain.toolmcp) was read again: it documents an SSE Endpoint parameter, Bearer, generic header, multiple headers and OAuth2 credentials, and Tools to Include (All, Selected, All Except). It does not document a Streamable HTTP transport option, version requirements, environment variables or troubleshooting, so MCP Client Tool is still not used for this server.",
-        "The HTTP Request docs do not describe a timeout or SSL fix for this case; Timeout and Ignore SSL Issues exist as node options but no troubleshooting for them is documented.",
-        "The Header Auth credential page does not give the node steps for selecting a generic credential; the Authentication wording above follows the node page's description of generic credentials."
-      ]
+        "MCP OAuth2 credential option not tested"
+      ],
+      "verified": {
+        "server": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "n8n",
+          "clientVersion": "3.6.6",
+          "by": "maintainer",
+          "evidence": "MCP Client node, HTTP Streamable, Bearer Auth, execute returned the user; HTTP Request node via the REST wrapper also passed after removing the empty body field"
+        }
+      }
     },
     {
       "id": "m365-copilot",
@@ -2328,8 +2365,8 @@
           "Public HTTPS server address with OAuth and dynamic client registration (m365 preset). Microsoft requires protected resource metadata at /.well-known/oauth-protected-resource, authorization server metadata with a registration_endpoint, and a registration that issues a client secret"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The agent calls getCurrentUser and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2403,8 +2440,8 @@
           "Public HTTPS server address with a valid certificate and OAuth"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "Le Chat calls getCurrentUser and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2447,12 +2484,9 @@
       "redirectUris": [],
       "defaultMode": "server",
       "unverified": [
-        "Open WebUI docs describe the Integrations page and Save but do not describe a Verify connection button or a tool list preview for Bearer connections (only Check OAuth Discovery for OAuth). The old 'tool list must appear' check is replaced by enabling the tool in a chat.",
         "Open WebUI's MCP page does not name the native function calling setting; its location (Model Settings > Advanced Params > Function Calling) comes from other Open WebUI doc pages found via search, and the page naming it was not opened.",
         "The Open WebUI Ollama page confirms http://host.docker.internal:11434; OLLAMA_BASE_URL and the OpenRouter base URL were not found on the pages read.",
-        "Ollama's tool-calling page does not list which models support tools; OpenRouter documents the supported_parameters=tools model filter.",
-        "The LibreChat MCP feature page does not say whether MCP tools need an agent; the YAML reference says agents can use servers and chatMenu controls the composer menu. The snippet follows the docs and was not run here.",
-        "Not tested with Ollama or OpenRouter chats."
+        "Ollama's tool-calling page does not list which models support tools; OpenRouter documents the supported_parameters=tools model filter."
       ],
       "summary": "Open WebUI or LibreChat with Ollama, vLLM, OpenRouter or any OpenAI-compatible model.",
       "local": {
@@ -2462,10 +2496,10 @@
         "setup": "open-webui",
         "steps": [
           "Start the server on the same Docker network as Open WebUI (see the server example under Prerequisites). Open WebUI must be v0.6.31 or newer and started with WEBUI_SECRET_KEY set.",
-          "In Open WebUI open Settings > Admin > Integrations. Under External Tool Servers click + Add Connection and set Type to MCP (Streamable HTTP), not OpenAPI. Only administrators can add MCP servers.",
-          "Enter http://polarion-mcp:3000/mcp as Server URL, choose Auth Bearer and paste your Polarion PAT as Key.",
-          "Click Save (restart Open WebUI if it asks you to). Optionally use Access Control to limit the server to users or groups.",
-          "In a chat with a tool-calling model open + > Integrations > Tools and enable the polarion tool."
+          "Open Settings > Integrations > Tools > Connectors > Add Connection > MCP. The Type shows MCP Streamable HTTP. Only administrators can add connections.",
+          "Enter polarion as Name and http://polarion-mcp:3000/mcp as URL. Select Bearer for Auth and enter your Polarion PAT as API Key.",
+          "Click Verify Connection. Check for Connection successful, then click Save.",
+          "In a chat open + > Tools and switch polarion on. The tool appears as polarion_execute. Enable it again for each new chat."
         ],
         "alternative": {
           "title": "LibreChat",
@@ -2479,18 +2513,18 @@
             "Open the MCP Servers section of the chat composer (or select the server in an agent) and enable polarion; the status should read Connected."
           ],
           "language": "yaml",
-          "snippet": "mcpServers:\n  polarion:\n    type: streamable-http\n    url: http://polarion-mcp:3000/mcp\n    headers:\n      Authorization: \"Bearer YOUR_POLARION_PAT\"\n\nmcpSettings:\n  allowedAddresses:\n    - \"polarion-mcp:3000\"",
+          "snippet": "mcpServers:\n  polarion:\n    type: streamable-http\n    url: http://polarion-mcp:3000/mcp\n    requiresOAuth: false\n    headers:\n      Authorization: \"Bearer YOUR_POLARION_PAT\"\n\nmcpSettings:\n  allowedAddresses:\n    - \"polarion-mcp:3000\"",
           "note": "Type streamable-http (alias http) is the recommended transport for multi-user use. Instead of one shared PAT you can let each user enter their own: declare customUserVars with a title and sensitive: true and use '{{VARIABLE}}' in the Authorization header. Servers added through MCP Settings in the UI can only reach remote URLs and drop ${ENV_VAR} placeholders from headers."
         },
-        "note": "Choose the model backend in Open WebUI under Settings > Admin > Connections (for Ollama use Manage Ollama API Connections; with Docker and Ollama on the host the URL is http://host.docker.internal:11434; OpenRouter and vLLM go through an OpenAI-compatible connection). The MCP setup is identical for all of them. Pick a model with tool calling: Ollama tool-capable models, or OpenRouter models filtered with supported_parameters=tools (openrouter.ai/models?supported_parameters=tools). Open WebUI recommends reliable native tool calling; small local models often produce malformed tool calls.",
+        "note": "Choose the model backend in Open WebUI under Settings > Admin > Connections (for Ollama use Manage Ollama API Connections; with Docker and Ollama on the host the URL is http://host.docker.internal:11434; OpenRouter and vLLM go through an OpenAI-compatible connection). The MCP setup is identical for all of them. Pick a model with tool calling: Ollama tool-capable models, or OpenRouter models filtered with supported_parameters=tools (openrouter.ai/models?supported_parameters=tools). Open WebUI recommends reliable native tool calling; small local models often produce malformed tool calls. Open WebUI 0.14 labels; older versions call it External Tool Servers. Small local models often skip tools. If so, ask explicitly: \"Call the execute tool of polarion with code: return await polarion.getCurrentUser({})\".",
         "needs": [
           "Open WebUI v0.6.31+ (or LibreChat) running in Docker",
           "WEBUI_SECRET_KEY set on Open WebUI",
           "A model with tool calling support"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The model calls getCurrentUser and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2520,9 +2554,24 @@
           {
             "symptom": "LibreChat shows Disconnected or blocks the URL",
             "fix": "Add the host and port to mcpSettings.allowedAddresses (for example polarion-mcp:3000), restart LibreChat and reconnect. Error messages say whether the server was unreachable, needed variables or needed sign-in."
+          },
+          {
+            "symptom": "LibreChat log shows OAuth Required: true and 0 tools",
+            "fix": "Add requiresOAuth: false to the server in librechat.yaml and restart LibreChat."
           }
         ],
         "serverSetup": "docker-self-hosted"
+      },
+      "verified": {
+        "server": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "Open WebUI",
+          "clientVersion": "0.14.1",
+          "by": "maintainer",
+          "evidence": "Docker network setup from this guide, MCP connector with Bearer PAT, Verify Connection ok, qwen3:8b via Ollama called polarion_execute and returned the user; LibreChat (dev image 2026-10) also passed with requiresOAuth: false"
+        }
       }
     },
     {
@@ -2544,11 +2593,8 @@
       "redirectUris": [],
       "defaultMode": "server",
       "unverified": [
-        "Open WebUI docs describe the Integrations page and Save but do not describe a Verify connection button or a tool list preview for Bearer connections. Enable the tool in a chat to check it.",
         "Open WebUI's MCP page does not name the native function calling setting; its location (Model Settings > Advanced Params > Function Calling) comes from other Open WebUI doc pages found via search, and the page naming it was not opened.",
-        "Ollama's tool-calling page does not list which models support tools.",
-        "The LibreChat MCP feature page does not say whether MCP tools need an agent. The snippet follows the YAML reference and was not run here.",
-        "Not tested with Ollama."
+        "Ollama's tool-calling page does not list which models support tools."
       ],
       "summary": "Chat with local Ollama models in Open WebUI or LibreChat and let them use Polarion.",
       "local": {
@@ -2557,12 +2603,12 @@
       "server": {
         "setup": "open-webui",
         "steps": [
-          "Connect Open WebUI to Ollama first: Settings > Admin > Connections > Manage Ollama API Connections. With Docker and Ollama on the host the URL is http://host.docker.internal:11434. Pull a model that supports tool calling.",
+          "Connect Ollama under Settings > Admin > Connections. The Ollama entry has Manage and Configure. Starting Open WebUI with OLLAMA_BASE_URL=http://host.docker.internal:11434 creates it automatically. Pull a model that supports tool calling.",
           "Start the server on the same Docker network as Open WebUI (see the server example under Prerequisites). Open WebUI must be v0.6.31 or newer and started with WEBUI_SECRET_KEY set.",
-          "In Open WebUI open Settings > Admin > Integrations. Under External Tool Servers click + Add Connection and set Type to MCP (Streamable HTTP), not OpenAPI. Only administrators can add MCP servers.",
-          "Enter http://polarion-mcp:3000/mcp as Server URL, choose Auth Bearer and paste your Polarion PAT as Key.",
-          "Click Save (restart Open WebUI if it asks you to). Optionally use Access Control to limit the server to users or groups.",
-          "In a chat with a tool-calling model open + > Integrations > Tools and enable the polarion tool."
+          "Open Settings > Integrations > Tools > Connectors > Add Connection > MCP. The Type shows MCP Streamable HTTP. Only administrators can add connections.",
+          "Enter polarion as Name and http://polarion-mcp:3000/mcp as URL. Select Bearer for Auth and enter your Polarion PAT as API Key.",
+          "Click Verify Connection. Check for Connection successful, then click Save.",
+          "In a chat open + > Tools and switch polarion on. The tool appears as polarion_execute. Enable it again for each new chat."
         ],
         "alternative": {
           "title": "LibreChat",
@@ -2576,18 +2622,18 @@
             "Open the MCP Servers section of the chat composer (or select the server in an agent) and enable polarion; the status should read Connected."
           ],
           "language": "yaml",
-          "snippet": "mcpServers:\n  polarion:\n    type: streamable-http\n    url: http://polarion-mcp:3000/mcp\n    headers:\n      Authorization: \"Bearer YOUR_POLARION_PAT\"\n\nmcpSettings:\n  allowedAddresses:\n    - \"polarion-mcp:3000\"",
+          "snippet": "mcpServers:\n  polarion:\n    type: streamable-http\n    url: http://polarion-mcp:3000/mcp\n    requiresOAuth: false\n    headers:\n      Authorization: \"Bearer YOUR_POLARION_PAT\"\n\nmcpSettings:\n  allowedAddresses:\n    - \"polarion-mcp:3000\"",
           "note": "Type streamable-http (alias http) is the recommended transport for multi-user use. Instead of one shared PAT you can let each user enter their own: declare customUserVars with a title and sensitive: true and use '{{VARIABLE}}' in the Authorization header. Servers added through MCP Settings in the UI can only reach remote URLs and drop ${ENV_VAR} placeholders from headers."
         },
-        "note": "Pick a model with tool calling. Open WebUI recommends reliable native tool calling; small models often produce malformed tool calls.",
+        "note": "Pick a model with tool calling. Open WebUI recommends reliable native tool calling; small models often produce malformed tool calls. Open WebUI 0.14 labels; older versions call it External Tool Servers. Small local models often skip tools. If so, ask explicitly: \"Call the execute tool of polarion with code: return await polarion.getCurrentUser({})\".",
         "needs": [
           "Open WebUI v0.6.31+ (or LibreChat) running in Docker",
           "WEBUI_SECRET_KEY set on Open WebUI",
           "A model with tool calling support"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The model calls getCurrentUser and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2617,9 +2663,24 @@
           {
             "symptom": "LibreChat shows Disconnected or blocks the URL",
             "fix": "Add the host and port to mcpSettings.allowedAddresses (for example polarion-mcp:3000), restart LibreChat and reconnect. Error messages say whether the server was unreachable, needed variables or needed sign-in."
+          },
+          {
+            "symptom": "LibreChat log shows OAuth Required: true and 0 tools",
+            "fix": "Add requiresOAuth: false to the server in librechat.yaml and restart LibreChat."
           }
         ],
         "serverSetup": "docker-self-hosted"
+      },
+      "verified": {
+        "server": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "Open WebUI + Ollama",
+          "clientVersion": "0.14.1 / 0.40.23",
+          "by": "maintainer",
+          "evidence": "qwen3:8b called polarion_execute with an explicit prompt and returned the user"
+        }
       }
     },
     {
@@ -2641,10 +2702,8 @@
       "redirectUris": [],
       "defaultMode": "server",
       "unverified": [
-        "Open WebUI docs describe the Integrations page and Save but do not describe a Verify connection button or a tool list preview for Bearer connections (only Check OAuth Discovery for OAuth). The old 'tool list must appear' check is replaced by enabling the tool in a chat.",
         "Open WebUI's MCP page does not name the native function calling setting; its location (Model Settings > Advanced Params > Function Calling) comes from other Open WebUI doc pages found via search, and the page naming it was not opened.",
         "The Open WebUI vLLM page does not cover tool calling; the vLLM flags come from the vLLM tool-calling page (the parser list depends on the model).",
-        "The LibreChat MCP feature page does not say whether MCP tools need an agent; the YAML reference says agents can use servers and chatMenu controls the composer menu. The snippet follows the docs and was not run here.",
         "Not tested with vLLM."
       ],
       "summary": "Chat with models served by vLLM in Open WebUI or LibreChat and let them use Polarion.",
@@ -2656,10 +2715,10 @@
         "steps": [
           "Start vLLM with tool calling enabled: vllm serve <model> --enable-auto-tool-choice --tool-call-parser <parser for your model>. In Open WebUI add it under Settings > Admin > Connections > Manage OpenAI API Connections > Add Connection with http://host.docker.internal:8000/v1 (Open WebUI in Docker) or http://localhost:8000/v1; choose Auth None unless you configured a key.",
           "Start the server on the same Docker network as Open WebUI (see the server example under Prerequisites). Open WebUI must be v0.6.31 or newer and started with WEBUI_SECRET_KEY set.",
-          "In Open WebUI open Settings > Admin > Integrations. Under External Tool Servers click + Add Connection and set Type to MCP (Streamable HTTP), not OpenAPI. Only administrators can add MCP servers.",
-          "Enter http://polarion-mcp:3000/mcp as Server URL, choose Auth Bearer and paste your Polarion PAT as Key.",
-          "Click Save (restart Open WebUI if it asks you to). Optionally use Access Control to limit the server to users or groups.",
-          "In a chat with a tool-calling model open + > Integrations > Tools and enable the polarion tool."
+          "Open Settings > Integrations > Tools > Connectors > Add Connection > MCP. The Type shows MCP Streamable HTTP. Only administrators can add connections.",
+          "Enter polarion as Name and http://polarion-mcp:3000/mcp as URL. Select Bearer for Auth and enter your Polarion PAT as API Key.",
+          "Click Verify Connection. Check for Connection successful, then click Save.",
+          "In a chat open + > Tools and switch polarion on. The tool appears as polarion_execute. Enable it again for each new chat."
         ],
         "alternative": {
           "title": "LibreChat",
@@ -2673,18 +2732,18 @@
             "Open the MCP Servers section of the chat composer (or select the server in an agent) and enable polarion; the status should read Connected."
           ],
           "language": "yaml",
-          "snippet": "mcpServers:\n  polarion:\n    type: streamable-http\n    url: http://polarion-mcp:3000/mcp\n    headers:\n      Authorization: \"Bearer YOUR_POLARION_PAT\"\n\nmcpSettings:\n  allowedAddresses:\n    - \"polarion-mcp:3000\"",
+          "snippet": "mcpServers:\n  polarion:\n    type: streamable-http\n    url: http://polarion-mcp:3000/mcp\n    requiresOAuth: false\n    headers:\n      Authorization: \"Bearer YOUR_POLARION_PAT\"\n\nmcpSettings:\n  allowedAddresses:\n    - \"polarion-mcp:3000\"",
           "note": "Type streamable-http (alias http) is the recommended transport for multi-user use. Instead of one shared PAT you can let each user enter their own: declare customUserVars with a title and sensitive: true and use '{{VARIABLE}}' in the Authorization header. Servers added through MCP Settings in the UI can only reach remote URLs and drop ${ENV_VAR} placeholders from headers."
         },
-        "note": "Pick a model with tool calling. Open WebUI recommends reliable native tool calling; small models often produce malformed tool calls.",
+        "note": "Pick a model with tool calling. Open WebUI recommends reliable native tool calling; small models often produce malformed tool calls. Open WebUI 0.14 labels; older versions call it External Tool Servers. Small local models often skip tools. If so, ask explicitly: \"Call the execute tool of polarion with code: return await polarion.getCurrentUser({})\".",
         "needs": [
           "Open WebUI v0.6.31+ (or LibreChat) running in Docker",
           "WEBUI_SECRET_KEY set on Open WebUI",
           "A model with tool calling support"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The model calls getCurrentUser and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2714,6 +2773,10 @@
           {
             "symptom": "LibreChat shows Disconnected or blocks the URL",
             "fix": "Add the host and port to mcpSettings.allowedAddresses (for example polarion-mcp:3000), restart LibreChat and reconnect. Error messages say whether the server was unreachable, needed variables or needed sign-in."
+          },
+          {
+            "symptom": "LibreChat log shows OAuth Required: true and 0 tools",
+            "fix": "Add requiresOAuth: false to the server in librechat.yaml and restart LibreChat."
           }
         ],
         "serverSetup": "docker-self-hosted"
@@ -2738,9 +2801,7 @@
       "redirectUris": [],
       "defaultMode": "server",
       "unverified": [
-        "Open WebUI docs describe the Integrations page and Save but do not describe a Verify connection button or a tool list preview for Bearer connections (only Check OAuth Discovery for OAuth). The old 'tool list must appear' check is replaced by enabling the tool in a chat.",
         "Open WebUI's MCP page does not name the native function calling setting; its location (Model Settings > Advanced Params > Function Calling) comes from other Open WebUI doc pages found via search, and the page naming it was not opened.",
-        "The LibreChat MCP feature page does not say whether MCP tools need an agent; the YAML reference says agents can use servers and chatMenu controls the composer menu. The snippet follows the docs and was not run here.",
         "Not tested with OpenRouter."
       ],
       "summary": "Chat with OpenRouter models in Open WebUI or LibreChat and let them use Polarion.",
@@ -2752,10 +2813,10 @@
         "steps": [
           "Add OpenRouter in Open WebUI under Settings > Admin > Connections > Manage OpenAI API Connections: URL https://openrouter.ai/api/v1, API key from openrouter.ai/keys. Add only the model IDs you need to the Model IDs allowlist, and choose models that support tools (openrouter.ai/models?supported_parameters=tools).",
           "Start the server on the same Docker network as Open WebUI (see the server example under Prerequisites). Open WebUI must be v0.6.31 or newer and started with WEBUI_SECRET_KEY set.",
-          "In Open WebUI open Settings > Admin > Integrations. Under External Tool Servers click + Add Connection and set Type to MCP (Streamable HTTP), not OpenAPI. Only administrators can add MCP servers.",
-          "Enter http://polarion-mcp:3000/mcp as Server URL, choose Auth Bearer and paste your Polarion PAT as Key.",
-          "Click Save (restart Open WebUI if it asks you to). Optionally use Access Control to limit the server to users or groups.",
-          "In a chat with a tool-calling model open + > Integrations > Tools and enable the polarion tool."
+          "Open Settings > Integrations > Tools > Connectors > Add Connection > MCP. The Type shows MCP Streamable HTTP. Only administrators can add connections.",
+          "Enter polarion as Name and http://polarion-mcp:3000/mcp as URL. Select Bearer for Auth and enter your Polarion PAT as API Key.",
+          "Click Verify Connection. Check for Connection successful, then click Save.",
+          "In a chat open + > Tools and switch polarion on. The tool appears as polarion_execute. Enable it again for each new chat."
         ],
         "alternative": {
           "title": "LibreChat",
@@ -2769,18 +2830,18 @@
             "Open the MCP Servers section of the chat composer (or select the server in an agent) and enable polarion; the status should read Connected."
           ],
           "language": "yaml",
-          "snippet": "mcpServers:\n  polarion:\n    type: streamable-http\n    url: http://polarion-mcp:3000/mcp\n    headers:\n      Authorization: \"Bearer YOUR_POLARION_PAT\"\n\nmcpSettings:\n  allowedAddresses:\n    - \"polarion-mcp:3000\"",
+          "snippet": "mcpServers:\n  polarion:\n    type: streamable-http\n    url: http://polarion-mcp:3000/mcp\n    requiresOAuth: false\n    headers:\n      Authorization: \"Bearer YOUR_POLARION_PAT\"\n\nmcpSettings:\n  allowedAddresses:\n    - \"polarion-mcp:3000\"",
           "note": "Type streamable-http (alias http) is the recommended transport for multi-user use. Instead of one shared PAT you can let each user enter their own: declare customUserVars with a title and sensitive: true and use '{{VARIABLE}}' in the Authorization header. Servers added through MCP Settings in the UI can only reach remote URLs and drop ${ENV_VAR} placeholders from headers."
         },
-        "note": "Pick a model with tool calling. Open WebUI recommends reliable native tool calling; small models often produce malformed tool calls.",
+        "note": "Pick a model with tool calling. Open WebUI recommends reliable native tool calling; small models often produce malformed tool calls. Open WebUI 0.14 labels; older versions call it External Tool Servers. Small local models often skip tools. If so, ask explicitly: \"Call the execute tool of polarion with code: return await polarion.getCurrentUser({})\".",
         "needs": [
           "Open WebUI v0.6.31+ (or LibreChat) running in Docker",
           "WEBUI_SECRET_KEY set on Open WebUI",
           "A model with tool calling support"
         ],
         "verify": {
-          "prompt": "Which Polarion user am I? Use getCurrentUser.",
-          "expect": "The model calls getCurrentUser and shows your Polarion user."
+          "prompt": "Which Polarion user am I? Use the Polarion tools.",
+          "expect": "The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user."
         },
         "fails": [
           {
@@ -2810,6 +2871,10 @@
           {
             "symptom": "LibreChat shows Disconnected or blocks the URL",
             "fix": "Add the host and port to mcpSettings.allowedAddresses (for example polarion-mcp:3000), restart LibreChat and reconnect. Error messages say whether the server was unreachable, needed variables or needed sign-in."
+          },
+          {
+            "symptom": "LibreChat log shows OAuth Required: true and 0 tools",
+            "fix": "Add requiresOAuth: false to the server in librechat.yaml and restart LibreChat."
           }
         ],
         "serverSetup": "docker-self-hosted"

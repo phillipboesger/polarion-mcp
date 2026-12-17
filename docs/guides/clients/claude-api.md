@@ -71,9 +71,9 @@ The MCP connector is in beta and not covered by zero data retention. Only tool c
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Response has mcp_tool_use and mcp_tool_result blocks, then your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 

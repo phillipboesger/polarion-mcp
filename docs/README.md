@@ -80,7 +80,7 @@ The [landing page](https://polarion-mcp.boesger.com/#clients) lists every client
 - [Connect Other MCP client (starts a local program)](guides/clients/generic-stdio.md)
 - [Connect Other MCP client (connects by URL)](guides/clients/generic-http.md)
 - [Connect REST wrapper / OpenAPI](guides/clients/rest-wrapper.md)
-- [Connect n8n REST workflow](guides/clients/n8n.md)
+- [Connect n8n workflow](guides/clients/n8n.md)
 - [Connect Microsoft 365 Copilot / Teams](guides/clients/m365-copilot.md)
 - [Connect Mistral Le Chat](guides/clients/mistral-le-chat.md)
 - [Connect Open WebUI or LibreChat with your own models](guides/clients/self-hosted.md)
