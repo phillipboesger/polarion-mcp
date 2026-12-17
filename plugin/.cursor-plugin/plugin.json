@@ -1,0 +1,24 @@
+{
+  "name": "polarion-mcp",
+  "version": "1.12.0",
+  "license": "MIT",
+  "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
+  "mcpServers": "./cursor-mcp.json",
+  "variables": {
+    "type": "object",
+    "properties": {
+      "API_BASE_URL": {
+        "type": "string",
+        "title": "Polarion REST URL"
+      },
+      "BEARER_TOKEN": {
+        "type": "string",
+        "title": "Bearer token"
+      }
+    },
+    "required": [
+      "API_BASE_URL",
+      "BEARER_TOKEN"
+    ]
+  }
+}

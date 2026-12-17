@@ -1,14 +1,37 @@
 {
   "name": "polarion-mcp",
-  "version": "1.0.0",
-  "description": "Polarion ALM MCP tools and workflow guidance",
+  "version": "1.12.0",
+  "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
+  "author": {
+    "name": "Phillip Bösger"
+  },
+  "repository": "https://github.com/phillipboesger/polarion-mcp",
+  "license": "MIT",
+  "userConfig": {
+    "api_base_url": {
+      "type": "string",
+      "title": "Polarion REST URL",
+      "description": "Polarion REST v1 base URL",
+      "required": true
+    },
+    "bearer_token": {
+      "type": "string",
+      "title": "Bearer token",
+      "description": "Polarion personal access token",
+      "sensitive": true,
+      "required": true
+    }
+  },
   "mcpServers": {
     "polarion": {
       "command": "npx",
-      "args": ["-y", "polarion-mcp"],
+      "args": [
+        "-y",
+        "polarion-mcp@1.12.0"
+      ],
       "env": {
-        "API_BASE_URL": "${API_BASE_URL}",
-        "BEARER_TOKEN": "${BEARER_TOKEN}"
+        "API_BASE_URL": "${user_config.api_base_url}",
+        "BEARER_TOKEN": "${user_config.bearer_token}"
       }
     }
   }

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "polarion": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "polarion-mcp@1.12.0"
+      ],
+      "env": {
+        "API_BASE_URL": "${API_BASE_URL}",
+        "BEARER_TOKEN": "${BEARER_TOKEN}"
+      }
+    }
+  }
+}

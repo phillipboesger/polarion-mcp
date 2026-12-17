@@ -1,0 +1,12 @@
+{
+  "name": "polarion-mcp",
+  "owner": {
+    "name": "Phillip Bösger"
+  },
+  "plugins": [
+    {
+      "name": "polarion-mcp",
+      "source": "plugin"
+    }
+  ]
+}

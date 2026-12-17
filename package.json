@@ -74,7 +74,7 @@
     "generate-tools": "node scripts/generate-tools.mjs .gen/src/index.ts src/tools.ts && node scripts/enrich-tool-metadata.mjs && node scripts/enrich-response-format.mjs && node scripts/enrich-output-schemas.mjs && node scripts/enrich-max-items.mjs",
     "regenerate": "npm run download-spec && npm run fix-sparse-fields && npm run generate-mcp && npm run generate-tools && npm run build && npm test",
     "update": "npm run regenerate",
-    "version": "node scripts/sync-server-json.mjs && git add server.json mcpb/manifest.json python/polarion_alm_mcp/__init__.py python/README.md",
+    "version": "node scripts/sync-server-json.mjs && git add server.json mcpb/manifest.json python/polarion_alm_mcp/__init__.py python/README.md plugin/.claude-plugin/plugin.json plugin/plugin.json plugin/mcp.json plugin/.cursor-plugin/plugin.json plugin/cursor-mcp.json .claude-plugin/marketplace.json .cursor-plugin/marketplace.json gemini-extension.json",
     "test:docs-ui": "playwright test --config tests/docs-ui/playwright.config.mjs"
   },
   "engines": {
