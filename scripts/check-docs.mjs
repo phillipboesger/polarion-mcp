@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { renderCatalogue } from './render-tool-catalogue.mjs';
+import { navBlocks, withNav, indexBlock, stripNav } from './render-book-nav.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -87,7 +89,7 @@ function checker(root) {
       const actual = readme.slice(startAt, endAt + endMarker.length);
       if (actual !== expected) add('clients', 'README.md', lineAt(readme, startAt), 'client marker block differs from docs/clients.json; run npm run docs:clients');
       if (manifest.groups) {
-        for (const [file, content] of renderGuides(manifest)) if (read(root, file) !== content) add('clients', file, 1, 'generated guide is missing or stale; run npm run docs:clients');
+        for (const [file, content] of renderGuides(manifest)) if (stripNav(read(root, file)) !== content) add('clients', file, 1, 'generated guide is missing or stale; run npm run docs:clients');
         if (!readme.includes(`<!-- faq:start -->\n${renderReadmeFaq(manifest)}\n<!-- faq:end -->`)) add('clients', 'README.md', 1, 'FAQ block differs from docs/clients.json; run npm run docs:clients');
         const troubleshooting = read(root, 'docs/troubleshooting.md').replace(/\r\n/g, '\n');
         if (!troubleshooting.includes(`<!-- faq:start -->\n${renderFaqList(manifest)}\n<!-- faq:end -->`)) add('clients', 'docs/troubleshooting.md', 1, 'FAQ block differs from docs/clients.json; run npm run docs:clients');
@@ -384,6 +386,11 @@ function checker(root) {
           seenFiles.add(file);
         }
       }
+      try {
+        if (seenFiles.has('docs/tool-catalogue.md') && stripNav(read(root, 'docs/tool-catalogue.md')) !== renderCatalogue(root)) add('book', 'docs/tool-catalogue.md', 1, 'tool catalogue is stale; run npm run docs:catalogue');
+        for (const [file, block] of navBlocks(root)) if (read(root, file) !== withNav(read(root, file), block)) add('book', file, 1, 'book navigation is missing or stale; run npm run docs:nav');
+        if (!read(root, 'docs/README.md').includes(indexBlock(root))) add('book', 'docs/README.md', 1, 'book index is missing or stale; run npm run docs:nav');
+      } catch (error) { add('book', 'docs/book.json', 1, `cannot render navigation: ${error.message}`); }
       const candidates = [
         ...filesUnder(root, 'docs').filter(f => /^docs\/(?:guides\/)?[^/]+\.md$/.test(f)),
         ...realClientGuides(root, 'docs/guides/clients'),

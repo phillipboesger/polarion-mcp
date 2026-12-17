@@ -140,6 +140,10 @@
       {
         "file": "docs/publishing.md",
         "title": "Publishing"
+      },
+      {
+        "file": "docs/tool-catalogue.md",
+        "title": "Tool catalogue"
       }
     ],
     "clientGuides": "docs/guides/clients"

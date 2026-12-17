@@ -64,6 +64,8 @@
     "check:docs:strict": "node scripts/check-docs.mjs --strict",
     "check:rest-coverage": "node scripts/rest-coverage.mjs --offline --check",
     "docs:clients": "node scripts/render-clients.mjs",
+    "docs:catalogue": "node scripts/render-tool-catalogue.mjs",
+    "docs:nav": "node scripts/render-book-nav.mjs",
     "docs:book": "node scripts/build-book.mjs",
     "docs:site": "node scripts/render-site.mjs",
     "prepack": "node scripts/shrinkwrap.mjs",
