@@ -6,7 +6,7 @@ Documentation: [support.claude.com/en/articles/11175166-get-started-with-custom-
 
 Verification status:
 
-- Server: based on vendor docs, not tested by us
+- Server: tested by us
 
 On Team / Enterprise, an owner adds the connector under Organization settings > Connectors > Add > Custom > Web; members then choose Connect.
 
@@ -41,11 +41,11 @@ Put a TLS reverse proxy at https://YOUR-SERVER in front of 127.0.0.1:3000 and fo
 ### Server
 
 1. Get the server address (https://YOUR-SERVER/mcp) from your administrator.
-2. Open claude.ai and go to Customize > Connectors. On Free choose Add custom connector; on Pro/Max click + Add > Add custom connector. On Team/Enterprise only an Owner can add it (see the note below).
-3. Enter name Polarion and server URL https://YOUR-SERVER/mcp, click Continue. If the dialog is a single screen, leave Advanced settings empty.
-4. Review the detected authentication settings. Set Authentication to Sign in now and OAuth client to Register automatically, leave Request headers empty, then click Add.
-5. Click Connect and enter your Polarion PAT on the server login page.
-6. In a chat, click + > Connectors and switch the Polarion toggle on.
+2. Open claude.ai, go to Settings > Connectors (the page is titled Your plugins) and click Add > Add custom connector. On Free choose Add custom connector. On Team/Enterprise only an Owner can add it (see the note below).
+3. Step 1 of 2: enter the server URL https://YOUR-SERVER/mcp and click Continue.
+4. Step 2 of 2: set Name to Polarion. Leave Sign-in method on OAuth (Detected) and OAuth client on Automatic registration (DCR), leave Extra headers empty, then click Add.
+5. The server's Connect to Polarion page opens: paste your Polarion PAT and click Connect. claude.ai shows Connected to Polarion.
+6. In a chat, click + > Connectors and check that Polarion is switched on. Allow the Search and Execute tool calls when Claude asks.
 
 ```
 https://YOUR-SERVER/mcp
@@ -86,11 +86,15 @@ Checked against the vendor documentation on 2026-10-30.
 - [claude.com/docs/connectors/building/testing.md](https://claude.com/docs/connectors/building/testing.md)
 - [claude.com/docs/connectors/mcp-tunnels/overview](https://claude.com/docs/connectors/mcp-tunnels/overview)
 
+Verified end to end:
+
+- Server: verified on 2026-12-17 with claude.ai web, Sonnet 5, polarion-mcp 1.12.1, Polarion 2606 (Custom connector with OAuth (DCR) against the Docker server behind an HTTPS tunnel; PAT on the server's sign-in page; incognito chat called search and execute and returned the Polarion user).
+
 Not confirmed in the vendor documentation:
 
 - Which plans may use custom connectors changes over time; vendor article lists Free, Pro, Max, Team and Enterprise as of the check date.
-- Vendor describes the custom connector dialog as varying by organization (one screen with Advanced settings, or two steps); the labels for your organization were not checked.
 - Whether the server supports Claude's published identity (Client ID Metadata Document) is not stated by the vendor for this server; the guide uses Register automatically.
+- The connector dialog was checked on a Pro/Max account (two steps); Free and Team/Enterprise labels follow the vendor article.
 
 Back to the [client index](../../clients.md).
 

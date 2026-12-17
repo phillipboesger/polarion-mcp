@@ -14,7 +14,7 @@ Connecting to a team's server URL is the client side of the Server setup: it nee
 | Client | Local | Server | Guide |
 |---|---|---|---|
 | Claude Desktop | Yes (vendor docs) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-desktop.md) |
-| claude.ai | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-web-desktop.md) |
+| claude.ai | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-web-desktop.md) |
 | Claude Code | Yes (tested) | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-code.md) |
 | Claude API | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-api.md) |
 | ChatGPT connector | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/chatgpt-apps.md) |
