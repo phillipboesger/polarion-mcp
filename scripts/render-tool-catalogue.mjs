@@ -15,7 +15,7 @@ export function renderCatalogue(root) {
       const route = properties.get('pathTemplate');
       if (description && method && route && ts.isStringLiteral(method) && ts.isStringLiteral(route)) {
         const group = route.text.split('/').filter(part => part && !part.startsWith('{') && !['all', 'projects'].includes(part))[0] || 'other';
-        const desc = description.text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/)[0].replace(/\|/g, '\\|');
+        const desc = description.text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/)[0].replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
         rows.push({ name: node.elements[0].text, desc, method: method.text === 'get' ? 'Read' : 'Write', group });
       }
     }
@@ -28,7 +28,8 @@ export function renderCatalogue(root) {
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const file = path.join(process.cwd(), 'docs/tool-catalogue.md');
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  let existing = '';
+  try { existing = fs.readFileSync(file, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const nav = existing.match(navPattern)?.[0];
   fs.writeFileSync(file, renderCatalogue(process.cwd()) + (nav ? `\n${nav}\n` : ''));
 }

@@ -19,7 +19,12 @@ const safeDecode = text => { try { return decodeURIComponent(text); } catch { re
 export const slugify = text => text.replace(/`/g, '').toLowerCase().replace(/[^\p{L}\p{N}_\s-]/gu, '').trim().replace(/\s+/g, '-');
 // docs/guides/local-npm.md -> docs-guides-local-npm; .github/CONTRIBUTING.md -> github-contributing.
 export const chapterId = file => file.replace(/\.md$/i, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
-const stripComments = text => text.replace(/<!--[\s\S]*?-->/g, '');
+// Repeat until stable so a comment split around another one cannot leave a partial marker behind.
+const stripComments = text => {
+  let previous;
+  do { previous = text; text = text.replace(/<!--[\s\S]*?-->/g, ''); } while (text !== previous);
+  return text;
+};
 
 // Legacy client ids keep a short "moved" stub (see scripts/render-clients.mjs renderLegacyStub).
 export const isLegacyStub = text => text.length < 400 && /^# .+ has moved\s*$/m.test(text) && /^This guide is now \[Connect [^\]]+\]\([^)]+\.md\)\.\s*$/m.test(text);
