@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.12.2
+
+### Added
+
+- The documentation is now one guide with a red thread, and every release attaches it as a PDF (`polarion-mcp-guide-vX.Y.Z.pdf`). Client guides for claude.ai, ChatGPT, Claude Code, Codex CLI, Open WebUI, LibreChat, n8n, the REST wrapper and MCP Inspector were checked in real runs.
 
 ### Fixed
 

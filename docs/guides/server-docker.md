@@ -32,7 +32,7 @@ YOUR-MCP-HOST {
 ```yaml
 services:
   mcp:
-    image: ghcr.io/phillipboesger/polarion-mcp:1.12.1
+    image: ghcr.io/phillipboesger/polarion-mcp:1.12.2
     restart: unless-stopped
     environment:
       API_BASE_URL: https://YOUR-POLARION/polarion/rest/v1
@@ -98,14 +98,14 @@ Expected: JSON with `"status":"ok"`. This proves the server runs, not that it re
 
 ## Variants
 
-- **Only you, on your own computer:** `docker run -d --name polarion-mcp -p 127.0.0.1:3000:3000 -e API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 -e MCP_ALLOWED_HOSTS=localhost:3000,127.0.0.1:3000 ghcr.io/phillipboesger/polarion-mcp:1.12.1`. No HTTPS needed; the client connects to `http://localhost:3000/mcp` and sends `Authorization: Bearer YOUR_PAT`. Port taken: change the left number, for example `127.0.0.1:3100:3000`.
+- **Only you, on your own computer:** `docker run -d --name polarion-mcp -p 127.0.0.1:3000:3000 -e API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 -e MCP_ALLOWED_HOSTS=localhost:3000,127.0.0.1:3000 ghcr.io/phillipboesger/polarion-mcp:1.12.2`. No HTTPS needed; the client connects to `http://localhost:3000/mcp` and sends `Authorization: Bearer YOUR_PAT`. Port taken: change the left number, for example `127.0.0.1:3100:3000`.
 - **Corporate proxy:** add `HTTPS_PROXY=http://proxy.company.example:3128` and `NO_PROXY=.company.example` (or the `proxy.yaml` overlay). Only `https://` Polarion URLs use the proxy; `407` means wrong proxy credentials.
 - **Apache or nginx instead of Caddy:** see [Deployment](../deployment.md).
 - **Test without a public server:** add `ports: ["127.0.0.1:3100:3000"]` to `mcp`, start `docker compose up -d mcp`, run `cloudflared tunnel --url http://127.0.0.1:3100`, and set `MCP_PUBLIC_URL` and `MCP_ALLOWED_HOSTS` to the printed `trycloudflare.com` address. The URL changes on every restart; not for production. If `~/.cloudflared/config.yml` exists, pass `--config` with an empty file, or requests return 404.
 
 ## Update and stop
 
-Update with `docker compose pull && docker compose up -d`; stop with `docker compose down`. Pin a version by changing the image tag (`1.12.1`). More in [Deployment](../deployment.md), [Security](../security.md) and [Upgrade, uninstall and operate](../operations.md).
+Update with `docker compose pull && docker compose up -d`; stop with `docker compose down`. Pin a version by changing the image tag (`1.12.2`). More in [Deployment](../deployment.md), [Security](../security.md) and [Upgrade, uninstall and operate](../operations.md).
 
 <!-- book-nav:start -->
 Previous: [Recipe B: connect to your team's server](connect-to-server.md) | Next: [Use and skills](../use-and-skills.md)
