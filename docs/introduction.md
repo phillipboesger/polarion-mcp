@@ -16,13 +16,22 @@ The server cannot grant permissions your token does not have. Available operatio
 
 ## Three choices
 
-1. **Where does your AI run?** Choose a local setup, an existing server, or a server you host. See [Choose your path](choose-your-path.md).
-2. **What may the AI do?** Pick the `standard`, `safe` or `readonly` profile. See [configuration](configuration.md).
-3. **Which skills help?** The nine bundled skills in [plugin/skills](../plugin/skills/) give the AI task-specific instructions. See the list in [Choose your path](choose-your-path.md#skills).
+1. **Where does the server run?** On your computer, on your team's server, or on a server you host. See [Choose your path](choose-your-path.md).
+2. **What may the AI change?** Pick the `standard`, `safe` or `readonly` profile. See [Control what the AI can change](safe-writing.md#pick-a-profile).
+3. **Which skills help?** Nine bundled skills teach the AI common Polarion tasks. See [Use and skills](use-and-skills.md).
 
-## Documentation map
+## How this guide is organized
 
-Start with [prerequisites](guides/prerequisites.md), then [connect your client](clients.md). Learn about [usage](usage.md) and [Code Mode](code-mode.md). For controls, see [safe writing](safe-writing.md) and [configuration](configuration.md). If something fails, see [troubleshooting](troubleshooting.md).
+| Part | Read it when |
+|---|---|
+| Set up | You connect your first client: prerequisites, then one recipe. |
+| Use and skills | It works and you want good results. |
+| Safety and profiles | You decide what the AI may change. |
+| Administration | You run a server for a team. |
+| Troubleshooting | Something fails. |
+| Quick reference | You look up a client, a term or the privacy notes. |
+
+Every setting is listed in the [configuration reference](configuration.md) in the repository.
 
 <!-- book-nav:start -->
 Next: [Choose your path](choose-your-path.md)
