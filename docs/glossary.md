@@ -22,7 +22,7 @@
 - **Polarion**: The ALM system your assistant works with.
 - **REST**: The web interface used to read and write Polarion data.
 - **REST URL**: Your Polarion address followed by `/polarion/rest/v1`.
-- **REST wrapper**: An operation that calls a corresponding Polarion REST API endpoint.
+- **REST wrapper**: An optional HTTP service (`build/http-server.js`) that offers the Polarion operations as plain REST endpoints for clients without MCP, such as Custom GPT Actions.
 - **Reverse proxy**: A program that accepts traffic and forwards it to a server.
 - **SSH**: A way to log in to another machine from a terminal.
 - **stdio**: Standard input and output, pipes used by a client to exchange messages with a program it starts.

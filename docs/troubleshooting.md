@@ -3,16 +3,16 @@
 Start with the figure: it tells you which part of the chain fails. Each setup recipe also has its own "If it fails" table: [Recipe A](guides/local-npm.md), [Recipe B](guides/connect-to-server.md), [Recipe C](guides/server-docker.md).
 
 ```mermaid
-flowchart TD
-  S["Does the server start?<br/>Local: the client shows it. Server: /health answers"] -->|no| E1["Server start errors below"]
-  S -->|yes| T["Does the client list the tools?"]
-  T -->|no| E2["Your client guide, If it fails"]
-  T -->|yes| C["Does a simple request work?<br/>'Which Polarion projects can I see?'"]
-  C -->|no| E3["Error messages below:<br/>401, 403, 400, 404, 503"]
-  C -->|yes| E4["Questions and answers,<br/>or Control what the AI can change"]
+flowchart LR
+  S{"Server<br/>starts?"} -->|no| E1["Server start errors"]
+  S -->|yes| T{"Client lists<br/>the tools?"}
+  T -->|no| E2["Your client guide:<br/>If it fails"]
+  T -->|yes| C{"A simple<br/>request works?"}
+  C -->|no| E3["Error messages:<br/>401, 403, 400, 404, 503"]
+  C -->|yes| E4["Questions and answers"]
 ```
 
-Figure 7: Find where it fails, then jump to the matching section.
+Figure 7: Find where it fails, then jump to the matching section. "Server starts" means the client shows the server (local) or `/health` answers (team server); a simple request is "Which Polarion projects can I see?".
 
 ## Server start errors
 
@@ -121,11 +121,11 @@ Polarion or a proxy in front of it refused the request itself, usually because i
 
 ## Probe Polarion from the MCP container
 
-The MCP image includes Node.js but not curl. Run this probe in Bash. It reads the PAT without echoing it, passes it through stdin, and uses the container's configured `API_BASE_URL` and certificate trust. It does not follow redirects and requires an actual metadata resource, so an SSO login page cannot pass the check.
+The MCP image includes Node.js but not curl. Run this probe in Bash, in the folder with `compose.yaml` (with `docker run`, write `docker exec -i polarion-mcp` instead of `docker compose exec -T mcp`). It reads the PAT without echoing it, passes it through stdin, and uses the container's configured `API_BASE_URL` and certificate trust. It does not follow redirects and requires an actual metadata resource, so an SSO login page cannot pass the check.
 
 ```bash
 read -rsp 'Polarion PAT: ' POLARION_PAT; printf '\n'
-printf '%s' "$POLARION_PAT" | docker exec -i polarion-mcp node --input-type=module -e '
+printf '%s' "$POLARION_PAT" | docker compose exec -T mcp node --input-type=module -e '
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
 try {
@@ -151,7 +151,7 @@ unset POLARION_PAT
 (exit "$probe_status")
 ```
 
-The PAT is not printed or placed in command arguments. An authenticated metadata response confirms the PAT on Polarion 2512+; on 2506 a project list from `GET /projects` does. HTTP 401 indicates a bad or expired PAT; 403 indicates denial; 400 may indicate an unacceptable hostname or request; 404 requires checking the REST URL and supported Polarion version. Redirects or HTML require checking SSO/proxy routing. For DNS, timeout, or TLS errors, check container network access and certificate trust. For a company CA, mount its PEM and set `NODE_EXTRA_CA_CERTS=/certs/company-ca.pem`; keep certificate verification enabled. `/health` checks MCP liveness only, not Polarion readiness.
+The PAT is not printed or placed in command arguments. An authenticated metadata response confirms the PAT on Polarion 2512+. Polarion 2506 has no `/metadata`, so the probe reports 404 there; the server itself checks `GET /projects` instead, which needs global REST GET. HTTP 401 indicates a bad or expired PAT; 403 indicates denial; 400 may indicate an unacceptable hostname or request; 404 requires checking the REST URL and supported Polarion version. Redirects or HTML require checking SSO/proxy routing. For DNS, timeout, or TLS errors, check container network access and certificate trust. For a company CA, mount its PEM and set `NODE_EXTRA_CA_CERTS=/certs/company-ca.pem`; keep certificate verification enabled. `/health` checks MCP liveness only, not Polarion readiness.
 
 Contributor build errors: [Common build problems](development.md#common-build-problems).
 

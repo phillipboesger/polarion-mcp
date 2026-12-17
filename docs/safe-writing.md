@@ -4,15 +4,12 @@ Your Polarion token is the hard limit: the AI can never do more than the token's
 
 ```mermaid
 flowchart LR
-  A["AI request"] --> T["Tool list<br/>MCP_TOOLS, read-only"]
-  T --> P["Policy<br/>MCP_POLICY"]
-  P --> C["Confirmation<br/>and dry run"]
-  C --> G["Status guard"]
-  G --> R["Polarion permissions<br/>of your token"]
+  A["AI request"] --> S["Server fences<br/>tool list, policy,<br/>confirmation, status guard"]
+  S --> R["Polarion permissions<br/>of your token"]
   R --> D[("Polarion")]
 ```
 
-Figure 4: Every call passes the server's fences, then Polarion's own permission check.
+Figure 5: Every call passes the server's fences, then Polarion's own permission check.
 
 ## Pick a profile
 

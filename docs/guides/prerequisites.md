@@ -32,10 +32,20 @@ com.siemens.polarion.rest.security.restApiToken.enabled=true
 
 ## Test the URL and the token
 
-Replace `YOUR-POLARION` and `YOUR_PAT`. macOS and Linux (on Windows PowerShell write `curl.exe` instead of `curl`):
+Replace `YOUR-POLARION`. The command asks for the token without showing it or saving it in your shell history. macOS and Linux:
 
 ```bash
-curl -i -H "Authorization: Bearer YOUR_PAT" "https://YOUR-POLARION/polarion/rest/v1/metadata"
+read -rsp 'Polarion PAT: ' PAT; echo
+printf 'Authorization: Bearer %s\n' "$PAT" | curl -i -H @- "https://YOUR-POLARION/polarion/rest/v1/metadata"
+unset PAT
+```
+
+Windows PowerShell 7:
+
+```powershell
+$pat = Read-Host 'Polarion PAT' -MaskInput
+curl.exe -i -H "Authorization: Bearer $pat" "https://YOUR-POLARION/polarion/rest/v1/metadata"
+Remove-Variable pat
 ```
 
 Expected: `HTTP/1.1 200` and JSON that contains `metadata`. This needs Polarion 2512 or newer. On 2506 it returns 404; request `/projects?page[size]=1` instead (needs global REST GET).

@@ -22,7 +22,7 @@ test('cloud instructions distinguish real Polarion URLs from local development n
 
 test('the documented container probe accepts metadata and rejects SSO, redirects and failures', async () => {
   const docs = readFileSync('docs/troubleshooting.md', 'utf8');
-  const code = /docker exec -i polarion-mcp node --input-type=module -e '\r?\n([\s\S]*?)\r?\n'/.exec(docs)?.[1];
+  const code = /docker compose exec -T mcp node --input-type=module -e '\r?\n([\s\S]*?)\r?\n'/.exec(docs)?.[1];
   assert.ok(code, 'the published Node probe must be executable');
   const secret = 'private-probe-test-pat';
   let mode = 'metadata';

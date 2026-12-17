@@ -16,11 +16,13 @@ Your team already runs a polarion-mcp server. You only add its URL to your clien
 
 ```mermaid
 flowchart LR
-    A["Your client"] --> B["Connect to Polarion"]
-    B --> C["Paste your personal access token"]
-    C --> D["Server checks it with Polarion"]
-    D --> E["Client receives an access token"]
+    A["Your client"] --> B["Connect to<br/>Polarion page"]
+    B --> C["Paste your<br/>token"]
+    C --> D["Server checks<br/>it with Polarion"]
+    D --> E["Client gets an<br/>access token"]
 ```
+
+Figure 3: How you sign in to a team server.
 
 Later calls use your own Polarion permissions. See [Security](../security.md).
 

@@ -56,7 +56,16 @@ volumes:
 ```
 
 `MCP_PUBLIC_URL` is the public address (origin only, no path). `MCP_ALLOWED_HOSTS` is the hostname clients use; other Host headers are rejected. `TRUST_PROXY=1` means one proxy (Caddy) sits in front. The `mcp` service publishes no port, so only Caddy reaches it.
-5. **Allow your clients' sign-in callbacks.** OAuth clients (claude.ai, ChatGPT, Microsoft 365 Copilot) need an overlay from [docs/examples/overlays](../examples/overlays/) next to `compose.yaml`. See the table below.
+
+5. **Allow your clients' sign-in callbacks.** OAuth clients (claude.ai, ChatGPT, Microsoft 365 Copilot) need an overlay file next to `compose.yaml`. For claude.ai save this as `claude.yaml`; the others in [docs/examples/overlays](../examples/overlays/) differ only in the preset (table below).
+
+   ```yaml
+   services:
+     mcp:
+       environment:
+         MCP_ALLOWED_REDIRECT_PRESETS: claude
+   ```
+
 6. **Start.** Run `docker compose -f compose.yaml -f claude.yaml up -d` (with your overlay), then `docker compose ps`: `mcp` and `caddy` must be `running`.
 7. **Check** as described below.
 8. **Hand out the URL.** Users connect to `https://YOUR-MCP-HOST/mcp` with [Recipe B](connect-to-server.md).
@@ -69,7 +78,7 @@ volumes:
 | `mistral.yaml` | Mistral Le Chat | `MCP_ALLOWED_REDIRECT_PREFIXES` with the callback from the server log |
 | `proxy.yaml` | Outbound proxy to Polarion | `HTTPS_PROXY`, `NO_PROXY` |
 
-Preset overlays set the same variable, so a later file overrides an earlier one. For two OAuth clients, list both in one value, for example `MCP_ALLOWED_REDIRECT_PRESETS: claude,m365`. Clients that sign in with OAuth register themselves (dynamic client registration) unless CIMD is enabled on the server. Copilot Studio, Gemini and VS Code have no fixed callback: see their [client pages](../clients.md) and [configuration](../configuration.md).
+Preset overlays set the same variable, so a later file overrides an earlier one. For two OAuth clients, use one overlay and list both in one value, for example `MCP_ALLOWED_REDIRECT_PRESETS: claude,chatgpt`. Clients that sign in with OAuth register themselves (dynamic client registration) unless CIMD is enabled on the server. Copilot Studio, Gemini and VS Code have no fixed callback: see their [client pages](../clients.md) and [configuration](../configuration.md).
 
 ## Who connects how
 

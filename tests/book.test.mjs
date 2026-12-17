@@ -138,3 +138,21 @@ test('Mermaid blocks render as escaped diagram sources', () => {
     assert.doesNotMatch(html, /<code class="language-mermaid">/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('start links on the title page point to chapters, and a start entry outside the book fails', () => {
+  const { html } = renderBookHtml(repo, loadBook(repo));
+  const titlePage = html.slice(html.indexOf('class="title-page"'), html.indexOf('id="contents"'));
+  assert.match(titlePage, /Start here/);
+  assert.ok((titlePage.match(/<li><a href="#/g) ?? []).length >= 3, 'at least three start links');
+  const root = tempRoot();
+  try {
+    fs.mkdirSync(path.join(root, 'docs'));
+    fs.writeFileSync(path.join(root, 'docs/a.md'), '# A\n');
+    fs.writeFileSync(path.join(root, 'book.json'), JSON.stringify({
+      title: 'T', start: [{ label: 'Go', file: 'docs/missing.md' }], front: [{ file: 'docs/a.md' }], parts: [], appendix: { title: 'X', chapters: [] },
+    }));
+    assert.throws(() => loadBook(root, 'book.json'), /start entry docs\/missing\.md/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

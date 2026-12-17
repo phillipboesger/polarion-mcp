@@ -71,7 +71,12 @@ export function loadBook(rootDir = root, bookPath = 'docs/book.json') {
     if (seen.has(chapter.file)) throw new Error(`duplicate book entry: ${chapter.file}`);
     seen.add(chapter.file);
   }
-  return { title: raw.title, front, parts, appendix, exclude: raw.exclude ?? [] };
+  // "Start here" links on the title page send each reader straight to their chapter.
+  const start = (raw.start ?? []).map(item => {
+    if (typeof item?.label !== 'string' || !seen.has(item?.file)) throw new Error(`${bookPath}: start entry ${item?.file} must have a label and name a chapter of the book`);
+    return { label: item.label, file: item.file };
+  });
+  return { title: raw.title, front, parts, appendix, start, exclude: raw.exclude ?? [] };
 }
 
 // Renders one Markdown file. Headings get "<chapter id>--<slug>" ids; links are rewritten to the book.
@@ -153,6 +158,8 @@ blockquote { margin: 8pt 0; padding: 4pt 10pt; border-left: 3px solid #b8c8e0; c
 .title-page { height: 230mm; display: flex; flex-direction: column; justify-content: center; }
 .title-page h1 { font-size: 30pt; border: 0; }
 .title-page p { color: #555; }
+.title-page h2 { border: 0; margin-top: 18mm; }
+.title-page ul.start { font-size: 12pt; line-height: 1.8; }
 .part, .chapter, .toc { break-before: page; }
 .part { padding-top: 60mm; }
 .part h1 { font-size: 28pt; border: 0; }
@@ -179,8 +186,11 @@ export function renderBookHtml(rootDir, book) {
     ...book.parts.map(part => `<li><a href="#part-${part.id}">${escapeHtml(part.title)}</a><ol>${part.chapters.map(tocChapter).join('')}</ol></li>`),
     `<li><a href="#part-appendix">${escapeHtml(book.appendix.title)}</a><ol>${book.appendix.chapters.map(tocChapter).join('')}</ol></li>`,
   ].join('');
+  const startHere = book.start?.length
+    ? `<h2>Start here</h2><ul class="start">${book.start.map(item => `<li><a href="#${rendered.get(item.file).id}">${escapeHtml(item.label)}</a></li>`).join('')}</ul>`
+    : '';
   const body = [
-    `<section class="title-page"><h1>${escapeHtml(book.title)}</h1><p>Setup, use, administration and contributor reference for polarion-mcp.</p></section>\n`,
+    `<section class="title-page"><h1>${escapeHtml(book.title)}</h1><p>Connect your AI client to Polarion: setup, use, safety and administration.</p>${startHere}</section>\n`,
     `<nav class="toc" id="contents"><h1>Contents</h1><ol>${toc}</ol></nav>\n`,
     ...book.front.map(section),
     ...book.parts.map(part => `<section class="part" id="part-${part.id}"><h1>${escapeHtml(part.title)}</h1></section>\n${part.chapters.map(section).join('')}`),
@@ -211,7 +221,7 @@ async function printPdf(htmlPath, pdfPath) {
     if (await page.locator('pre.mermaid').count()) {
       await page.addScriptTag({ path: path.join(root, 'node_modules/mermaid/dist/mermaid.min.js') });
       await page.evaluate(async () => {
-        window.mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
+        window.mermaid.initialize({ startOnLoad: false, theme: 'neutral', themeVariables: { fontSize: '18px' } });
         await window.mermaid.run();
       });
     }

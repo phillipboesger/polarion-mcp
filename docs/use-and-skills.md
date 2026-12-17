@@ -33,16 +33,15 @@ Skills give your assistant task-specific instructions. In Claude Code, install t
 | `workflow-actions-and-status` | Use workflow actions safely. “Show available actions for this item.” |
 
 ```mermaid
-flowchart LR
-    A["Authoring: requirement authoring"]
-    B["Querying and reporting: query syntax, reporting"]
-    C["Review and traceability: document review, traceability audit"]
-    D["Testing: test management"]
-    E["Workflow and safe writes: safe writes, editing, workflow actions"]
-    A --> B --> C --> D --> E
+flowchart TD
+    S(("Nine skills")) --> A["Authoring"]
+    S --> B["Querying and<br/>reporting"]
+    S --> C["Review and<br/>traceability"]
+    S --> D["Testing"]
+    S --> E["Workflow and<br/>safe writes"]
 ```
 
-Figure 5: The nine skills grouped by task.
+Figure 4: The nine skills grouped by task.
 
 ## How the assistant finds operations
 
