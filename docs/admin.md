@@ -45,3 +45,7 @@ Check `/health` and server or client logs when diagnosing an HTTP deployment. Up
 ## Supported Polarion versions
 
 The full tool surface targets 2612. Releases 2612, 2606 and 2512 are guaranteed usable; 2506 is best-effort. On 2506, login needs global REST GET access and custom-field writes are refused because field metadata is unavailable. Some operations introduced in 2612 return 404 on older releases. See [version support](polarion-versioning.md) for the compatibility table and details, and [the version matrix](polarion-versions.json) for the live test releases.
+
+<!-- book-nav:start -->
+Previous: [Control what the AI can change](safe-writing.md) | Next: [Troubleshooting](troubleshooting.md)
+<!-- book-nav:end -->

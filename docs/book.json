@@ -30,33 +30,23 @@
         {
           "file": "docs/guides/server-docker.md",
           "title": "Recipe C: host a server"
-        },
-        {
-          "file": "docs/clients.md",
-          "title": "Connect your client"
         }
       ]
     },
     {
       "id": "use",
-      "title": "Part II: Using it",
+      "title": "Part II: Use and skills",
       "chapters": [
         {
-          "file": "docs/features.md",
-          "title": "Features"
-        },
-        {
-          "file": "docs/usage.md",
-          "title": "Usage"
-        },
-        {
-          "file": "docs/code-mode.md",
-          "title": "Code Mode"
-        },
-        {
-          "file": "docs/resources-and-prompts.md",
-          "title": "Resources and prompts"
-        },
+          "file": "docs/use-and-skills.md",
+          "title": "Use and skills"
+        }
+      ]
+    },
+    {
+      "id": "safety",
+      "title": "Part III: Safety and profiles",
+      "chapters": [
         {
           "file": "docs/safe-writing.md",
           "title": "Control what the AI can change"
@@ -65,82 +55,32 @@
     },
     {
       "id": "admin",
-      "title": "Part III: Administration",
+      "title": "Part IV: Administration",
       "chapters": [
         {
-          "file": "docs/configuration.md",
-          "title": "Configuration"
-        },
-        {
-          "file": "docs/security.md",
-          "title": "Security"
-        },
-        {
-          "file": "docs/deployment.md",
-          "title": "Deployment"
-        },
-        {
-          "file": "docs/operations.md",
-          "title": "Upgrade, uninstall and operate"
-        },
-        {
-          "file": "docs/polarion-versioning.md",
-          "title": "Polarion versions"
-        },
-        {
-          "file": "docs/comparison.md",
-          "title": "Comparison"
+          "file": "docs/admin.md",
+          "title": "Admin essentials"
         }
       ]
     },
     {
       "id": "trouble",
-      "title": "Part IV: Troubleshooting",
+      "title": "Part V: Troubleshooting",
       "chapters": [
         {
           "file": "docs/troubleshooting.md",
           "title": "Troubleshooting"
         }
       ]
-    },
-    {
-      "id": "contrib",
-      "title": "Part V: For contributors",
-      "chapters": [
-        {
-          "file": "docs/repository-overview.md",
-          "title": "Repository overview"
-        },
-        {
-          "file": "docs/development.md",
-          "title": "Develop and test locally"
-        },
-        {
-          "file": "docs/architecture.md",
-          "title": "Architecture"
-        },
-        {
-          "file": "docs/openapi-and-generation.md",
-          "title": "OpenAPI and generation"
-        },
-        {
-          "file": "docs/extensions.md",
-          "title": "Extension seams"
-        },
-        {
-          "file": "docs/live-tests.md",
-          "title": "Live tests"
-        },
-        {
-          "file": ".github/CONTRIBUTING.md",
-          "title": "Contributing"
-        }
-      ]
     }
   ],
   "appendix": {
-    "title": "Appendix",
+    "title": "Quick reference",
     "chapters": [
+      {
+        "file": "docs/clients.md",
+        "title": "Client matrix"
+      },
       {
         "file": "docs/glossary.md",
         "title": "Glossary"
@@ -148,17 +88,8 @@
       {
         "file": "docs/privacy.md",
         "title": "Privacy"
-      },
-      {
-        "file": "docs/publishing.md",
-        "title": "Publishing"
-      },
-      {
-        "file": "docs/tool-catalogue.md",
-        "title": "Tool catalogue"
       }
-    ],
-    "clientGuides": "docs/guides/clients"
+    ]
   },
   "exclude": [
     {
@@ -192,6 +123,86 @@
     {
       "file": "docs/quality/supply-chain.md",
       "reason": "CI internals: provenance and signature verification."
+    },
+    {
+      "file": "docs/features.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/usage.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/code-mode.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/resources-and-prompts.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/configuration.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/security.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/deployment.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/operations.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/polarion-versioning.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/comparison.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/tool-catalogue.md",
+      "reason": "Reference page in the repository and on the website; the book summarises it and links to it."
+    },
+    {
+      "file": "docs/repository-overview.md",
+      "reason": "Contributor documentation; kept in the repository, not in the user guide."
+    },
+    {
+      "file": "docs/development.md",
+      "reason": "Contributor documentation; kept in the repository, not in the user guide."
+    },
+    {
+      "file": "docs/architecture.md",
+      "reason": "Contributor documentation; kept in the repository, not in the user guide."
+    },
+    {
+      "file": "docs/openapi-and-generation.md",
+      "reason": "Contributor documentation; kept in the repository, not in the user guide."
+    },
+    {
+      "file": "docs/extensions.md",
+      "reason": "Contributor documentation; kept in the repository, not in the user guide."
+    },
+    {
+      "file": "docs/live-tests.md",
+      "reason": "Contributor documentation; kept in the repository, not in the user guide."
+    },
+    {
+      "file": ".github/CONTRIBUTING.md",
+      "reason": "Contributor documentation; kept in the repository, not in the user guide."
+    },
+    {
+      "file": "docs/publishing.md",
+      "reason": "Contributor documentation; kept in the repository, not in the user guide."
+    },
+    {
+      "dir": "docs/guides/clients",
+      "reason": "One short page per client, linked from the client matrix; repository and website only."
     }
   ]
 }

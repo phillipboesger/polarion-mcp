@@ -18,77 +18,34 @@ The [landing page](https://polarion-mcp.boesger.com/#clients) lists every client
 - [Overview](introduction.md)
 - [Choose your path](choose-your-path.md)
 
-### Part I: Getting started
+### Part I: Set up
 
 - [Prerequisites: Polarion access, Node.js or Docker](guides/prerequisites.md)
-- [Local setup (npm / npx)](guides/local-npm.md)
-- [Server setup (Docker)](guides/server-docker.md)
-- [Connect your client](clients.md)
+- [Recipe A: run locally](guides/local-npm.md)
+- [Recipe B: connect to your team's server](guides/connect-to-server.md)
+- [Recipe C: host a server](guides/server-docker.md)
 
-### Part II: Using it
+### Part II: Use and skills
 
-- [Features](features.md)
-- [Usage](usage.md)
-- [Code Mode](code-mode.md)
-- [Resources and Prompts](resources-and-prompts.md)
+- [Use and skills](use-and-skills.md)
+
+### Part III: Safety and profiles
+
 - [Control what the AI can change](safe-writing.md)
 
-### Part III: Administration
+### Part IV: Administration
 
-- [Configuration](configuration.md)
-- [Security](security.md)
-- [Deployment](deployment.md)
-- [Upgrade, uninstall and operate](operations.md)
-- [Polarion Version Support and Upgrades](polarion-versioning.md)
-- [Polarion MCP and the built-in MCP server in Polarion 2612](comparison.md)
+- [Admin essentials](admin.md)
 
-### Part IV: Troubleshooting
+### Part V: Troubleshooting
 
 - [Troubleshooting](troubleshooting.md)
 
-### Part V: For contributors
+### Quick reference
 
-- [Repository overview](repository-overview.md)
-- [Develop and test locally](development.md)
-- [Architecture](architecture.md)
-- [OpenAPI and Tool Generation](openapi-and-generation.md)
-- [Extension seams](extensions.md)
-- [Live tests against a real Polarion](live-tests.md)
-- [Contributing](../.github/CONTRIBUTING.md)
-
-### Appendix
-
+- [Connect your client](clients.md)
 - [Glossary](glossary.md)
 - [Privacy policy](privacy.md)
-- [Publishing and discovery](publishing.md)
-- [Tool catalogue](tool-catalogue.md)
-- [Connect Claude Desktop](guides/clients/claude-desktop.md)
-- [Connect claude.ai](guides/clients/claude-web-desktop.md)
-- [Connect Claude Code](guides/clients/claude-code.md)
-- [Connect Claude API](guides/clients/claude-api.md)
-- [Connect ChatGPT connector](guides/clients/chatgpt-apps.md)
-- [Connect Custom GPT Actions](guides/clients/custom-gpt.md)
-- [Connect OpenAI Responses API](guides/clients/openai-api.md)
-- [Connect OpenAI Agents SDK](guides/clients/openai-agents.md)
-- [Connect Codex](guides/clients/codex-cli.md)
-- [Connect Microsoft Copilot Studio](guides/clients/copilot-studio.md)
-- [Connect GitHub Copilot](guides/clients/github-copilot.md)
-- [Connect Antigravity (CLI + IDE)](guides/clients/antigravity.md)
-- [Connect Gemini (Enterprise)](guides/clients/gemini-enterprise.md)
-- [Connect Cursor](guides/clients/cursor.md)
-- [Connect Windsurf / Cascade](guides/clients/windsurf.md)
-- [Connect JetBrains AI Assistant](guides/clients/jetbrains-ai.md)
-- [Connect Docker team server](guides/clients/docker.md)
-- [Connect Other MCP client (starts a local program)](guides/clients/generic-stdio.md)
-- [Connect Other MCP client (connects by URL)](guides/clients/generic-http.md)
-- [Connect REST wrapper / OpenAPI](guides/clients/rest-wrapper.md)
-- [Connect n8n workflow](guides/clients/n8n.md)
-- [Connect Microsoft 365 Copilot / Teams](guides/clients/m365-copilot.md)
-- [Connect Mistral Le Chat](guides/clients/mistral-le-chat.md)
-- [Connect Open WebUI or LibreChat with your own models](guides/clients/self-hosted.md)
-- [Connect Ollama with Open WebUI or LibreChat](guides/clients/ollama.md)
-- [Connect vLLM with Open WebUI or LibreChat](guides/clients/vllm.md)
-- [Connect OpenRouter with Open WebUI or LibreChat](guides/clients/openrouter.md)
 <!-- book-index:end -->
 
 ## Guides

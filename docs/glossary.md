@@ -34,5 +34,5 @@
 - **YOUR-POLARION**: Your Polarion host and optional port, without `https://` or a path.
 
 <!-- book-nav:start -->
-Previous: [Contributing](../.github/CONTRIBUTING.md) | Next: [Privacy policy](privacy.md)
+Previous: [Connect your client](clients.md) | Next: [Privacy policy](privacy.md)
 <!-- book-nav:end -->

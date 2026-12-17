@@ -369,7 +369,8 @@ function checker(root) {
     if (!book || !Array.isArray(book.front) || !Array.isArray(book.parts)) add('book', 'docs/book.json', 1, 'expected front and parts arrays');
     else {
       const seenFiles = new Set();
-      const listed = [...book.front, ...book.parts.flatMap(part => part.chapters ?? []), ...(book.appendix?.chapters ?? []), ...(book.exclude ?? [])];
+      const excludedDirs = (book.exclude ?? []).filter(item => typeof item?.dir === 'string');
+      const listed = [...book.front, ...book.parts.flatMap(part => part.chapters ?? []), ...(book.appendix?.chapters ?? []), ...(book.exclude ?? []).filter(item => !excludedDirs.includes(item))];
       for (const item of listed) {
         const file = item?.file;
         if (typeof file !== 'string') { add('book', 'docs/book.json', 1, 'entry without a file'); continue; }
@@ -377,7 +378,11 @@ function checker(root) {
         seenFiles.add(file);
         if (!fs.existsSync(path.join(root, file))) add('book', 'docs/book.json', lineOf(file), `book entry ${file} does not exist`);
       }
-      for (const item of book.exclude ?? []) if (typeof item?.reason !== 'string' || !item.reason.trim()) add('book', 'docs/book.json', lineOf(item?.file), `${item?.file} is excluded without a reason`);
+      for (const item of book.exclude ?? []) if (typeof item?.reason !== 'string' || !item.reason.trim()) add('book', 'docs/book.json', lineOf(item?.file ?? item?.dir), `${item?.file ?? item?.dir} is excluded without a reason`);
+      for (const { dir } of excludedDirs) {
+        if (!fs.existsSync(path.join(root, dir))) add('book', 'docs/book.json', lineOf(dir), `excluded folder ${dir} does not exist`);
+        for (const file of realClientGuides(root, dir)) seenFiles.add(file);
+      }
       const guideDir = book.appendix?.clientGuides;
       if (guideDir) {
         if (!fs.existsSync(path.join(root, guideDir))) add('book', 'docs/book.json', lineAt(bookText, bookText.indexOf('clientGuides')), `clientGuides ${guideDir} does not exist`);

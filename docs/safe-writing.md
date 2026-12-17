@@ -124,5 +124,5 @@ Test Runs and Documents are outside the guard due to REST limitations. In Polari
 An administrator can set `MCP_ALLOW_DIRECT_STATUS_WRITE=true` to bypass the guard; it defaults off and accepts `1`, `true`, `yes` or `on`. Direct writes skip workflow transitions, conditions, functions and cleared fields. There is no per-call override.
 
 <!-- book-nav:start -->
-Previous: [Resources and Prompts](resources-and-prompts.md) | Next: [Configuration](configuration.md)
+Previous: [Use and skills](use-and-skills.md) | Next: [Admin essentials](admin.md)
 <!-- book-nav:end -->

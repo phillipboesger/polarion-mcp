@@ -108,4 +108,5 @@ Expected: JSON with `"status":"ok"`. This proves the server runs, not that it re
 Update with `docker compose pull && docker compose up -d`; stop with `docker compose down`. Pin a version by changing the image tag (`1.12.1`). More in [Deployment](../deployment.md), [Security](../security.md) and [Upgrade, uninstall and operate](../operations.md).
 
 <!-- book-nav:start -->
+Previous: [Recipe B: connect to your team's server](connect-to-server.md) | Next: [Use and skills](../use-and-skills.md)
 <!-- book-nav:end -->

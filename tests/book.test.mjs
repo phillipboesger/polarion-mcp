@@ -34,7 +34,7 @@ test('every in-document href has a matching id', () => {
   const { html } = renderBookHtml(repo, loadBook(repo));
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
   const targets = [...html.matchAll(/href="#([^"]+)"/g)].map(m => m[1]);
-  assert.ok(targets.length > 100, `expected many in-document links, found ${targets.length}`);
+  assert.ok(targets.length > 40, `expected many in-document links, found ${targets.length}`);
   const missing = [...new Set(targets.filter(id => !ids.has(id)))];
   assert.deepEqual(missing, []);
 });

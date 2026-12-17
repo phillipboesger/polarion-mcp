@@ -183,5 +183,5 @@ The PAT is not printed or placed in command arguments. An authenticated metadata
 See [Common build problems](development.md#common-build-problems) for contributor build errors.
 
 <!-- book-nav:start -->
-Previous: [Polarion MCP and the built-in MCP server in Polarion 2612](comparison.md) | Next: [Repository overview](repository-overview.md)
+Previous: [Admin essentials](admin.md) | Next: [Connect your client](clients.md)
 <!-- book-nav:end -->

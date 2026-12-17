@@ -49,3 +49,7 @@ Figure 5: The nine skills grouped by task.
 By default, Code Mode exposes `search` to find operations and `execute` to call them. For example, the assistant can search for “work items” and execute the relevant read operation. See [Code Mode](code-mode.md) and the [tool catalogue](tool-catalogue.md).
 
 MCP resources offer guides and read-only views, while prompts provide guided workflows. Availability depends on client support; see [resources and prompts](resources-and-prompts.md).
+
+<!-- book-nav:start -->
+Previous: [Recipe C: host a server](guides/server-docker.md) | Next: [Control what the AI can change](safe-writing.md)
+<!-- book-nav:end -->
