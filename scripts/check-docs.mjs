@@ -5,11 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { renderReadmeClientsBlock, renderGuides, renderReadmeFaq, renderFaqList } from './render-clients.mjs';
 import { renderSite } from './render-site.mjs';
 import { ICON_PATHS } from './galaxy-logos.mjs';
+import { realClientGuides } from './build-book.mjs';
 
 const RULES = {
   env: 'env-vars', tools: 'tool-references', prompts: 'prompt-resource-references',
   links: 'markdown-links-toc', examples: 'tool-call-examples', endings: 'crlf',
-  website: 'website-counts', clients: 'client-references', configDuplicates: 'duplicate-config-entries',
+  website: 'website-counts', clients: 'client-references', configDuplicates: 'duplicate-config-entries', book: 'book-coverage',
 };
 // Names supplied by hosting runtimes or read through a parameterized env map.
 // They are checked through their documented family/flow rather than as literals.
@@ -353,6 +354,41 @@ function checker(root) {
         const clientName = first.replace(/\s+\(unverified\)$/i, '');
         if (inClientTable && !/^[-: ]+$/.test(first) && !listed.has(clientName)) add('clients', file, i + 1, `client table references unlisted client ${first}`);
       });
+    }
+  }
+
+  // 9. docs/book.json lists every document once, or excludes it with a reason. Skipped without a book.json.
+  const bookPath = path.join(root, 'docs/book.json');
+  if (fs.existsSync(bookPath)) {
+    const bookText = read(root, 'docs/book.json');
+    const lineOf = file => lineAt(bookText, Math.max(0, bookText.indexOf(`"${file}"`)));
+    let book = null;
+    try { book = JSON.parse(bookText); } catch { /* reported below */ }
+    if (!book || !Array.isArray(book.front) || !Array.isArray(book.parts)) add('book', 'docs/book.json', 1, 'expected front and parts arrays');
+    else {
+      const seenFiles = new Set();
+      const listed = [...book.front, ...book.parts.flatMap(part => part.chapters ?? []), ...(book.appendix?.chapters ?? []), ...(book.exclude ?? [])];
+      for (const item of listed) {
+        const file = item?.file;
+        if (typeof file !== 'string') { add('book', 'docs/book.json', 1, 'entry without a file'); continue; }
+        if (seenFiles.has(file)) add('book', 'docs/book.json', lineOf(file), `${file} is listed more than once`);
+        seenFiles.add(file);
+        if (!fs.existsSync(path.join(root, file))) add('book', 'docs/book.json', lineOf(file), `book entry ${file} does not exist`);
+      }
+      for (const item of book.exclude ?? []) if (typeof item?.reason !== 'string' || !item.reason.trim()) add('book', 'docs/book.json', lineOf(item?.file), `${item?.file} is excluded without a reason`);
+      const guideDir = book.appendix?.clientGuides;
+      if (guideDir) {
+        if (!fs.existsSync(path.join(root, guideDir))) add('book', 'docs/book.json', lineAt(bookText, bookText.indexOf('clientGuides')), `clientGuides ${guideDir} does not exist`);
+        for (const file of realClientGuides(root, guideDir)) {
+          if (seenFiles.has(file)) add('book', 'docs/book.json', lineOf(file), `${file} is listed more than once`);
+          seenFiles.add(file);
+        }
+      }
+      const candidates = [
+        ...filesUnder(root, 'docs').filter(f => /^docs\/(?:guides\/)?[^/]+\.md$/.test(f)),
+        ...realClientGuides(root, 'docs/guides/clients'),
+      ];
+      for (const file of candidates) if (!seenFiles.has(file)) add('book', file, 1, 'is not in docs/book.json; add it to a part or to exclude with a reason');
     }
   }
   return findings;

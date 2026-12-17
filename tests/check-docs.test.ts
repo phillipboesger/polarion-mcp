@@ -146,3 +146,61 @@ for (const [name, mutate, expected] of guideCases) {
     assert.match(result.output, expected);
   });
 }
+
+// The book rule reads docs/book.json from the fixture root; the clean fixture plus this book is a valid book.
+function bookFixtureRoot(): string {
+  const root = fixtureRoot();
+  fs.copyFileSync(path.join(fixtures, 'book', 'book.json'), path.join(root, 'docs/book.json'));
+  return root;
+}
+
+function editBook(root: string, edit: (book: { appendix: { chapters: Array<{ file: string; title: string }> } }) => void) {
+  const file = path.join(root, 'docs/book.json');
+  const book = JSON.parse(fs.readFileSync(file, 'utf8'));
+  edit(book);
+  fs.writeFileSync(file, `${JSON.stringify(book, null, 2)}\n`);
+}
+
+test('book rule passes when every document is listed once', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const result = run(root, true);
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /no findings/);
+});
+
+test('book rule reports a book entry whose file is missing', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  editBook(root, book => book.appendix.chapters.push({ file: 'docs/missing.md', title: 'Missing' }));
+  const result = run(root, true);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /WARNING book-coverage docs\/book\.json:\d+: book entry docs\/missing\.md does not exist/);
+});
+
+test('book rule reports a file listed twice', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  editBook(root, book => book.appendix.chapters.push({ file: 'docs/security.md', title: 'Security again' }));
+  const result = run(root, true);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /WARNING book-coverage docs\/book\.json:\d+: docs\/security\.md is listed more than once/);
+});
+
+test('book rule reports an orphan document that is neither listed nor excluded', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'docs/orphan.md'), '# Orphan\n\nNot in the book.\n');
+  const result = run(root, true);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /WARNING book-coverage docs\/orphan\.md:1: is not in docs\/book\.json/);
+});
+
+test('book rule accepts an orphan document once it is excluded with a reason', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'docs/orphan.md'), '# Orphan\n\nNot in the book.\n');
+  editBook(root, book => Object.assign(book, { exclude: [{ file: 'docs/orphan.md', reason: 'fixture index page' }] }));
+  const result = run(root, true);
+  assert.equal(result.status, 0, result.output);
+});
