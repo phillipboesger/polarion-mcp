@@ -1,0 +1,366 @@
+{
+  "author": "Phillip Bösger",
+  "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
+  "homepage": "https://github.com/phillipboesger/polarion-mcp#readme",
+  "identifier": "phillipboesger-polarion-mcp",
+  "name": "Polarion MCP Server",
+  "prompts": [
+    {
+      "name": "create-work-item",
+      "description": "Create a Work Item with the project's real types, fields and allowed values",
+      "arguments": [
+        {
+          "name": "projectId",
+          "description": "The project ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "search-work-items",
+      "description": "Find Work Items with a Lucene query, paging through the results",
+      "arguments": [
+        {
+          "name": "projectId",
+          "description": "The project ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "update-work-item",
+      "description": "Update a Work Item, including status changes through its workflow",
+      "arguments": [
+        {
+          "name": "projectId",
+          "description": "The project ID",
+          "required": true
+        },
+        {
+          "name": "workItemId",
+          "description": "The Work Item ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "review_requirements",
+      "description": "Review requirements for clarity, atomicity, and testability",
+      "arguments": [
+        {
+          "name": "projectId",
+          "description": "Polarion project ID",
+          "required": true
+        },
+        {
+          "name": "workItemId",
+          "description": "Work Item ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "trace_gap_analysis",
+      "description": "Inspect trace links and identify unlinked or weakly linked requirements",
+      "arguments": [
+        {
+          "name": "projectId",
+          "description": "Polarion project ID",
+          "required": true
+        },
+        {
+          "name": "workItemId",
+          "description": "Work Item ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "release_readiness_summary",
+      "description": "Summarize open work and workflow readiness for a release",
+      "arguments": [
+        {
+          "name": "projectId",
+          "description": "Polarion project ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "test_coverage_report",
+      "description": "Report requirement coverage by linked test Work Items",
+      "arguments": [
+        {
+          "name": "projectId",
+          "description": "Polarion project ID",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "triage_new_work_items",
+      "description": "Triage recent Work Items in a project",
+      "arguments": [
+        {
+          "name": "projectId",
+          "description": "Polarion project ID",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "name": "Polarion query syntax",
+      "uri": "polarion://guide/query-syntax",
+      "description": "Lucene query syntax for the `query` parameter of the list tools",
+      "mimeType": "text/markdown"
+    },
+    {
+      "name": "Writing Work Items",
+      "uri": "polarion://guide/writing",
+      "description": "JSON:API request bodies for creating and updating Work Items, links, comments and status changes",
+      "mimeType": "text/markdown"
+    },
+    {
+      "name": "Paging, fields and includes",
+      "uri": "polarion://guide/paging-and-fields",
+      "description": "How to page through lists and keep responses small with sparse fields and includes",
+      "mimeType": "text/markdown"
+    },
+    {
+      "name": "document-review",
+      "uri": "skill://document-review/SKILL.md",
+      "description": "Review a Polarion LiveDoc and propose findings as document or Work Item comments.",
+      "mimeType": "text/markdown",
+      "size": 2086
+    },
+    {
+      "name": "polarion-query-syntax",
+      "uri": "skill://polarion-query-syntax/SKILL.md",
+      "description": "Build and refine Lucene queries for Polarion Work Item searches.",
+      "mimeType": "text/markdown",
+      "size": 1093
+    },
+    {
+      "name": "reporting-and-bulk-queries",
+      "uri": "skill://reporting-and-bulk-queries/SKILL.md",
+      "description": "Queries and pages Polarion data for reports with Lucene filters, sparse fields, related includes and paging.",
+      "mimeType": "text/markdown",
+      "size": 1379
+    },
+    {
+      "name": "requirement-authoring",
+      "uri": "skill://requirement-authoring/SKILL.md",
+      "description": "Draft atomic, verifiable Polarion requirements and create them safely.",
+      "mimeType": "text/markdown",
+      "size": 894
+    },
+    {
+      "name": "safe-writes",
+      "uri": "skill://safe-writes/SKILL.md",
+      "description": "Writes to Polarion safely with dry_run previews, read-back verification, confirm prompts and read-only awareness.",
+      "mimeType": "text/markdown",
+      "size": 1579
+    },
+    {
+      "name": "test-management",
+      "uri": "skill://test-management/SKILL.md",
+      "description": "Manages Polarion test runs, test records and step results, and imports xUnit or Excel test results.",
+      "mimeType": "text/markdown",
+      "size": 1414
+    },
+    {
+      "name": "traceability-audit",
+      "uri": "skill://traceability-audit/SKILL.md",
+      "description": "Audit Polarion Work Item relationships for traceability gaps.",
+      "mimeType": "text/markdown",
+      "size": 909
+    },
+    {
+      "name": "work-item-and-document-editing",
+      "uri": "skill://work-item-and-document-editing/SKILL.md",
+      "description": "Edits Polarion Work Items and Documents including JSON:API bodies, composite IDs, rich text, custom fields and document parts.",
+      "mimeType": "text/markdown",
+      "size": 1854
+    },
+    {
+      "name": "workflow-actions-and-status",
+      "uri": "skill://workflow-actions-and-status/SKILL.md",
+      "description": "Changes Polarion status with workflow-aware safeguards.",
+      "mimeType": "text/markdown",
+      "size": 1731
+    },
+    {
+      "name": "io.modelcontextprotocol/skills",
+      "uriTemplate": "skill://{+path}"
+    },
+    {
+      "name": "Polarion Work Item",
+      "uriTemplate": "polarion://project/{projectId}/workitem/{workItemId}",
+      "mimeType": "text/markdown"
+    },
+    {
+      "name": "Polarion Document",
+      "uriTemplate": "polarion://project/{projectId}/document/{spaceId}/{documentName}",
+      "mimeType": "text/markdown"
+    },
+    {
+      "name": "Polarion project",
+      "uriTemplate": "polarion://project/{projectId}",
+      "mimeType": "text/markdown"
+    }
+  ],
+  "tags": [
+    "mcp",
+    "model-context-protocol",
+    "polarion",
+    "alm",
+    "rest-api",
+    "openapi",
+    "claude",
+    "custom-gpt",
+    "ai-tools"
+  ],
+  "tools": [
+    {
+      "name": "search",
+      "title": "Search Polarion operations",
+      "description": "Find Polarion operations by keyword and get their TypeScript declarations for use inside `execute`. Returns at most `limit` matches (default 8, maximum 25). Use `offset` for paging and `detail` with operation names for full signatures and descriptions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keywords, e.g. \"trace links\" or \"create work item\"."
+          },
+          "toolset": {
+            "type": "string",
+            "description": "Optional toolset filter, e.g. composites."
+          },
+          "limit": {
+            "type": "number",
+            "default": 8,
+            "description": "Matches per page, 1 to 25."
+          },
+          "offset": {
+            "type": "number",
+            "default": 0,
+            "description": "Skip this many matches; the result names the next offset when more remain."
+          },
+          "detail": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Operation names, e.g. [\"patchWorkItem\"]: returns each declaration with its full description instead of a search."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "execute",
+      "title": "Run Polarion script",
+      "description": "Run JavaScript in an isolated sandbox. The only API is `polarion.<operation>(args)` (see `search`) and console.log. The code is the body of an async function: use await, return a JSON value. Limits: 60 s, 20 write calls. With dry_run: true every write is previewed, not performed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Body of an async function, e.g. const r = await polarion.getProjects({}); return r.data.length;"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview all writes without performing them."
+          }
+        },
+        "required": ["code"]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
+      }
+    }
+  ],
+  "version": "1.12.1",
+  "deploymentOptions": [
+    {
+      "connection": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "polarion-mcp"],
+        "configSchema": {
+          "type": "object",
+          "required": ["API_BASE_URL", "BEARER_TOKEN"],
+          "properties": {
+            "API_BASE_URL": {
+              "type": "string",
+              "description": "Polarion REST API base URL, e.g. https://your-polarion-server/polarion/rest/v1"
+            },
+            "BEARER_TOKEN": {
+              "type": "string",
+              "description": "Polarion Personal Access Token"
+            }
+          }
+        }
+      },
+      "description": "Run locally with npx. Needs Node.js 22 or newer.",
+      "installationMethod": "npm",
+      "isRecommended": true,
+      "installationDetails": {
+        "packageName": "polarion-mcp"
+      },
+      "systemDependencies": [
+        {
+          "name": "nodejs",
+          "type": "runtime",
+          "requiredVersion": ">=22.0.0",
+          "checkCommand": "node --version"
+        }
+      ]
+    },
+    {
+      "connection": {
+        "type": "stdio",
+        "command": "docker",
+        "args": [
+          "run",
+          "-i",
+          "--rm",
+          "-e",
+          "API_BASE_URL",
+          "-e",
+          "BEARER_TOKEN",
+          "ghcr.io/phillipboesger/polarion-mcp:latest",
+          "node",
+          "build/index.js"
+        ],
+        "configSchema": {
+          "type": "object",
+          "required": ["API_BASE_URL", "BEARER_TOKEN"],
+          "properties": {
+            "API_BASE_URL": {
+              "type": "string",
+              "description": "Polarion REST API base URL, e.g. https://your-polarion-server/polarion/rest/v1"
+            },
+            "BEARER_TOKEN": {
+              "type": "string",
+              "description": "Polarion Personal Access Token"
+            }
+          }
+        }
+      },
+      "description": "Run the published container image over stdio.",
+      "installationMethod": "docker",
+      "isRecommended": false,
+      "installationDetails": {
+        "imageName": "ghcr.io/phillipboesger/polarion-mcp"
+      },
+      "systemDependencies": []
+    }
+  ]
+}
