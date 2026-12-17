@@ -16,6 +16,8 @@ function check(root, version) {
     }
   }
   assert.equal(read(join(root, files[0])).userConfig.bearer_token.sensitive, true);
+  // Copilot CLI rejects a plugin whose author is a plain string.
+  assert.equal(typeof read(join(root, 'plugin/plugin.json')).author.name, 'string');
 }
 test('platform versions and pins follow package version', () => check('.', read('package.json').version));
 test('sync repairs stale versions and pins', () => {

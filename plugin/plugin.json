@@ -3,7 +3,9 @@
   "name": "polarion-mcp",
   "version": "1.12.0",
   "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
-  "author": "Phillip Bösger",
+  "author": {
+    "name": "Phillip Bösger"
+  },
   "repository": "https://github.com/phillipboesger/polarion-mcp",
   "license": "MIT",
   "keywords": [
