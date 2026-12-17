@@ -180,7 +180,7 @@ docker compose -f compose.yaml -f m365.yaml up -d
 |---|---|---|
 | `claude.yaml` | claude.ai, Claude Desktop | `MCP_ALLOWED_REDIRECT_PRESETS: claude` |
 | `m365.yaml` | Microsoft 365 Copilot, Teams | `MCP_ALLOWED_REDIRECT_PRESETS: m365` |
-| `chatgpt.yaml` | ChatGPT connector | `MCP_ALLOWED_REDIRECT_PREFIXES` with the callback ChatGPT shows (see the [ChatGPT guide](clients/chatgpt-apps.md)) |
+| `chatgpt.yaml` | ChatGPT connector | `MCP_ALLOWED_REDIRECT_PRESETS=chatgpt` (see the [ChatGPT guide](clients/chatgpt-apps.md)) |
 | `mistral.yaml` | Mistral Le Chat | `MCP_ALLOWED_REDIRECT_PREFIXES` with the callback from the server log |
 | `proxy.yaml` | Outbound proxy to Polarion | `HTTPS_PROXY`, `NO_PROXY` |
 

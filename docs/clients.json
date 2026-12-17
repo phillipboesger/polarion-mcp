@@ -325,8 +325,8 @@
       "title": "HTTPS team server for ChatGPT",
       "kind": "Self-hosted · Docker",
       "language": "bash",
-      "snippet": "docker run -d --name polarion-mcp \\\n  -p 127.0.0.1:3000:3000 \\\n  -e API_BASE_URL=https://polarion.company.example/polarion/rest/v1 \\\n  -e MCP_ALLOWED_HOSTS=YOUR-SERVER \\\n  -e MCP_PUBLIC_URL=https://YOUR-SERVER \\\n  -e MCP_TOKEN_SECRET=YOUR_RANDOM_SECRET_AT_LEAST_32_CHARS \\\n  -e MCP_ALLOWED_REDIRECT_PREFIXES=https://YOUR-CLIENT/EXACT-CALLBACK \\\n  -e TRUST_PROXY=1 \\\n  ghcr.io/phillipboesger/polarion-mcp:1.12.1",
-      "note": "Before connecting, replace MCP_ALLOWED_REDIRECT_PREFIXES with the exact callback shown by ChatGPT. Put a TLS reverse proxy at https://YOUR-SERVER in front of 127.0.0.1:3000 and forward the public Host. TRUST_PROXY=1 assumes exactly one trusted hop; adjust it to your network. Generate a stable secret of at least 32 characters. Use dynamic client registration (DCR)."
+      "snippet": "docker run -d --name polarion-mcp \\\n  -p 127.0.0.1:3000:3000 \\\n  -e API_BASE_URL=https://polarion.company.example/polarion/rest/v1 \\\n  -e MCP_ALLOWED_HOSTS=YOUR-SERVER \\\n  -e MCP_PUBLIC_URL=https://YOUR-SERVER \\\n  -e MCP_TOKEN_SECRET=YOUR_RANDOM_SECRET_AT_LEAST_32_CHARS \\\n  -e MCP_ALLOWED_REDIRECT_PRESETS=chatgpt \\\n  -e TRUST_PROXY=1 \\\n  ghcr.io/phillipboesger/polarion-mcp:1.12.1",
+      "note": "Put a TLS reverse proxy at https://YOUR-SERVER in front of 127.0.0.1:3000 and forward the public Host. TRUST_PROXY=1 assumes exactly one trusted hop; adjust it to your network. Generate a stable secret of at least 32 characters. Use dynamic client registration (DCR)."
     },
     {
       "id": "docker-public",
@@ -803,16 +803,18 @@
       "sources": [
         "https://developers.openai.com/api/docs/guides/custom-mcp-server"
       ],
-      "checked": "2026-10-30",
+      "checked": "2026-12-17",
       "note": "Custom MCP access depends on your ChatGPT workspace permissions. Use DCR for this server unless the administrator explicitly enabled CIMD.",
-      "redirectUris": [],
+      "redirectUris": [
+        {
+          "uri": "https://chatgpt.com/connector_platform_oauth_redirect",
+          "verified": true
+        }
+      ],
       "referenceNote": "This guide covers the public HTTPS connector path. OpenAI also documents Secure MCP Tunnel for private servers; that requires its own tunnel runtime and permissions, so local npx is not a direct connector setup.",
       "defaultMode": "server",
       "unverified": [
-        "Which ChatGPT plans (Plus, Pro, Business, Enterprise, Edu) can add custom MCP servers: the OpenAI custom-MCP page names no plan or role, only workspace permissions and security restrictions. The help article on developer mode (help.openai.com/articles/12584461) returns 403 to our fetcher; search snippets say custom MCP apps are for Business and Enterprise/Edu on web, which we did not confirm on the page itself.",
-        "The exact OAuth callback address ChatGPT uses: the vendor page lists none; read it from ChatGPT or from the server's rejected-redirect log.",
-        "Exact wording of the sign-in step: how a PAT is entered depends on this server's login page, not on OpenAI.",
-        "Whether DCR with this server works end-to-end in ChatGPT was not tested; the vendor page only documents DCR as an option."
+        "Which ChatGPT plans can add custom MCP servers: checked on one personal paid account only."
       ],
       "summary": "ChatGPT connector, connects from the cloud.",
       "local": {
@@ -821,15 +823,17 @@
       "server": {
         "setup": "connector",
         "steps": [
-          "Use ChatGPT on the web (the vendor page documents the flow for ChatGPT web only). Open https://chatgpt.com/plugins and select the plus button, then Add custom MCP server.",
-          "Enter a name and, optionally, a description.",
-          "Under Connection, paste https://YOUR-SERVER/mcp as the Server URL (the Tunnel option is for OpenAI's Secure MCP Tunnel and is not used here).",
-          "Set authentication to OAuth and leave client credentials empty (DCR). The other choices are No authentication and OAuth or no authentication.",
-          "Read the risk warning, select I understand and want to continue, then select Create as a plugin.",
-          "Install the plugin (it appears in your personal plugins or in the workspace where you created it) and sign in with your PAT.",
-          "In the prompt box type @ and select the plugin. In the app settings you can open the app's details page to switch single tools on or off and to refresh the app after the server's tools change."
+          "Open https://chatgpt.com/plugins, click Add, then Add custom MCP server.",
+          "Enter a Name and optionally a Description.",
+          "Under Connection, choose Server URL and enter https://YOUR-SERVER/mcp.",
+          "Leave Authentication set to OAuth.",
+          "Optionally review Advanced OAuth settings: Dynamic Client Registration (DCR) is selected, CIMD is unavailable, and the discovered polarion, polarion:read and polarion:write scopes are checked.",
+          "Check I understand and want to continue, then click Create as a plugin.",
+          "In the Polarion dialog, click Connect Polarion.",
+          "On the Connect to Polarion page, paste your PAT and click Connect.",
+          "In a chat, type @, select Polarion, and enter your prompt."
         ],
-        "note": "Use DCR unless the administrator explicitly enabled CIMD. Access depends on workspace permissions and security restrictions, including Lockdown. Write actions need your confirmation by default; tools without a readOnlyHint annotation count as write actions. Remembering an approval applies to that conversation only. Connect only trusted servers.",
+        "note": "Use DCR unless the administrator explicitly enabled CIMD. Access depends on workspace permissions and security restrictions, including Lockdown. Write actions need your confirmation by default; tools without a readOnlyHint annotation count as write actions. Remembering an approval applies to that conversation only. Connect only trusted servers. The server admin enables MCP_ALLOWED_REDIRECT_PRESETS=chatgpt or adds the exact callback URI to MCP_ALLOWED_REDIRECT_PREFIXES.",
         "snippet": "https://YOUR-SERVER/mcp",
         "needs": [
           "ChatGPT on the web, with a workspace that allows custom MCP servers (Lockdown and other security restrictions can block it)",
@@ -845,8 +849,8 @@
             "fix": "Your workspace administrator has not allowed custom MCP servers for you, or Lockdown or another security restriction applies. Ask them to enable it."
           },
           {
-            "symptom": "Sign-in fails with a redirect_uri error",
-            "fix": "Send the callback address ChatGPT shows to the admin for MCP_ALLOWED_REDIRECT_PREFIXES."
+            "symptom": "Create as a plugin shows Some app settings were rejected",
+            "fix": "Ask the admin to add chatgpt to MCP_ALLOWED_REDIRECT_PRESETS (callback https://chatgpt.com/connector_platform_oauth_redirect); the server log shows Refused client registration. Also check the URL ends in /mcp and the server is reachable over HTTPS."
           },
           {
             "symptom": "401 \"Polarion rejected the token\"",
@@ -862,6 +866,17 @@
           }
         ],
         "serverSetup": "docker-chatgpt"
+      },
+      "verified": {
+        "server": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "ChatGPT",
+          "clientVersion": "web",
+          "by": "maintainer",
+          "evidence": "Custom MCP server with OAuth (DCR) through a public HTTPS tunnel; a temporary chat with @Polarion called getCurrentUser and returned the Polarion user"
+        }
       }
     },
     {

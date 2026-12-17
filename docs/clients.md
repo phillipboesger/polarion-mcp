@@ -17,7 +17,7 @@ Connecting to a team's server URL is the client side of the Server setup: it nee
 | claude.ai | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-web-desktop.md) |
 | Claude Code | Yes (tested) | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-code.md) |
 | Claude API | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-api.md) |
-| ChatGPT connector | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/chatgpt-apps.md) |
+| ChatGPT connector | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/chatgpt-apps.md) |
 | Custom GPT Actions | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/custom-gpt.md) |
 | OpenAI Responses API | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-api.md) |
 | OpenAI Agents SDK | Yes (vendor docs) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-agents.md) |

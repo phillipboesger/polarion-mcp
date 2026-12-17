@@ -73,7 +73,7 @@ test('hosted connectors are server-only and generic clients cover both setups', 
   }
   const chatgpt = data.clients.find(client => client.id === 'chatgpt-apps');
   const server = data.setups.find(setup => setup.id === chatgpt.server.serverSetup);
-  assert.match(server.snippet, /MCP_ALLOWED_REDIRECT_PREFIXES=/);
+  assert.match(server.snippet, /MCP_ALLOWED_REDIRECT_PRESETS=chatgpt/);
   assert.doesNotMatch(server.snippet, /MCP_ALLOWED_REDIRECT_PRESETS=claude/);
   const jetbrains = data.clients.find(client => client.id === 'jetbrains-ai');
   assert.ok(jetbrains.server.reason);
