@@ -313,15 +313,7 @@
       "isRecommended": true,
       "installationDetails": {
         "packageName": "polarion-mcp"
-      },
-      "systemDependencies": [
-        {
-          "name": "nodejs",
-          "type": "runtime",
-          "requiredVersion": ">=22.0.0",
-          "checkCommand": "node --version"
-        }
-      ]
+      }
     },
     {
       "connection": {
@@ -359,8 +351,7 @@
       "isRecommended": false,
       "installationDetails": {
         "imageName": "ghcr.io/phillipboesger/polarion-mcp"
-      },
-      "systemDependencies": []
+      }
     }
   ]
 }
