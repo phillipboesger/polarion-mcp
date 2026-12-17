@@ -41,12 +41,11 @@ architecture (server factory, the three transports, executor, etc.) is preserved
 - Invalid MCP property names (e.g. bracketed `page[size]`) are normalized generically at runtime by `sanitizeInputSchema`/`nameMap` in `src/utils.ts`, so no post-generation patching is required.
 - `src/tools.ts` carries a generated header and a tool count; do not edit it by hand — rerun the pipeline instead.
 
-
 ## How versioning works
 
 The tool surface in `src/tools.ts` is generated from a Polarion OpenAPI definition. The committed file currently contains 304 tool definitions. That count describes the generated operations, not a guarantee that every operation works identically on every Polarion release or instance. Runtime behavior also depends on Polarion configuration and permissions.
 
-The default regeneration source is the public Polarion demo definition. To target another published definition, set `SPEC_URL`; an authenticated instance may also require `BEARER_TOKEN`. See [OpenAPI and generation](./openapi-and-generation.md).
+The default regeneration source is the public Polarion demo definition. To target another published definition, set `SPEC_URL`; an authenticated instance may also require `BEARER_TOKEN`.
 
 ## Updating the generated tool surface
 

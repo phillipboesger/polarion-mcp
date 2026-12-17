@@ -30,11 +30,11 @@ Every sign-in checks your token with Polarion (`GET <API_BASE_URL>/metadata`), a
 | You see | Meaning and fix |
 |---|---|
 | 401 `Polarion rejected the token` | The token is wrong, cut off, expired or for another Polarion. Create a new one. |
-| 403 `Polarion denied access` | The account lacks the REST permission. See [Polarion permissions](safe-writing.md#polarion-permissions-and-server-controls). |
+| 403 `Polarion denied access` | Check the user's license and the REST and item permissions for that call. See [Polarion permissions](safe-writing.md#polarion-permissions-and-server-controls). |
 | `request_rejected HTTP 400` | Polarion or its proxy refused the hostname. See the ALLOWED_HOSTS recipe below. |
-| 404, or `/rest/v1` missing | The REST API is off or the URL is wrong. `API_BASE_URL` must end in `/polarion/rest/v1`. |
+| 404, or `/rest/v1` missing | The REST API is off or the URL is wrong. `API_BASE_URL` must end in `/polarion/rest/v1`. Open `https://YOUR-POLARION/polarion/rest/v1/swagger-ui`: if it does not load, ask your Polarion administrator to enable the REST API. |
 | 503 `Polarion could not be reached` | The server cannot reach Polarion: DNS, VPN, proxy or firewall. Run the container probe below. |
-| 429 `Too many requests` | Rate limit. Behind a proxy set `TRUST_PROXY`, otherwise all users share one counter. |
+| 429 `Too many requests` | Rate limit. Wait 15 minutes for the window to reset. Behind a proxy set `TRUST_PROXY`, otherwise all users share one counter. |
 | 403 `Origin is not allowed` | A browser sent an Origin that is not in `MCP_ALLOWED_ORIGINS` and not the `MCP_PUBLIC_URL` origin. Add the exact origin. |
 | `redirect_uri` rejected | The client's callback is not allowed. Enable its preset in `MCP_ALLOWED_REDIRECT_PRESETS` (`claude`, `chatgpt`, `m365`, `cursor`, `loopback`, ...) or add the exact callback to `MCP_ALLOWED_REDIRECT_PREFIXES`. Claude Code and VS Code need `loopback` when an allowlist is set. |
 | Sign-in loops after an upgrade | Users sign in once more after an upgrade. Check that `MCP_PUBLIC_URL` is the stable public address. After changing `MCP_TOKEN_SECRET`, keep the old one in `MCP_TOKEN_SECRET_PREVIOUS`. |

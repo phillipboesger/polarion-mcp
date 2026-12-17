@@ -82,6 +82,7 @@ An operation is available only if it is in `MCP_TOOLS` (or `MCP_TOOLS` is unset)
 - A listed [composite](usage.md) may call the operations it is built from, even if they are not listed. Listing `transition_workitem_status` allows that status change without `patchWorkItem`; `run_job_and_wait` and `upload_attachment` work the same way. A composite never writes on a read-only server.
 - A listed operation keeps its full reach: `patchWorkItem` can change any field the user may change.
 - The list is one per server, not per user. Use Polarion roles when people need different rights.
+- It applies to every way in: Code Mode, `MCP_MODE=full`, stdio, Streamable HTTP, the REST wrapper and Custom GPT Actions. Composites are not part of the REST wrapper or Custom GPT Actions.
 
 After a change, read the startup log: warnings start with `[WARN]`, and `Tool filter: N/M tools enabled` shows how many generated operations remain.
 
@@ -105,7 +106,7 @@ Block every delete, whatever a later rule says:
 ]}
 ```
 
-- `tool` is a case-insensitive glob (`*`, `?`). Rules apply in order and the first match wins; an unmatched call is allowed. End with `{"tool": "*", "action": "block"}` to deny the rest.
+- `tool` is a case-insensitive glob (`*`, `?`); an omitted `tool` matches every tool, an empty one is invalid. Rules apply in order and the first match wins; an unmatched call is allowed. End with `{"tool": "*", "action": "block"}` to deny the rest.
 - `project` is a case-sensitive project ID glob, for example `{"project": "PROJ-*", "action": "readOnly"}`. With any project rule, projects without a matching rule are refused. `requireConfirmation` with `project` stops startup.
 - Project rules refuse calls that could reach other projects: cross-project and global searches, global `/projects` and `/jobs` routes, global writes (except the project-checked bulk document branch), SQL queries, `executeJob`, `generateCompletion`, `setLicense`, string and XUnit imports, document merges from or to master, unknown resource types, and attributes whose name contains `project`, `query`, `path`, `source` or `target`.
 - Limits: GET responses are not filtered, so `include` and linked items may show other projects. Links from an allowed project to a `readOnly` project may create backlinks. Enum `templateWorkItem`, external link URIs and rich-text macros are not checked. A restricted Polarion token stays the hard boundary.
@@ -121,7 +122,7 @@ How the prompt reaches you:
 - Clients with form elicitation show a server prompt with the complete tool arguments (credential values redacted).
 - Other clients can send `confirm: true` on the first call. The model can do that itself, so it is not human approval.
 - `dry_run: true` previews a change without writing. It is recommended, not enforced.
-- In Code Mode, `execute` prompts once per script, except with `dry_run: true`. Clients on MCP 2026-07-28 pause before each destructive call inside the script and resume after approval; older clients with elicitation prompt again per call. Without elicitation, destructive calls inside a script are not sent. A `confirm` set by the script itself is ignored.
+- In Code Mode, `execute` prompts once per script, except with `dry_run: true`. Clients on MCP 2026-07-28 pause before each destructive call inside the script and resume after approval; older clients with elicitation prompt again per call. Without elicitation, `confirm: true` on `execute` only lets the script start: destructive calls inside it are not sent, and writes it sent before them stay applied. A `confirm` set by the script itself is ignored.
 
 For administrators:
 
@@ -129,6 +130,8 @@ For administrators:
 - A process holds at most 8 paused scripts, 2 per caller, and 9 approvals per script. Calls over a limit are not sent.
 - Paused scripts live in process memory. Behind a load balancer use sticky routing; a restart or retry on another replica fails closed.
 - Each caller can use up to 200 confirmations in a period. A used confirmation is remembered in memory only, so with a shared `MCP_TOKEN_SECRET` it may be reused once on another replica or after a restart.
+- A paused script resumes only with the same token and the same tool restrictions (such as `X-MCP-Readonly`).
+- An approved composite also approves only its read-only dependencies; other dependencies that need confirmation are refused.
 - A declined, expired or failed approval stops the script. Writes already sent stay applied: check them.
 
 ## Status transition guard
@@ -137,7 +140,7 @@ The guard checks PATCH writes that set `attributes.status` on Work Items. A chan
 
 - Lookups fail closed and are limited to 25 items per call; split larger batches. `dry_run` reports refusals as warnings.
 - Creating items and `changeTypeTo` are outside this guard.
-- Test Runs and Documents are outside the guard because of REST limits. Use `getWorkflowActionsForTestRun` to see reachable Test Run states, and pass a Document `workflowAction` from the project workflow configuration.
+- Test Runs and Documents are outside the guard because of REST limits. Their direct status writes skip workflow conditions and functions and accept any status ID. Test Run PATCH has no `workflowAction` (Polarion 2612): use `getWorkflowActionsForTestRun` to see reachable states. For Documents, pass a `workflowAction` from the project workflow configuration.
 - `MCP_ALLOW_DIRECT_STATUS_WRITE=true` turns the guard off for the whole server. Direct writes skip workflow conditions and functions. There is no per-call override.
 
 <!-- book-nav:start -->
