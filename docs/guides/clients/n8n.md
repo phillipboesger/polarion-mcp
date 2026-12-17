@@ -1,66 +1,75 @@
-# Connect n8n REST workflow
+# Connect n8n workflow
 
-n8n workflows calling the REST wrapper. Default: **Server**.
+n8n workflows calling the MCP server. Default: **Server**.
 
 Documentation: [docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/), [docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/common-issues](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/common-issues/), [docs.n8n.io/integrations/builtin/credentials/httprequest](https://docs.n8n.io/integrations/builtin/credentials/httprequest/)
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: tested by us
 
-Use the HTTP Request node as a workflow step or attach it as a tool to an AI Agent. This confirmed path uses REST. The MCP Client Tool documentation still describes an SSE Endpoint, so it is not used as evidence for a Streamable HTTP setup here.
+Use the MCP Client node in a workflow.
 
-- **Local is not supported:** npx starts MCP stdio. This needs the separate REST wrapper.
+- **Local is not supported:** n8n requires a server URL.
 
 ## Prerequisites
 
 ### Server
 
 - [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
-- Wrapper address and HTTP_API_KEY
+- Server address and Polarion PAT
 
-Server example (REST wrapper / OpenAPI):
+Server example (Server for self-hosted chat UIs):
 
 ```bash
-docker run -d --name polarion-rest \
-  -p 127.0.0.1:3000:3000 \
-  -e API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 \
-  -e BEARER_TOKEN=YOUR_POLARION_PAT \
-  -e HTTP_API_KEY=YOUR_WRAPPER_API_KEY \
-  -e MCP_PUBLIC_URL=https://YOUR-SERVER \
-  -e TRUST_PROXY=1 \
-  ghcr.io/phillipboesger/polarion-mcp:1.12.1 \
-  node build/http-server.js
+docker network create chat
+docker run -d --name polarion-mcp --network chat \
+  -e API_BASE_URL=https://polarion.company.example/polarion/rest/v1 \
+  -e MCP_ALLOWED_HOSTS=polarion-mcp:3000,localhost:3000 \
+  ghcr.io/phillipboesger/polarion-mcp:1.12.1
 ```
 
-All calls use the deployment PAT. Clients send Authorization: Bearer <HTTP_API_KEY>. Serve this behind HTTPS; schemas are at /openapi.json and /openapi-gpt.json. Forward the public Host through your TLS proxy. HTTP_API_KEY is a random secret you invent (for example from openssl rand -hex 32); callers send it as the Bearer token. TRUST_PROXY=1 lets the 100-requests-per-15-minutes limit count each caller separately behind your proxy.
+Put your client on the same Docker network and use http://polarion-mcp:3000/mcp as the URL. localhost inside a client container is that container itself, not your host. Each user sends their own PAT; for a shared instance use a service account PAT and restrict who can use the tool.
 
 ## Steps
 
 ### Server
 
+1. Add an MCP Client node.
+2. Set Server Transport to HTTP Streamable and MCP Endpoint URL to https://YOUR-SERVER/mcp. Inside one Docker network use http://polarion-mcp:3000/mcp.
+3. Set Authentication to Bearer Auth and create the credential with your Polarion PAT.
+4. Set Tool to From list and pick execute. Set Input Mode to Manual and enter code: return await polarion.getCurrentUser({}).
+5. Click Execute step.
+
+```
+https://YOUR-SERVER/mcp
+```
+
+For an AI Agent use the MCP Client Tool node with the same settings. This path is untested.
+
+#### Alternative: HTTP Request and REST wrapper
+
+Use the REST wrapper as an alternative. Needs: Wrapper address and HTTP_API_KEY.
+
 1. Ask your administrator for the wrapper address and HTTP_API_KEY.
 2. Create a Header Auth credential (a generic credential type): Name Authorization, Value Bearer YOUR_WRAPPER_API_KEY. Bearer auth is a special case of Header Auth.
-3. Add an HTTP Request node, select Import cURL, paste the snippet and select Import. This overwrites the node configuration and stores all values as strings; switch to Using JSON if you need typed values.
+3. Add an HTTP Request node, select Import cURL, paste the snippet and select Import. This overwrites the node configuration and stores all values as strings; switch to Using JSON if you need typed values. After Import cURL delete the empty Body Field 1 created from -d '{}'; otherwise the server reports unknown argument(s).
 4. Replace the address. Under Authentication choose the generic credential type Header Auth, select the credential and remove the imported Authorization header.
 5. Execute the node. To let an AI Agent call it, attach the node as a tool; Optimize Response can shrink the result sent to the model.
 
 ```bash
-curl -X POST https://YOUR-SERVER/api/tools/getCurrentUser \
-  -H "Authorization: Bearer ${HTTP_API_KEY}" \
-  -H 'Content-Type: application/json' \
-  -d '{}'
+curl -X POST https://YOUR-SERVER/api/tools/getCurrentUser -H "Authorization: Bearer YOUR_WRAPPER_API_KEY" -H "Content-Type: application/json" -d '{}'
 ```
 
-If the wrapper runs in Docker on the same host as n8n, localhost is the n8n container itself. Use host.docker.internal (on Linux add host.docker.internal:host-gateway via extra_hosts or --add-host), or the service name and internal port inside one Compose stack.
+Expect success true and your Polarion user.
 
 ## Check
 
 ### Server
 
-Ask your assistant: `Execute the HTTP Request node.`
+Do: `Execute the MCP Client node.`
 
-Expected: Node output shows the Polarion projects as JSON.
+Expected: The output item contains your Polarion user in data.attributes.name.
 
 ## If it fails
 
@@ -68,7 +77,7 @@ Expected: Node output shows the Polarion projects as JSON.
 
 | Symptom | Fix |
 |---|---|
-| 401 Unauthorized. | The Bearer value must be HTTP_API_KEY (the wrapper key), not your Polarion PAT. |
+| 401 Unauthorized. | For MCP use your Polarion PAT as the Bearer credential. For the REST wrapper use HTTP_API_KEY. |
 | 403 Forbidden - perhaps check your credentials | The credential is not accepted or is formatted wrongly. Check the Header Auth Name (Authorization) and the Bearer prefix, or create a new key. |
 | The node cannot connect (ECONNREFUSED). | The wrapper must be reachable from n8n. Inside Docker, localhost is the container itself: use host.docker.internal, or http://127.0.0.1:PORT on Node.js 17+ (localhost may resolve to IPv6 ::1). Test with wget from inside the n8n container. |
 | n8n Cloud cannot reach the wrapper. | Cloud workflows cannot reach localhost or services on your machine. Use a public https address or expose the wrapper through a tunnel. |
@@ -84,10 +93,16 @@ Checked against the vendor documentation on 2026-10-30.
 - [docs.n8n.io/integrations/builtin/credentials/httprequest](https://docs.n8n.io/integrations/builtin/credentials/httprequest/)
 - [docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp/)
 
+Verified end to end:
+
+- Server: verified on 2026-12-17 with n8n 3.6.6, polarion-mcp 1.12.1, Polarion 2606 (MCP Client node, HTTP Streamable, Bearer Auth, execute returned the user; HTTP Request node via the REST wrapper also passed after removing the empty body field).
+
 Not confirmed in the vendor documentation:
 
-- The n8n MCP Client Tool page (n8n-nodes-langchain.toolmcp) was read again: it documents an SSE Endpoint parameter, Bearer, generic header, multiple headers and OAuth2 credentials, and Tools to Include (All, Selected, All Except). It does not document a Streamable HTTP transport option, version requirements, environment variables or troubleshooting, so MCP Client Tool is still not used for this server.
-- The HTTP Request docs do not describe a timeout or SSL fix for this case; Timeout and Ignore SSL Issues exist as node options but no troubleshooting for them is documented.
-- The Header Auth credential page does not give the node steps for selecting a generic credential; the Authentication wording above follows the node page's description of generic credentials.
+- MCP OAuth2 credential option not tested
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect REST wrapper / OpenAPI](rest-wrapper.md) | Next: [Connect Microsoft 365 Copilot / Teams](m365-copilot.md)
+<!-- book-nav:end -->

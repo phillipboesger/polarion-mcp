@@ -1,5 +1,5 @@
-# Overlay: ChatGPT connector (replace the callback ChatGPT shows)
+# Overlay: ChatGPT connector
 services:
   mcp:
     environment:
-      MCP_ALLOWED_REDIRECT_PREFIXES: https://YOUR-CLIENT/EXACT-CALLBACK
+      MCP_ALLOWED_REDIRECT_PRESETS: chatgpt

@@ -146,3 +146,89 @@ for (const [name, mutate, expected] of guideCases) {
     assert.match(result.output, expected);
   });
 }
+
+// The book rule reads docs/book.json from the fixture root; the clean fixture plus this book is a valid book.
+function bookFixtureRoot(): string {
+  const root = fixtureRoot();
+  fs.copyFileSync(path.join(fixtures, 'book', 'book.json'), path.join(root, 'docs/book.json'));
+  editBook(root, book => Object.assign(book, { exclude: [{ file: 'docs/README.md', reason: 'index' }] }));
+  fs.writeFileSync(path.join(root, 'docs/README.md'), '# Index\n\n<!-- book-index:start -->\n<!-- book-index:end -->\n');
+  const result = spawnSync(process.execPath, [path.join(repo, 'scripts/render-book-nav.mjs')], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  return root;
+}
+
+function editBook(root: string, edit: (book: { appendix: { chapters: Array<{ file: string; title: string }> } }) => void) {
+  const file = path.join(root, 'docs/book.json');
+  const book = JSON.parse(fs.readFileSync(file, 'utf8'));
+  edit(book);
+  fs.writeFileSync(file, `${JSON.stringify(book, null, 2)}\n`);
+}
+
+test('book rule passes when every document is listed once', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const result = run(root, true);
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /no findings/);
+});
+
+test('book rule reports a book entry whose file is missing', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  editBook(root, book => book.appendix.chapters.push({ file: 'docs/missing.md', title: 'Missing' }));
+  const result = run(root, true);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /WARNING book-coverage docs\/book\.json:\d+: book entry docs\/missing\.md does not exist/);
+});
+
+test('book rule reports a file listed twice', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  editBook(root, book => book.appendix.chapters.push({ file: 'docs/security.md', title: 'Security again' }));
+  const result = run(root, true);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /WARNING book-coverage docs\/book\.json:\d+: docs\/security\.md is listed more than once/);
+});
+
+test('book rule reports an orphan document that is neither listed nor excluded', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'docs/orphan.md'), '# Orphan\n\nNot in the book.\n');
+  const result = run(root, true);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /WARNING book-coverage docs\/orphan\.md:1: is not in docs\/book\.json/);
+});
+
+test('book rule accepts an orphan document once it is excluded with a reason', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'docs/orphan.md'), '# Orphan\n\nNot in the book.\n');
+  editBook(root, book => Object.assign(book, { exclude: [{ file: 'docs/README.md', reason: 'index' }, { file: 'docs/orphan.md', reason: 'fixture index page' }] }));
+  const result = run(root, true);
+  assert.equal(result.status, 0, result.output);
+});
+
+test('book navigation and index report missing or stale blocks', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'README.md');
+  const original = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, original.replace(/<!-- book-nav:start -->[\s\S]*?<!-- book-nav:end -->/, ''));
+  assert.match(run(root, true).output, /book navigation is missing or stale/);
+  fs.writeFileSync(file, original.replace('Next:', 'Next stale:'));
+  assert.match(run(root, true).output, /book navigation is missing or stale/);
+  fs.writeFileSync(file, original);
+  const index = path.join(root, 'docs/README.md');
+  fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace('book-index:end', 'book-index:stale'));
+  assert.match(run(root, true).output, /book index is missing or stale/);
+});
+
+test('book rule reports a stale tool catalogue', t => {
+  const root = bookFixtureRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.copyFileSync(path.join(repo, 'src/tools.ts'), path.join(root, 'src/tools.ts'));
+  fs.writeFileSync(path.join(root, 'docs/tool-catalogue.md'), '# Tool catalogue\n');
+  editBook(root, book => book.appendix.chapters.push({ file: 'docs/tool-catalogue.md', title: 'Tool catalogue' }));
+  assert.match(run(root, true).output, /tool catalogue is stale/);
+});

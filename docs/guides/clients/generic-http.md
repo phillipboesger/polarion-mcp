@@ -6,7 +6,7 @@ Documentation: [modelcontextprotocol.io/specification/2025-11-25/basic/transport
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: tested by us
 
 - **Local is not supported:** An HTTP-only client cannot launch a stdio subprocess.
 
@@ -51,7 +51,7 @@ Use your own deployed HTTPS URL. There is no public Polarion relay. Your server 
 
 ### Server
 
-Ask your assistant: `curl -i -X POST https://YOUR-SERVER/mcp -H "Authorization: Bearer YOUR_POLARION_PAT" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'`
+Do: `curl -i -X POST https://YOUR-SERVER/mcp -H "Authorization: Bearer YOUR_POLARION_PAT" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'`
 
 Expected: HTTP 200 with "serverInfo" and an mcp-session-id header. No key gives 401.
 
@@ -70,4 +70,12 @@ Checked against the vendor documentation on 2026-10-24.
 
 - [modelcontextprotocol.io/specification/2025-11-25/basic/transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
+Verified end to end:
+
+- Server: verified on 2026-12-17 with MCP Inspector CLI 2.19.0, polarion-mcp 1.12.1, Polarion 2606 (streamable-http with Authorization header; tools/list returned search and execute; execute getCurrentUser returned the user).
+
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Other MCP client (starts a local program)](generic-stdio.md) | Next: [Connect REST wrapper / OpenAPI](rest-wrapper.md)
+<!-- book-nav:end -->

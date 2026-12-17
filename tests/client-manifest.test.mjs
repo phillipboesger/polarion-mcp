@@ -73,7 +73,7 @@ test('hosted connectors are server-only and generic clients cover both setups', 
   }
   const chatgpt = data.clients.find(client => client.id === 'chatgpt-apps');
   const server = data.setups.find(setup => setup.id === chatgpt.server.serverSetup);
-  assert.match(server.snippet, /MCP_ALLOWED_REDIRECT_PREFIXES=/);
+  assert.match(server.snippet, /MCP_ALLOWED_REDIRECT_PRESETS=chatgpt/);
   assert.doesNotMatch(server.snippet, /MCP_ALLOWED_REDIRECT_PRESETS=claude/);
   const jetbrains = data.clients.find(client => client.id === 'jetbrains-ai');
   assert.ok(jetbrains.server.reason);
@@ -156,7 +156,7 @@ const clientById = id => data.clients.find(client => client.id === id);
 
 test('K1: prompts that ask for getCurrentUser expect the user, not projects', () => {
   for (const { client, mode, connection } of connections) {
-    if (!connection.verify.prompt.includes('getCurrentUser')) continue;
+    if (!(connection.verify.prompt || "").includes('getCurrentUser')) continue;
     assert.match(connection.verify.expect, /user/i, `${client.id}/${mode}`);
     assert.doesNotMatch(connection.verify.expect, /project/i, `${client.id}/${mode}`);
   }
@@ -165,10 +165,10 @@ test('K1: prompts that ask for getCurrentUser expect the user, not projects', ()
 test('K10: every supported mode has steps, a prerequisite server, a check and failure fixes including 401', () => {
   for (const { client, mode, connection } of connections) {
     assert.ok(connection.steps.length >= 2, `${client.id}/${mode} steps`);
-    assert.ok(connection.verify.prompt && connection.verify.expect, `${client.id}/${mode} verify`);
+    assert.ok((connection.verify.prompt || connection.verify.action) && connection.verify.expect, `${client.id}/${mode} verify`);
     assert.ok(connection.fails.length >= 2, `${client.id}/${mode} needs at least two failure fixes`);
     assert.ok(connection.fails.some(fail => /401/.test(fail.symptom)), `${client.id}/${mode} needs a 401 fix`);
-    if (mode === 'server' && !connection.verify.prompt.startsWith('curl') && !['n8n', 'rest-wrapper', 'docker'].includes(client.id)) {
+    if (mode === 'server' && !(connection.verify.prompt || "").startsWith('curl') && !['n8n', 'rest-wrapper', 'docker'].includes(client.id)) {
       assert.ok(connection.serverSetup, `${client.id}/${mode} must show the server it needs`);
     }
   }
@@ -274,11 +274,12 @@ test('verification labels: docs by default, developer only with a verified block
   const { renderClientsBlock, renderClientGuide } = await import('../scripts/render-clients.mjs');
   const copy = structuredClone(data);
   const target = copy.clients.find(entry => entry.id === 'claude-code');
-  assert.match(renderClientsBlock(copy), new RegExp(`${target.name} \\| Yes \\(docs\\)`));
-  assert.match(renderClientGuide(copy, target), /Local: verified by documentation only/);
+  delete target.verified;
+  assert.match(renderClientsBlock(copy), new RegExp(`${target.name} \\| Yes \\(vendor docs\\)`));
+  assert.match(renderClientGuide(copy, target), /Local: based on vendor docs, not tested by us/);
   target.verified = { local: { date: '2026-10-30', mcpVersion: '1.4.5', polarion: '2606', client: 'Claude Code', clientVersion: '2.0', by: 'Phillip', evidence: 'log' } };
-  assert.match(renderClientsBlock(copy), new RegExp(`${target.name} \\| Yes \\(developer\\)`));
-  assert.match(renderClientGuide(copy, target), /Local: verified by developer/);
+  assert.match(renderClientsBlock(copy), new RegExp(`${target.name} \\| Yes \\(tested\\)`));
+  assert.match(renderClientGuide(copy, target), /Local: tested by us/);
 });
 
 test('README overview lists every client exactly once', async () => {

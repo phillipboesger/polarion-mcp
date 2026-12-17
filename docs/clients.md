@@ -13,39 +13,39 @@ Connecting to a team's server URL is the client side of the Server setup: it nee
 
 | Client | Local | Server | Guide |
 |---|---|---|---|
-| Claude Desktop | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-desktop.md) |
-| claude.ai | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-web-desktop.md) |
-| Claude Code | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-code.md) |
-| Claude API | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-api.md) |
-| ChatGPT connector | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/chatgpt-apps.md) |
-| Custom GPT Actions | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/custom-gpt.md) |
-| OpenAI Responses API | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-api.md) |
-| OpenAI Agents SDK | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-agents.md) |
-| Codex | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/codex-cli.md) |
-| Microsoft Copilot Studio | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/copilot-studio.md) |
-| GitHub Copilot | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/github-copilot.md) |
-| Antigravity (CLI + IDE) | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/antigravity.md) |
-| Gemini (Enterprise) | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/gemini-enterprise.md) |
-| Cursor | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/cursor.md) |
-| Windsurf / Cascade | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/windsurf.md) |
-| JetBrains AI Assistant | Yes (docs) | No | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/jetbrains-ai.md) |
-| Docker team server | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/docker.md) |
-| Other MCP client (starts a local program) | Yes (docs) | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/generic-stdio.md) |
-| Other MCP client (connects by URL) | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/generic-http.md) |
-| REST wrapper / OpenAPI | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/rest-wrapper.md) |
-| n8n REST workflow | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/n8n.md) |
-| Microsoft 365 Copilot / Teams | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/m365-copilot.md) |
-| Mistral Le Chat | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/mistral-le-chat.md) |
-| Open WebUI or LibreChat with your own models | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/self-hosted.md) |
-| Ollama with Open WebUI or LibreChat | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/ollama.md) |
-| vLLM with Open WebUI or LibreChat | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/vllm.md) |
-| OpenRouter with Open WebUI or LibreChat | No | Yes (docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openrouter.md) |
+| Claude Desktop | Yes (vendor docs) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-desktop.md) |
+| claude.ai | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-web-desktop.md) |
+| Claude Code | Yes (tested) | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-code.md) |
+| Claude API | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/claude-api.md) |
+| ChatGPT connector | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/chatgpt-apps.md) |
+| Custom GPT Actions | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/custom-gpt.md) |
+| OpenAI Responses API | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-api.md) |
+| OpenAI Agents SDK | Yes (vendor docs) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openai-agents.md) |
+| Codex | Yes (tested) | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/codex-cli.md) |
+| Microsoft Copilot Studio | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/copilot-studio.md) |
+| GitHub Copilot | Yes (vendor docs) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/github-copilot.md) |
+| Antigravity (CLI + IDE) | Yes (vendor docs) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/antigravity.md) |
+| Gemini (Enterprise) | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/gemini-enterprise.md) |
+| Cursor | Yes (vendor docs) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/cursor.md) |
+| Windsurf / Cascade | Yes (vendor docs) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/windsurf.md) |
+| JetBrains AI Assistant | Yes (vendor docs) | No | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/jetbrains-ai.md) |
+| Docker team server | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/docker.md) |
+| Other MCP client (starts a local program) | Yes (tested) | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/generic-stdio.md) |
+| Other MCP client (connects by URL) | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/generic-http.md) |
+| REST wrapper / OpenAPI | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/rest-wrapper.md) |
+| n8n workflow | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/n8n.md) |
+| Microsoft 365 Copilot / Teams | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/m365-copilot.md) |
+| Mistral Le Chat | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/mistral-le-chat.md) |
+| Open WebUI or LibreChat with your own models | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/self-hosted.md) |
+| Ollama with Open WebUI or LibreChat | No | Yes (tested) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/ollama.md) |
+| vLLM with Open WebUI or LibreChat | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/vllm.md) |
+| OpenRouter with Open WebUI or LibreChat | No | Yes (vendor docs) | [Open guide](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/guides/clients/openrouter.md) |
 
-Guides record the vendor sources checked on 2026-10-24. In the table, **developer** means the maintainer ran the setup end to end and recorded it in a dated `verified` block in the guide. **docs** means the setup follows the vendor documentation but was not run by the maintainer. The source of truth is [clients.json](clients.json); run `npm run docs:clients` and `npm run docs:site` after editing it.
+Guides record the vendor sources checked on 2026-10-24. In the table, **tested** means the maintainer ran the setup end to end and recorded it in a dated `verified` block in the guide. **vendor docs** means the setup follows the vendor documentation but was not run by the maintainer. The source of truth is [clients.json](clients.json); run `npm run docs:clients` and `npm run docs:site` after editing it.
 
-## Team server prerequisites
+## Server prerequisites
 
-Cloud connectors need a server reachable by their provider. Deploy Streamable HTTP with TLS, `MCP_PUBLIC_URL`, a stable `MCP_TOKEN_SECRET`, trusted proxy settings, and exact OAuth redirect allowlists. Claude can use `MCP_ALLOWED_REDIRECT_PRESETS=claude` and Microsoft 365 Copilot `m365`; ChatGPT supplies its callback during setup. Use DCR unless CIMD is explicitly enabled on the server. Follow [deployment](deployment.md) for TLS and OAuth, and see [security](security.md) and [configuration](configuration.md).
+Cloud connectors need a server reachable by their provider. Deploy Streamable HTTP with TLS, `MCP_PUBLIC_URL`, a stable `MCP_TOKEN_SECRET`, trusted proxy settings, and exact OAuth redirect allowlists. Claude can use `MCP_ALLOWED_REDIRECT_PRESETS=claude`, ChatGPT `chatgpt` and Microsoft 365 Copilot `m365`. Use DCR unless CIMD is explicitly enabled on the server. Follow [deployment](deployment.md) for TLS and OAuth, and see [security](security.md) and [configuration](configuration.md).
 
 ## Tool list and read-only mode
 
@@ -53,7 +53,7 @@ The server lists two tools, `search` and `execute` (Code Mode), so client tool-c
 
 - **Local stdio clients (Claude Desktop, Claude Code, Codex, VS Code, Cursor, Windsurf, Antigravity):** nothing to set. Add `MCP_READ_ONLY=true` to remove write access. A client that cannot approve `execute` (for example `codex exec`) needs `MCP_MODE=full` or `MCP_READ_ONLY=true`.
 - **HTTP clients (claude.ai, ChatGPT, Copilot Studio):** the server administrator can set `MCP_READ_ONLY` for every connection.
-- **Only some operations:** `MCP_TOOLS` limits the server to the operations you list, for example `all-reads,patchWorkItem`. See [Restrict what the AI can do](configuration.md#restrict-what-the-ai-can-do).
+- **Only some operations:** `MCP_TOOLS` limits the server to the operations you list, for example `all-reads,patchWorkItem`. See [Restrict what the AI can do](safe-writing.md#profiles-tool-allowlists-and-policy).
 - **REST wrapper clients:** `/api/tools` lists the wrapper's configured operations. The wrapper does not use Code Mode; use the MCP endpoint for it.
 
 See [Code Mode](code-mode.md) and [configuration](configuration.md) for the modes and settings.
@@ -64,7 +64,7 @@ See [Code Mode](code-mode.md) and [configuration](configuration.md) for the mode
 
 Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write.
 
-### It says 401 "Polarion did not accept this token".
+### It says 401 "Polarion rejected the token".
 
 The token was cut off, has expired, or belongs to another Polarion. Test the token with the `/metadata` request in the setup guide (docs/guides/local-npm.md or docs/troubleshooting.md) and create a new token.
 
@@ -175,3 +175,7 @@ Set `HTTPS_PROXY` (for example `http://proxy.corp:3128`, credentials as `user:pa
 ### My Ollama or other self-hosted model never calls the tools.
 
 The model must support tool calling; many small models do not. Pick one that does, enable native function calling for it in Open WebUI, and make sure the MCP URL is reachable from the Open WebUI container (use the container name, not `localhost`).
+
+<!-- book-nav:start -->
+Previous: [Server setup (Docker)](guides/server-docker.md) | Next: [Features](features.md)
+<!-- book-nav:end -->

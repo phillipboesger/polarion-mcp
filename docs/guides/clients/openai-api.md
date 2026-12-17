@@ -6,7 +6,7 @@ Documentation: [developers.openai.com/api/docs/guides/tools-connectors-mcp](http
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 - **Local is not supported:** OpenAI's cloud cannot start npx. Use a public HTTPS server. OpenAI documents tunnel_id (Secure MCP Tunnel) for private servers, which needs its own tunnel runtime and is not covered here.
 
@@ -70,9 +70,9 @@ The authorization value is not stored by the API: send it on every request that 
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: mcp_list_tools, mcp_approval_request; after approval, mcp_call and your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -99,3 +99,7 @@ Not confirmed in the vendor documentation:
 - Sample code is assembled from documented fields; the official examples use server_url https://developers.openai.com/mcp with require_approval never, not this server.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Custom GPT Actions](custom-gpt.md) | Next: [Connect OpenAI Agents SDK](openai-agents.md)
+<!-- book-nav:end -->

@@ -6,7 +6,7 @@ Documentation: [learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/pl
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 Sideloading for development needs the Upload custom apps setting; publishing to the whole organisation depends on the method and may need an admin. Preview alternative: Work IQ Dev Tools (wiqd CLI, Node.js 24+) or the agentConnectors section of the app manifest.
 
@@ -65,9 +65,9 @@ Sideloading for development needs the Upload custom apps setting; publishing to 
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The agent calls getCurrentUser and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -75,7 +75,7 @@ Expected: The agent calls getCurrentUser and shows your Polarion user.
 
 | Symptom | Fix |
 |---|---|
-| 401 "Polarion did not accept this token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
 | Sign-in ends with a redirect_uri error | The administrator must set MCP_ALLOWED_REDIRECT_PRESETS=m365 on the server. |
 | Provisioning works but every tool call returns 404 | The auth config ID in the manifest is wrong or the registration is bound to a Teams app ID. Recreate it with Any Teams app. |
 | Custom App Upload Enabled or Copilot Access Enabled is missing in the Accounts pane | Ask your Microsoft 365 admin to turn on Upload custom apps and Copilot access for your account. |
@@ -106,3 +106,7 @@ Not confirmed in the vendor documentation:
 - Microsoft documents no timeout or tool-count limit for MCP plugins in declarative agents; the 30 second tool-call limit and TLS 1.2 requirement appear only for the Work IQ Dev Tools connector route.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect n8n workflow](n8n.md) | Next: [Connect Mistral Le Chat](mistral-le-chat.md)
+<!-- book-nav:end -->

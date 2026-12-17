@@ -6,8 +6,8 @@ Documentation: [modelcontextprotocol.io/docs/develop/connect-local-servers](http
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 Local servers go through claude_desktop_config.json; remote servers use Customize > Connectors. Both work in Claude Desktop.
 
@@ -91,15 +91,15 @@ Team: only Owners and Primary Owners can add connectors; Enterprise: Owners, Pri
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Claude calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Claude calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -110,7 +110,7 @@ Expected: Claude calls a Polarion tool and shows your Polarion user.
 | polarion missing after restart | Check the JSON for typos and that paths in the file are absolute. Quit Claude Desktop fully, not just close the window, and reopen. Then read the logs: macOS ~/Library/Logs/Claude, Windows %APPDATA%\Claude\logs (mcp.log for connections, mcp-server-polarion.log for the server's stderr). |
 | Server fails to start (npx not found) | Run node --version and npx -y polarion-mcp in a terminal. Node.js must be 22 or newer. On Windows, if the server log mentions ${APPDATA} or ENOENT, add "APPDATA": "C:\\Users\\YOU\\AppData\\Roaming\\" to the env block; if npx keeps failing, run npm install -g npm. |
 | Tool calls fail silently | Read mcp-server-polarion.log in the log folder above, check API_BASE_URL and the PAT, then restart Claude Desktop. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -119,7 +119,7 @@ Expected: Claude calls a Polarion tool and shows your Polarion user.
 | "Couldn't reach the MCP server" or sign-in does not open | Claude connects from Anthropic's cloud, not from your device. The hostname must resolve from the public internet to a globally routable IPv4 address (an A record; private 10.x/172.16-31.x/192.168.x, 100.64.0.0/10, loopback or AAAA-only names are rejected). VPN, split-horizon DNS and firewalled servers fail; allow Anthropic's outbound range 160.79.104.0/21 in the firewall or WAF (look for 403 or 429 in edge logs). Enterprise organizations in a private network can request MCP tunnels (research preview). |
 | "Authorization with the MCP server failed" | Register the exact URL the server listens on: if https://YOUR-SERVER/mcp redirects (301, 302, 307, 308) to another host, Claude drops the Authorization header and the sign-in fails. If the error page URL shows a flow_id starting with ofid_, note it for a support report. |
 | Sign-in ends with a redirect_uri error | The administrator must set MCP_ALLOWED_REDIRECT_PRESETS=claude on the server. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | Connector shows Connect or Reconnect instead of Connected | Sign-in did not finish. Click it and sign in again. Authentication settings cannot be edited after adding: remove the connector and add it again, then reconnect. |
 
 ## Sources
@@ -141,3 +141,7 @@ Not confirmed in the vendor documentation:
 - Whether the server supports Claude's published identity (Client ID Metadata Document) is not stated by the vendor for this server; the guide uses Register automatically.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Tool catalogue](../../tool-catalogue.md) | Next: [Connect claude.ai](claude-web-desktop.md)
+<!-- book-nav:end -->

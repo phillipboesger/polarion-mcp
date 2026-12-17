@@ -6,8 +6,8 @@ Documentation: [modelcontextprotocol.io/specification/2025-11-25/basic/transport
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: tested by us
+- Server: based on vendor docs, not tested by us
 
 Your AI provider does not need a dedicated integration. Use any MCP-capable client. If it accepts OpenAPI instead, choose REST / OpenAPI below.
 
@@ -88,15 +88,15 @@ Remote MCP uses per-user PATs. The client must be able to reach this URL.
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -106,7 +106,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 |---|---|
 | Server disconnected or failed | Run npx -y polarion-mcp in a terminal (Node 22+). On Windows try command cmd, args /c npx. |
 | Server starts but no tools appear | The server lists two tools, `search` and `execute`. Enable them in the client; a client that cannot approve `execute` needs `MCP_MODE=full` or `MCP_READ_ONLY=true`. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -121,4 +121,12 @@ Checked against the vendor documentation on 2026-10-24.
 
 - [modelcontextprotocol.io/specification/2025-11-25/basic/transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
+Verified end to end:
+
+- Local: verified on 2026-12-17 with MCP Inspector CLI 2.19.0, polarion-mcp 1.12.1, Polarion 2606 (npx -y polarion-mcp@1.12.1 over stdio; tools/list returned search and execute; execute getCurrentUser returned the user).
+
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Docker team server](docker.md) | Next: [Connect Other MCP client (connects by URL)](generic-http.md)
+<!-- book-nav:end -->

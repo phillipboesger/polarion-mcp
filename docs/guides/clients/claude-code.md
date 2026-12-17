@@ -6,8 +6,8 @@ Documentation: [code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: tested by us
+- Server: tested by us
 
 ## Prerequisites
 
@@ -67,15 +67,15 @@ Remote MCP uses per-user PATs. The client must be able to reach this URL. The de
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Claude shows your Polarion user. /mcp shows polarion as connected.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Claude shows your Polarion user. /mcp shows polarion as connected.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -89,7 +89,7 @@ Expected: Claude shows your Polarion user. /mcp shows polarion as connected.
 | Connection timed out at startup | The first npx run can take longer than the 30 second startup limit. Start with MCP_TIMEOUT=60000 claude (PowerShell: $env:MCP_TIMEOUT = "60000"; claude). |
 | Server polarion already exists | Run claude mcp remove polarion (add --scope local or user if it exists in several scopes), then add it again. |
 | Server connects but no tools appear | Select polarion in /mcp to see its tools. An empty list usually means a missing variable: check that both --env values were passed. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -101,7 +101,7 @@ Expected: Claude shows your Polarion user. /mcp shows polarion as connected.
 | MCP endpoint not found at <origin> | The server answered 404. Run claude mcp get polarion to see the full URL, compare the path with /mcp, then remove and re-add with the right URL. |
 | Connection timed out at startup | Start with a higher MCP_TIMEOUT in milliseconds, for example MCP_TIMEOUT=60000 claude (PowerShell: $env:MCP_TIMEOUT = "60000"; claude). |
 | Server polarion already exists | Run claude mcp remove polarion (add --scope local or user if it exists in several scopes), then add it again. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ## Sources
 
@@ -111,6 +111,11 @@ Checked against the vendor documentation on 2026-10-30.
 - [code.claude.com/docs/en/mcp-quickstart](https://code.claude.com/docs/en/mcp-quickstart)
 - [claude.com/docs/connectors/building/authentication.md](https://claude.com/docs/connectors/building/authentication.md)
 
+Verified end to end:
+
+- Local: verified on 2026-12-17 with Claude Code 2.1.351, polarion-mcp 1.12.1, Polarion 2606 (claude mcp add with npx stdio, /mcp Connected, execute getCurrentUser returned the user).
+- Server: verified on 2026-12-17 with Claude Code 2.1.351, polarion-mcp 1.12.1, Polarion 2606 (claude mcp add --transport http with Authorization header against the Docker server behind an HTTPS tunnel, getCurrentUser returned the user).
+
 Not confirmed in the vendor documentation:
 
 - Windows native npx wrapper (cmd /c): not found in the Claude Code MCP page or the MCP quickstart; not included.
@@ -118,3 +123,7 @@ Not confirmed in the vendor documentation:
 - Behaviour of http://localhost for the --transport http flag is not documented by the vendor (works as a plain URL; curl -I is the documented reachability check).
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect claude.ai](claude-web-desktop.md) | Next: [Connect Claude API](claude-api.md)
+<!-- book-nav:end -->

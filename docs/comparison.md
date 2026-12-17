@@ -48,3 +48,7 @@ In live runs, mean context tokens read across model calls totaled 1,951,829 for 
 - The built-in server needs no deployment; this one does. For a quick start on 2612, that is a real advantage for the built-in server.
 - Polarion 2612 is an early-access release. This server's live checks run against 2612.
 - Code Mode runs model-written code in a sandbox. Clients that ask per tool call will ask before `execute`; `MCP_MODE=full` remains available.
+
+<!-- book-nav:start -->
+Previous: [Polarion Version Support and Upgrades](polarion-versioning.md) | Next: [Troubleshooting](troubleshooting.md)
+<!-- book-nav:end -->

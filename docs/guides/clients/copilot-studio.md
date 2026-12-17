@@ -6,7 +6,7 @@ Documentation: [learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-exist
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 Generative orchestration must be on (it is the default for new agents); MCP tools cannot be called from topics. Only the Streamable transport is supported (SSE is not). Microsoft caps the tools per agent (the limit is 128) and 25 to 30 give the best results, but the default Code Mode lists only two tools (`search`, `execute`), which stays far below that limit. Alternative: Add a tool > New tool > Custom connector with an OpenAPI file (Power Apps).
 
@@ -62,9 +62,9 @@ Generative orchestration must be on (it is the default for new agents); MCP tool
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403 means this account lacks global REST read access; see Troubleshooting.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -74,7 +74,7 @@ Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403
 |---|---|
 | The tool cannot be added or is greyed out in Add a tool | A Power Platform data policy regulates connectors, and MCP access relies on connectors. Select the information icon next to the tool to see the policy and ask your Power Platform administrator. |
 | Copilot Studio cannot reach the server | The server must be reachable over public HTTPS. http://localhost:3000/mcp will not work. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | The agent never calls a Polarion tool | Check that generative orchestration is on and that the tool is enabled on its settings page. The orchestrator relies on the server and tool descriptions; Copilot Studio does not let you edit MCP tool descriptions. |
 | Some Polarion tools are missing from the Tools list | Microsoft documents that tools with reference-type inputs in their schema are filtered out, array-typed type fields are truncated and enum inputs are read as strings. Fixes belong on the server side. |
 | Every user is asked to create a connection | This is expected with Authentication set to End user: each person supplies their own PAT. Maker-provided would share your credentials. |
@@ -99,3 +99,7 @@ Not confirmed in the vendor documentation:
 - Not checked whether this server's tool schemas hit the documented Copilot Studio schema limits (reference-type inputs, array-typed type fields, integer exclusiveMinimum).
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Codex](codex-cli.md) | Next: [Connect GitHub Copilot](github-copilot.md)
+<!-- book-nav:end -->

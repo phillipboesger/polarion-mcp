@@ -6,8 +6,8 @@ Documentation: [learn.chatgpt.com/docs/extend/mcp](https://learn.chatgpt.com/doc
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: tested by us
+- Server: tested by us
 
 ## Prerequisites
 
@@ -83,15 +83,15 @@ The PAT is read from POLARION_PAT at runtime. Keep it in a private environment. 
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Codex asks to call getCurrentUser; approve it. It shows your Polarion user, and /mcp shows polarion enabled.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Codex asks to call getCurrentUser; approve it. It shows your Polarion user, and /mcp shows polarion enabled.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -102,7 +102,7 @@ Expected: Codex asks to call getCurrentUser; approve it. It shows your Polarion 
 | polarion shows a startup timeout | The default startup_timeout_sec is 10. Set startup_timeout_sec = 30 under [mcp_servers.polarion], or run npx -y polarion-mcp once beforehand. |
 | Server missing in /mcp after adding | Restart Codex. In the IDE select "Restart extension"; in the desktop app select Restart after saving. Run codex mcp list to confirm the entry exists. |
 | Server added in a project but missing elsewhere | A project .codex/config.toml only applies to trusted projects. Add the server to ~/.codex/config.toml instead. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -121,6 +121,11 @@ Checked against the vendor documentation on 2026-10-30.
 - [learn.chatgpt.com/docs/cli/reference](https://learn.chatgpt.com/docs/cli/reference)
 - [github.com/openai/codex/blob/f752c97f7d0be0cbef5cece327f52a16ad6fb1c6/codex-rs/cli/src/mcp_cmd.rs](https://github.com/openai/codex/blob/f752c97f7d0be0cbef5cece327f52a16ad6fb1c6/codex-rs/cli/src/mcp_cmd.rs)
 
+Verified end to end:
+
+- Local: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.1, Polarion 2606 (codex mcp add stdio, codex exec called execute getCurrentUser).
+- Server: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.1, Polarion 2606 (codex mcp add --url with --bearer-token-env-var against the Docker server behind an HTTPS tunnel, codex exec called execute getCurrentUser).
+
 Not confirmed in the vendor documentation:
 
 - Windows path of config.toml: the Codex source resolves $CODEX_HOME, else <home>/.codex (https://github.com/openai/codex/blob/f752c97f7d0be0cbef5cece327f52a16ad6fb1c6/codex-rs/utils/home-dir/src/lib.rs). %USERPROFILE%\.codex\config.toml follows from how the dirs crate resolves the home folder, which is not shown in that repository.
@@ -129,3 +134,7 @@ Not confirmed in the vendor documentation:
 - Whether a plain CLI session picks up a server added with codex mcp add without a new session: the command only writes the global config; only the app-server has a reload path for running threads.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect OpenAI Agents SDK](openai-agents.md) | Next: [Connect Microsoft Copilot Studio](copilot-studio.md)
+<!-- book-nav:end -->

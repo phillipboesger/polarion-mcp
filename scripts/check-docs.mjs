@@ -1,15 +1,18 @@
 #!/usr/bin/env node
+import { renderCatalogue } from './render-tool-catalogue.mjs';
+import { navBlocks, withNav, indexBlock, stripNav } from './render-book-nav.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderReadmeClientsBlock, renderGuides, renderReadmeFaq, renderFaqList } from './render-clients.mjs';
 import { renderSite } from './render-site.mjs';
 import { ICON_PATHS } from './galaxy-logos.mjs';
+import { realClientGuides } from './build-book.mjs';
 
 const RULES = {
   env: 'env-vars', tools: 'tool-references', prompts: 'prompt-resource-references',
   links: 'markdown-links-toc', examples: 'tool-call-examples', endings: 'crlf',
-  website: 'website-counts', clients: 'client-references', configDuplicates: 'duplicate-config-entries',
+  website: 'website-counts', clients: 'client-references', configDuplicates: 'duplicate-config-entries', book: 'book-coverage',
 };
 // Names supplied by hosting runtimes or read through a parameterized env map.
 // They are checked through their documented family/flow rather than as literals.
@@ -86,7 +89,7 @@ function checker(root) {
       const actual = readme.slice(startAt, endAt + endMarker.length);
       if (actual !== expected) add('clients', 'README.md', lineAt(readme, startAt), 'client marker block differs from docs/clients.json; run npm run docs:clients');
       if (manifest.groups) {
-        for (const [file, content] of renderGuides(manifest)) if (read(root, file) !== content) add('clients', file, 1, 'generated guide is missing or stale; run npm run docs:clients');
+        for (const [file, content] of renderGuides(manifest)) if (stripNav(read(root, file)) !== content) add('clients', file, 1, 'generated guide is missing or stale; run npm run docs:clients');
         if (!readme.includes(`<!-- faq:start -->\n${renderReadmeFaq(manifest)}\n<!-- faq:end -->`)) add('clients', 'README.md', 1, 'FAQ block differs from docs/clients.json; run npm run docs:clients');
         const troubleshooting = read(root, 'docs/troubleshooting.md').replace(/\r\n/g, '\n');
         if (!troubleshooting.includes(`<!-- faq:start -->\n${renderFaqList(manifest)}\n<!-- faq:end -->`)) add('clients', 'docs/troubleshooting.md', 1, 'FAQ block differs from docs/clients.json; run npm run docs:clients');
@@ -113,7 +116,7 @@ function checker(root) {
             if (connection.reason) continue;
             const missing = [];
             if ((connection.steps || []).length < 3) missing.push('at least 3 steps');
-            if (!connection.verify?.prompt || !connection.verify?.expect) missing.push('a verify prompt and expected result');
+            if (!(connection.verify?.prompt || connection.verify?.action) || !connection.verify?.expect) missing.push('a verify prompt and expected result');
             if (!(connection.fails || []).length) missing.push('an "if it fails" entry');
             if (!Array.isArray(connection.needs)) missing.push('a needs list');
             if (missing.length) add('clients', 'docs/clients.json', 1, `${client.id} / ${mode} is missing ${missing.join(', ')}`);
@@ -353,6 +356,46 @@ function checker(root) {
         const clientName = first.replace(/\s+\(unverified\)$/i, '');
         if (inClientTable && !/^[-: ]+$/.test(first) && !listed.has(clientName)) add('clients', file, i + 1, `client table references unlisted client ${first}`);
       });
+    }
+  }
+
+  // 9. docs/book.json lists every document once, or excludes it with a reason. Skipped without a book.json.
+  const bookPath = path.join(root, 'docs/book.json');
+  if (fs.existsSync(bookPath)) {
+    const bookText = read(root, 'docs/book.json');
+    const lineOf = file => lineAt(bookText, Math.max(0, bookText.indexOf(`"${file}"`)));
+    let book = null;
+    try { book = JSON.parse(bookText); } catch { /* reported below */ }
+    if (!book || !Array.isArray(book.front) || !Array.isArray(book.parts)) add('book', 'docs/book.json', 1, 'expected front and parts arrays');
+    else {
+      const seenFiles = new Set();
+      const listed = [...book.front, ...book.parts.flatMap(part => part.chapters ?? []), ...(book.appendix?.chapters ?? []), ...(book.exclude ?? [])];
+      for (const item of listed) {
+        const file = item?.file;
+        if (typeof file !== 'string') { add('book', 'docs/book.json', 1, 'entry without a file'); continue; }
+        if (seenFiles.has(file)) add('book', 'docs/book.json', lineOf(file), `${file} is listed more than once`);
+        seenFiles.add(file);
+        if (!fs.existsSync(path.join(root, file))) add('book', 'docs/book.json', lineOf(file), `book entry ${file} does not exist`);
+      }
+      for (const item of book.exclude ?? []) if (typeof item?.reason !== 'string' || !item.reason.trim()) add('book', 'docs/book.json', lineOf(item?.file), `${item?.file} is excluded without a reason`);
+      const guideDir = book.appendix?.clientGuides;
+      if (guideDir) {
+        if (!fs.existsSync(path.join(root, guideDir))) add('book', 'docs/book.json', lineAt(bookText, bookText.indexOf('clientGuides')), `clientGuides ${guideDir} does not exist`);
+        for (const file of realClientGuides(root, guideDir)) {
+          if (seenFiles.has(file)) add('book', 'docs/book.json', lineOf(file), `${file} is listed more than once`);
+          seenFiles.add(file);
+        }
+      }
+      try {
+        if (seenFiles.has('docs/tool-catalogue.md') && stripNav(read(root, 'docs/tool-catalogue.md')) !== renderCatalogue(root)) add('book', 'docs/tool-catalogue.md', 1, 'tool catalogue is stale; run npm run docs:catalogue');
+        for (const [file, block] of navBlocks(root)) if (read(root, file) !== withNav(read(root, file), block)) add('book', file, 1, 'book navigation is missing or stale; run npm run docs:nav');
+        if (!read(root, 'docs/README.md').includes(indexBlock(root))) add('book', 'docs/README.md', 1, 'book index is missing or stale; run npm run docs:nav');
+      } catch (error) { add('book', 'docs/book.json', 1, `cannot render navigation: ${error.message}`); }
+      const candidates = [
+        ...filesUnder(root, 'docs').filter(f => /^docs\/(?:guides\/)?[^/]+\.md$/.test(f)),
+        ...realClientGuides(root, 'docs/guides/clients'),
+      ];
+      for (const file of candidates) if (!seenFiles.has(file)) add('book', file, 1, 'is not in docs/book.json; add it to a part or to exclude with a reason');
     }
   }
   return findings;

@@ -4,7 +4,7 @@ Host the server yourself in a container. Default: **Server**.
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: tested by us
 
 - **Local is not supported:** This entry deploys a server. Pick your AI client for npx.
 
@@ -47,9 +47,9 @@ No new container is needed when your team already hosts the server.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The client shows your Polarion user, or at least the tool list.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -67,4 +67,12 @@ Checked against the vendor documentation on 2026-10-24.
 - [Server implementation](https://github.com/phillipboesger/polarion-mcp/blob/main/Dockerfile)
 - [Server implementation](https://github.com/phillipboesger/polarion-mcp/blob/main/docs/deployment.md)
 
+Verified end to end:
+
+- Server: verified on 2026-12-17 with curl 8, polarion-mcp 1.12.1, Polarion 2606 (ghcr.io image 1.12.1, /health ok, MCP initialize plus execute getCurrentUser over HTTP, wrong PAT gives 401, OAuth metadata served over public HTTPS).
+
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect JetBrains AI Assistant](jetbrains-ai.md) | Next: [Connect Other MCP client (starts a local program)](generic-stdio.md)
+<!-- book-nav:end -->

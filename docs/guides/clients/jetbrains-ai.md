@@ -6,7 +6,7 @@ Documentation: [jetbrains.com/help/ai-assistant/mcp.html](https://www.jetbrains.
 
 Verification status:
 
-- Local: verified by documentation only
+- Local: based on vendor docs, not tested by us
 
 The vendor documents Streamable HTTP but no authentication configuration matching this server. This guide therefore offers npx or Docker stdio; remote URL is disabled rather than inventing a PAT header field.
 
@@ -88,9 +88,9 @@ Launches a local stdio container. It is not a shared HTTP team server.
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403 means this account lacks global REST read access; see Troubleshooting.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -100,7 +100,7 @@ Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403
 |---|---|
 | Status shows error or not connected | Select polarion and click Reconnect. Check the JSON and that Node.js 22+ is visible to the IDE. Per-server logs are in the mcp folder: Help > Show Log in Finder (macOS) or Show Log in Explorer (Windows), then open mcp. |
 | You cannot add servers | Your administrator may manage servers through JetBrains IDE Services or JetBrains Central and may block adding your own. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | Server stays off or does not restart after a change | Tick its checkbox and click Apply. You can also enable Automatically enable new and changed MCP servers. Use the icon in the Status column to review the tools it exposes. |
 
 ## Sources
@@ -117,3 +117,7 @@ Not confirmed in the vendor documentation:
 - The STDIO dialog also has a Working directory field; the page does not say whether it is needed for npx or docker.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Windsurf / Cascade](windsurf.md) | Next: [Connect Docker team server](docker.md)
+<!-- book-nav:end -->

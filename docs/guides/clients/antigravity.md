@@ -6,8 +6,8 @@ Documentation: [antigravity.google/docs/mcp](https://antigravity.google/docs/mcp
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 Antigravity CLI, IDE and App read the same mcp_config.json schema. Gemini CLI users can import their servers once; Gemini CLI itself keeps working for Code Assist and API-key users.
 
@@ -92,15 +92,15 @@ Remote MCP uses per-user PATs sent as a header. The client must be able to reach
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -111,7 +111,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 | polarion missing in /mcp | Check the JSON for typos. Edit ~/.gemini/config/mcp_config.json (or .agents/mcp_config.json in the workspace), save, then reload from the /mcp overlay or restart agy. |
 | Server shows disabled or no tools | Remove "disabled": true and check enabledTools or disabledTools in the entry. |
 | Connection or tool call times out | Defaults are 300 s to connect and 180 s per call. Set timeoutSeconds in the entry, or check that npx can start the server. |
-| 401 "Polarion did not accept this token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -119,7 +119,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 |---|---|
 | polarion missing or disconnected | Use serverUrl (or url), not httpUrl. Check the URL ends in /mcp and uses Streamable HTTP. |
 | Connection or tool call times out | Defaults are 300 s to connect and 180 s per call. Set timeoutSeconds in the entry and check the server is reachable. |
-| 401 "Polarion did not accept this token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
 
 ## Sources
 
@@ -137,3 +137,7 @@ Not confirmed in the vendor documentation:
 - Google lists no plan or licence requirement for MCP servers.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect GitHub Copilot](github-copilot.md) | Next: [Connect Gemini (Enterprise)](gemini-enterprise.md)
+<!-- book-nav:end -->

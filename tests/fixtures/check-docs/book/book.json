@@ -1,0 +1,23 @@
+{
+  "title": "Fixture guide",
+  "front": [
+    { "file": "README.md", "title": "Introduction" }
+  ],
+  "parts": [
+    {
+      "id": "one",
+      "title": "Part I: Fixture",
+      "chapters": [
+        { "file": "docs/configuration.md", "title": "Configuration" },
+        { "file": "docs/deployment.md", "title": "Deployment" },
+        { "file": "docs/security.md", "title": "Security" },
+        { "file": "docs/resources-and-prompts.md", "title": "Resources" }
+      ]
+    }
+  ],
+  "appendix": {
+    "title": "Appendix",
+    "chapters": []
+  },
+  "exclude": []
+}

@@ -2,76 +2,17 @@
 
 The server runs in a Docker container and your client connects to its URL. This is the supported way to host the HTTP server (other hosting options are in [Deployment](../deployment.md)). Use it for claude.ai, ChatGPT and other cloud clients, and for a team that shares one server.
 
-The only thing assumed is that your AI platform exists. Do Steps 1 and 2 first. Do Step 3 only if Polarion runs on the machine that runs Docker. In Option B that machine is the server from B1, so do Steps 2 and 3 there. Then do Option A or Option B:
+The only thing assumed is that your AI platform exists. Complete the prerequisites on the Docker host, then choose Option A or Option B:
 
 - Option A: your client runs on your own computer (for example Claude Code or Cursor). No HTTPS needed.
 - Option B: a cloud client or a team connects from the internet. Needs a public HTTPS address.
 
-## Words used here
-
-- Polarion: the ALM (application lifecycle management) system your AI works with. REST is the web interface the server uses to read it.
-- PAT (personal access token): a password-like token that lets the server act as you in Polarion.
-- Bearer: the word before the token in `Authorization: Bearer YOUR_PAT`. Type it as shown.
-- Docker: runs programs in isolated containers. Docker Compose starts several containers from one file.
-- Caddy: a web server that sits in front of the MCP server and handles HTTPS.
-- HTTPS and TLS: encrypted web traffic. The padlock in the browser shows it works. A certificate proves the site's identity.
-- DNS A record: a DNS entry that points a hostname such as `mcp.example.com` to a server's IP address.
-- Reverse proxy: a program in front of the server that accepts internet traffic and forwards it. Caddy is one.
-- OAuth: the browser sign-in that claude.ai and ChatGPT use. The server handles it with a secret.
-- Container and image: a container is one running, isolated program. An image is the packaged program it starts from.
-- VPS and SSH: a VPS is a rented virtual server. SSH logs in to it from your terminal.
-- `localhost`: your own computer. Inside a container it means the container itself.
-- `YOUR-MCP-HOST`: the full hostname you choose for the server, for example `mcp.example.com`. Use the same value everywhere.
-- Placeholders: capitals such as `YOUR-POLARION`, `YOUR_PAT`, `YOUR_USERNAME` and `YOUR-MCP-HOST` are placeholders. Replace them with your own values.
-- Commands are for macOS and Linux (Bash). On Windows run them in WSL (Windows Subsystem for Linux) or Git Bash.
-
 ## Prerequisites
 
-### Step 1: Install Docker
-
-Docker runs the server in an isolated container.
-
-1. Install Docker Desktop (macOS, Windows) or Docker Engine (Linux): <https://docs.docker.com/get-started/get-docker/>. On Linux also install the Compose plugin.
-2. Start Docker.
-3. Check both tools (on Linux you may need `sudo`, or add your user to the `docker` group):
-
-```bash
-docker run --rm hello-world
-docker compose version
-```
-
-Expected: a "Hello from Docker!" message, then a Compose version.
-
-If not: `Cannot connect to the Docker daemon` means Docker is not running. Start Docker Desktop, or on Linux `sudo systemctl start docker`.
-
-### Step 2: Polarion REST URL and token (PAT)
-
-- URL: your Polarion address plus `/polarion/rest/v1`, for example `https://polarion.mycompany.com/polarion/rest/v1`. The container must be able to reach it. A VPN-only Polarion is fine if the Docker host is on the VPN.
-- PAT: a password-like token. Open `https://YOUR-POLARION/polarion/#/user_tokens?id=YOUR_USERNAME`, enter a name and expiry, click Create Token and copy it at once.
-- "X-Rest-Token generation is not allowed"? Ask your Polarion administrator to add this to `polarion.properties` and restart Polarion:
-
-```
-com.siemens.polarion.rest.enabled=true
-com.siemens.polarion.rest.security.restApiToken.enabled=true
-```
-
-Test it (Windows PowerShell: `curl.exe`):
-
-```bash
-curl -i -H "Authorization: Bearer YOUR_PAT" "https://YOUR-POLARION/polarion/rest/v1/metadata"
-```
-
-Expected: `HTTP/1.1 200` with JSON containing `metadata` (Polarion 2512 or newer). On 2506, `/metadata` returns 404 and the server checks tokens with `GET /projects` instead, so the user needs global REST GET.
-
-If not: 401 means the token is wrong or expired. 403 means access denied. 404 means a wrong URL, or Polarion 2506 (no `/metadata`); on 2506 test `/projects?page[size]=1` instead. A timeout means a wrong address or a missing VPN.
-
-### Step 3: Polarion runs on the same machine as Docker (development only)
-
-Skip this for a real Polarion hostname. Inside a container `localhost` is the container itself, so it cannot reach Polarion that way.
-
-- Docker Desktop: use `host.docker.internal` as the host in `API_BASE_URL`.
-- Linux: add `--add-host=host.docker.internal:host-gateway` (or `extra_hosts: ["host.docker.internal:host-gateway"]` in Compose) and use the same host.
-- Polarion answers `request_rejected HTTP 400`? Polarion's own host allowlist rejects that name. Add it to `ALLOWED_HOSTS` on the Polarion container and recreate the container (a restart is not enough). Example value: `localhost,127.0.0.1,0.0.0.0,host.docker.internal`. See [Troubleshooting](../troubleshooting.md).
+- Complete [Polarion access and the token test](prerequisites.md#find-your-polarion-rest-url).
+- [Install Docker](prerequisites.md#for-the-server-setup-install-docker) on the Docker host.
+- For a local Polarion container, follow [same-machine setup](prerequisites.md#polarion-runs-on-the-same-machine-as-docker-development-only).
+- See the [glossary](../glossary.md) for unfamiliar terms.
 
 ## Option A: client on your own computer
 
@@ -106,7 +47,7 @@ Cloud clients connect from the internet, so the server needs a public HTTPS addr
 ### B1: Get a machine with a public IP
 
 1. Rent a small VPS (a virtual server from a hosting provider) or use any Linux server reachable from the internet. Note its public IPv4 address.
-2. Log in with SSH (`ssh user@IP-ADDRESS`) and repeat Step 1 on that machine to install Docker. Then run `docker run --rm hello-world` there.
+2. Log in with SSH (`ssh user@IP-ADDRESS`) and follow the [Docker installation](prerequisites.md#for-the-server-setup-install-docker) on that machine. Then run `docker run --rm hello-world` there.
 3. In its firewall (or the provider's security group) open ports 80 and 443 (plus 22 for SSH, or you lock yourself out), never 3000. Caddy needs port 80 to obtain the certificate.
 
 Expected: `hello-world` prints "Hello from Docker!".
@@ -239,11 +180,23 @@ docker compose -f compose.yaml -f m365.yaml up -d
 |---|---|---|
 | `claude.yaml` | claude.ai, Claude Desktop | `MCP_ALLOWED_REDIRECT_PRESETS: claude` |
 | `m365.yaml` | Microsoft 365 Copilot, Teams | `MCP_ALLOWED_REDIRECT_PRESETS: m365` |
-| `chatgpt.yaml` | ChatGPT connector | `MCP_ALLOWED_REDIRECT_PREFIXES` with the callback ChatGPT shows (see the [ChatGPT guide](clients/chatgpt-apps.md)) |
+| `chatgpt.yaml` | ChatGPT connector | `MCP_ALLOWED_REDIRECT_PRESETS=chatgpt` (see the [ChatGPT guide](clients/chatgpt-apps.md)) |
 | `mistral.yaml` | Mistral Le Chat | `MCP_ALLOWED_REDIRECT_PREFIXES` with the callback from the server log |
 | `proxy.yaml` | Outbound proxy to Polarion | `HTTPS_PROXY`, `NO_PROXY` |
 
+The preset overlays set the same variable, so later files override earlier ones. For two OAuth clients, list all presets in one value, for example `MCP_ALLOWED_REDIRECT_PRESETS: claude,m365`. See [configuration](../configuration.md).
+
 Polarion answers `request_rejected 400` when it does not accept the host name in `API_BASE_URL`. For the Polarion Docker image add that name to `ALLOWED_HOSTS` on the Polarion container (the [troubleshooting entry](../troubleshooting.md#allowed_hosts-recipe) has the full recipe).
+
+## Try Option B without a public server (testing only)
+
+A Cloudflare quick tunnel provides temporary HTTPS for testing. It has no uptime guarantee and is not for production.
+
+1. In `compose.yaml`, add `ports: ["127.0.0.1:3100:3000"]` to `mcp`. Start only that service with `docker compose up -d mcp`.
+2. Run `cloudflared tunnel --url http://127.0.0.1:3100`. It prints `https://RANDOM.trycloudflare.com`.
+3. Set `MCP_PUBLIC_URL` to that URL and `MCP_ALLOWED_HOSTS` to its hostname. Run `docker compose up -d mcp` again.
+
+The URL changes on each tunnel restart, so reconnect clients. A fresh hostname may need a minute for DNS to resolve. If `~/.cloudflared/config.yml` exists, its ingress rules override `--url` and requests return 404. Pass `--config` with an empty file to avoid that.
 
 ## Check that it works
 
@@ -273,11 +226,11 @@ echo "session: $SID"
 curl -s -X POST "$URL" \
   -H "Authorization: Bearer $PAT" -H "mcp-session-id: $SID" \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"getCurrentUser","arguments":{}}}'
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute","arguments":{"code":"return await polarion.getCurrentUser({})"}}}'
 unset PAT
 ```
 
-Expected: a session ID, then a `data:` line whose result contains your Polarion user.
+Expected: a session ID, then a `data:` line whose `execute` result contains your Polarion user.
 
 ## If it fails
 
@@ -285,8 +238,8 @@ Expected: a session ID, then a `data:` line whose result contains your Polarion 
 |---|---|
 | Certificate error | DNS is not ready yet or ports 80/443 are closed. Run `docker compose logs caddy`. |
 | 403 Origin or Host rejected | `MCP_ALLOWED_HOSTS` must equal the hostname in the URL exactly. |
-| 401 | The PAT is wrong or expired. Repeat the test in Step 2. |
-| 503 "Polarion could not be reached" | The container cannot reach `API_BASE_URL`. Check VPN, DNS and Step 3. |
+| 401 | The PAT is wrong or expired. Repeat the [token test](prerequisites.md#test-the-url-and-the-token). |
+| 503 "Polarion could not be reached" | The container cannot reach `API_BASE_URL`. Check VPN, DNS and the [same-machine setup](prerequisites.md#polarion-runs-on-the-same-machine-as-docker-development-only). |
 | Sign-in loops or `redirect_uri rejected` | Check `MCP_PUBLIC_URL`, the redirect setting and that `MCP_TOKEN_SECRET` did not change. |
 
 ## Update and stop
@@ -310,3 +263,7 @@ Pin a version by changing the image tag (`1.12.1`).
 Open the [guide for your client](../clients.md). Use `https://YOUR-MCP-HOST/mcp` (Option B) or `http://localhost:3000/mcp` (Option A, with your port if you changed it) as the server URL.
 
 Final check in your client: ask `Which Polarion user am I? Use getCurrentUser.` Expected: the client calls a Polarion tool and shows your user.
+
+<!-- book-nav:start -->
+Previous: [Local setup (npm / npx)](local-npm.md) | Next: [Connect your client](../clients.md)
+<!-- book-nav:end -->

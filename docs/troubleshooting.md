@@ -11,20 +11,7 @@ Setup problems: follow the [Local setup](guides/local-npm.md) or [Server setup](
 - Stdio and REST HTTP mode need `BEARER_TOKEN`. The Streamable HTTP MCP server needs `Authorization: Bearer <PAT>` on each MCP request.
 - If `API_BASE_URL` is unset, calls use the placeholder `https://polarion.example.com/polarion/rest/v1`.
 
-## Permissions: Three Separate Controls
-
-Polarion checks three things. A failure in one does not mean the others are wrong.
-
-1. **REST service enabled.** The instance must have its REST API active. If it is off, every call fails, including the login check.
-2. **REST method permission.** The account needs the method (GET, or a write method) for the endpoint, granted globally or in a project. A GET grant in one project does not allow global endpoints such as `/user` or `/projects`. Global grants can reach project roles, but they never bypass item access.
-3. **Item and resource permissions.** Access to a specific work item, document or test run is checked per item.
-
-What this means in practice:
-
-- `getCurrentUser` calls `GET /user`, a global endpoint. A project-only account can get a 403 there and still read its projects with `getProject(projectId)`. That 403 limits the endpoint; it is not a failed login.
-- Connecting does not need global GET on Polarion 2512+: the login check uses `GET /metadata`. On 2506 there is no `/metadata`, so the check reads `GET /projects` and the user needs global REST GET. A log line `GET /projects failed: permission_denied` means exactly that.
-- Do not grant global write permissions to make onboarding pass.
-- Upgrading from 1.4.1 to 1.4.2 changes the login check to `/metadata`. Update the image or package and recreate the container; a restart keeps the old image.
+See [Control what the AI can change](safe-writing.md#polarion-permissions-and-server-controls) for the separate permission controls.
 
 ## Connection and Login Errors (Q&A)
 
@@ -36,7 +23,7 @@ HTTP 200 with a usable metadata response allows connection. HTTP 401 rejects the
 **Can an OAuth client be read-only?**
 Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write.
 
-**It says 401 "Polarion did not accept this token".**
+**It says 401 "Polarion rejected the token".**
 The token was cut off, has expired, or belongs to another Polarion. Test the token with the `/metadata` request in the setup guide (docs/guides/local-npm.md or docs/troubleshooting.md) and create a new token.
 
 **It says 403 "Polarion denied access".**
@@ -176,7 +163,7 @@ The PAT is not printed or placed in command arguments. An authenticated metadata
 
 ## redirect_uri Rejected
 
-- Add the callback as an exact URI or trailing-slash prefix in `MCP_ALLOWED_REDIRECT_PREFIXES`, or enable a matching `MCP_ALLOWED_REDIRECT_PRESETS` name. Presets: `claude`, `chatgpt`, `vscode`, `cursor`, `copilot-studio`, `gemini`, `loopback`. Some presets intentionally contain no fixed callback; configure a verified exact callback for those clients.
+- Add the callback as an exact URI or trailing-slash prefix in `MCP_ALLOWED_REDIRECT_PREFIXES`, or enable a matching `MCP_ALLOWED_REDIRECT_PRESETS` name. Presets: `claude`, `chatgpt`, `vscode`, `cursor`, `copilot-studio`, `gemini`, `m365`, `mistral`, `loopback`. `vscode`, `copilot-studio`, `gemini` and `mistral` intentionally contain no fixed callback; configure a verified exact callback for those clients.
 - Check server logs for rejected registration URIs. CIMD clients may use any port on an `http:` loopback callback from their metadata document; other callbacks must match it exactly, and every callback must also pass the allowlist. If an allowlist is configured, clients with loopback callbacks such as Claude Code or VS Code need the `loopback` preset in `MCP_ALLOWED_REDIRECT_PRESETS` or a matching entry.
 
 ## Login Loops After Upgrade
@@ -192,14 +179,9 @@ The PAT is not printed or placed in command arguments. An authenticated metadata
 
 - Use `GET /api/tools` to list REST tool names. If an operation is missing or "Unknown tool", check `MCP_READ_ONLY`, `MCP_PROFILE=readonly`, `MCP_TOOLS` (names are case-sensitive; the startup log lists unknown ones) and, over the MCP endpoint, the `X-MCP-Readonly` header.
 
-## SDK PDF Not Found
 
-- SDK PDFs are not bundled. Copy files listed in `sdk/README.md` into `sdk/`.
+See [Common build problems](development.md#common-build-problems) for contributor build errors.
 
-## OpenAPI Generation Fails
-
-- Ensure `openapi.json` exists at the repository root and use a valid `BEARER_TOKEN` for download.
-
-## Missing Build Output
-
-- Run `npm run build` to generate `build/`.
+<!-- book-nav:start -->
+Previous: [Polarion MCP and the built-in MCP server in Polarion 2612](comparison.md) | Next: [Repository overview](repository-overview.md)
+<!-- book-nav:end -->

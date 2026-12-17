@@ -212,3 +212,7 @@ curl -s --max-time 5 http://polarion.example.com:3000/health || echo "refused, a
 ```
 
 Connector URL for the MCP client: `https://polarion.example.com/mcp`.
+
+<!-- book-nav:start -->
+Previous: [Security](security.md) | Next: [Upgrade, uninstall and operate](operations.md)
+<!-- book-nav:end -->

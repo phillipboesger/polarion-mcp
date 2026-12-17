@@ -6,7 +6,7 @@ Documentation: [platform.claude.com/docs/en/agents-and-tools/mcp-connector](http
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 - **Local is not supported:** Only public HTTP servers work; local stdio cannot connect.
 
@@ -71,9 +71,9 @@ The MCP connector is in beta and not covered by zero data retention. Only tool c
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Response has mcp_tool_use and mcp_tool_result blocks, then your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -85,7 +85,7 @@ Expected: Response has mcp_tool_use and mcp_tool_result blocks, then your Polari
 | Validation error about mcp_toolset or mcp_server_name | Every server in mcp_servers must be referenced by exactly one mcp_toolset, and mcp_server_name must match the server's name. |
 | The API cannot connect to the server | The URL must be https:// and publicly reachable. localhost and stdio servers cannot be used. |
 | Claude does not call the Polarion tools | Claude calls MCP tools when the request needs them; ask for something that maps to a tool, such as the current user. General questions are answered without tools. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ## Sources
 
@@ -100,3 +100,7 @@ Not confirmed in the vendor documentation:
 - The doc does not state a limit on the number of mcp_servers per request.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Claude Code](claude-code.md) | Next: [Connect ChatGPT connector](chatgpt-apps.md)
+<!-- book-nav:end -->

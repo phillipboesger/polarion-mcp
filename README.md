@@ -136,7 +136,7 @@ By default it can read and write whatever your PAT allows, without a server prom
 | A preview of one write without saving | `dry_run: true` on the call |
 | Refuse an update if the item changed since it was read (checked just before the write) | `expected_updated` on `patchWorkItem` / `patchDocument` |
 
-Confirmation does not cover every bulk write, and a preview is not an approval. Details: [restrict what the AI can do](docs/configuration.md#restrict-what-the-ai-can-do) · [security](docs/security.md).
+Confirmation does not cover every bulk write, and a preview is not an approval. Details: [restrict what the AI can do](docs/safe-writing.md#profiles-tool-allowlists-and-policy) · [security](docs/security.md).
 
 ### How the AI sees the API
 
@@ -198,7 +198,7 @@ Polarion enforces the permissions of the token owner. Server mode uses each call
 </details>
 <details><summary>Can I limit the server to read-only?</summary>
 
-Yes: set `MCP_READ_ONLY=1` and restart. To allow only some operations, list them in `MCP_TOOLS`, for example `all-reads,patchWorkItem`. In write-enabled sessions every write tool can preview with `dry_run: true`.
+Yes: set `MCP_READ_ONLY=true` and restart. To allow only some operations, list them in `MCP_TOOLS`, for example `all-reads,patchWorkItem`. In write-enabled sessions every write tool can preview with `dry_run: true`.
 
 </details>
 <details><summary>My AI client says "Disconnected" or "Failed to connect".</summary>
@@ -211,6 +211,8 @@ More answers: [docs/clients.md](docs/clients.md#more-questions).
 <!-- faq:end -->
 
 ## Documentation
+
+Start the full guide with the [introduction](docs/introduction.md) and consult the [glossary](docs/glossary.md).
 
 | I want to | Read |
 |---|---|

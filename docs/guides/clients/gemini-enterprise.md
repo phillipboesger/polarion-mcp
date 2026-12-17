@@ -6,7 +6,7 @@ Documentation: [docs.cloud.google.com/gemini/enterprise/docs/connectors/custom-m
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 An administrator may need to override the organization policy that blocks custom MCP data stores. Tools are disabled until you enable them.
 
@@ -60,9 +60,9 @@ Only Streamable HTTP is supported (not SSE) and the server needs a certificate f
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Gemini Enterprise calls a Polarion action and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -75,7 +75,7 @@ Expected: Gemini Enterprise calls a Polarion action and shows your Polarion user
 | Tools missing in Actions | Click Reload custom actions. Tools stay disabled until you enable them. |
 | Certificate or transport error | Use a publicly trusted CA certificate and Streamable HTTP; SSE is not supported. |
 | Session fails after the access token expires | Request offline_access in Scopes (or access_type=offline in Authorization URL Parameters) so refresh tokens are issued. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ## Sources
 
@@ -92,3 +92,7 @@ Not confirmed in the vendor documentation:
 - Google has no dedicated testing or error-message section; the final prompt step is generic.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Antigravity (CLI + IDE)](antigravity.md) | Next: [Connect Cursor](cursor.md)
+<!-- book-nav:end -->

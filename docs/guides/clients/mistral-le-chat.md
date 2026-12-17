@@ -6,7 +6,7 @@ Documentation: [docs.mistral.ai/le-chat/knowledge-integrations/connectors/mcp-co
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 Operated by Mistral AI in France. Le Chat registers itself (DCR) and may send an empty client secret.
 
@@ -56,9 +56,9 @@ Le Chat registers itself (DCR). If login fails with a redirect_uri error, copy t
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: Le Chat calls getCurrentUser and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -67,7 +67,7 @@ Expected: Le Chat calls getCurrentUser and shows your Polarion user.
 | Symptom | Fix |
 |---|---|
 | "MCP connection requires additional information or is invalid" | Check the endpoint path (/mcp), HTTPS with a valid certificate, that unauthenticated requests get 401 with a WWW-Authenticate header, and that the server answers the initialize call. Test with the MCP Inspector or curl. |
-| 401 "Polarion did not accept this token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
 | Sign-in ends with a redirect_uri error | Add the rejected callback from the server log to MCP_ALLOWED_REDIRECT_PREFIXES and restart. |
 | Add Connector or Custom MCP Connector not available | Only administrators can add custom connectors. Ask your Le Chat admin. |
 
@@ -86,3 +86,7 @@ Not confirmed in the vendor documentation:
 - Not yet tested with a Le Chat account.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Microsoft 365 Copilot / Teams](m365-copilot.md) | Next: [Connect Open WebUI or LibreChat with your own models](self-hosted.md)
+<!-- book-nav:end -->

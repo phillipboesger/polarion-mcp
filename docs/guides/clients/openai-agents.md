@@ -6,8 +6,8 @@ Documentation: [openai.github.io/openai-agents-python/mcp](https://openai.github
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 ## Prerequisites
 
@@ -105,15 +105,15 @@ Put the token in headers, not in the URL. cache_tools_list=True is only for serv
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The printed final_output names your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The printed final_output names your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -123,7 +123,7 @@ Expected: The printed final_output names your Polarion user.
 |---|---|
 | RuntimeError or 'server not initialized' | Use the server only inside the async with block, and call Runner.run before it ends. |
 | Timeout while starting the server | The default client_session_timeout_seconds is 5. Raise it (the snippet uses 60) and run npx -y polarion-mcp once in a terminal so the package is cached, then retry. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -150,3 +150,7 @@ Not confirmed in the vendor documentation:
 - Whether the env of MCPServerStdio is merged with or replaces the parent environment: that is implemented in the mcp SDK, not in openai-agents.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect OpenAI Responses API](openai-api.md) | Next: [Connect Codex](codex-cli.md)
+<!-- book-nav:end -->

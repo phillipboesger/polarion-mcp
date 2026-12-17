@@ -6,8 +6,8 @@ Documentation: [code.visualstudio.com/docs/agents/reference/mcp-configuration](h
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 MCP works in VS Code, Visual Studio, JetBrains IDEs, Xcode and Eclipse. On Copilot Business and Enterprise an organization policy ("MCP servers in Copilot") is off by default and an admin must enable it; Copilot Free, Pro, Pro+ and Max are not governed by it. JetBrains AI Assistant is a separate client.
 
@@ -161,15 +161,15 @@ Taken from GitHub Docs (remote server with a PAT). Not tested against this serve
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -180,7 +180,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 | 'npx not found' or 'command not found' | Install Node.js 22+, then fully quit and reopen the IDE. Stdio servers need the runtime on the PATH of the IDE's environment. |
 | No Polarion tools in the tools list | VS Code: run MCP: List Servers, select polarion, choose Show Output; after edits choose Restart Server. Check the server status shows Running. Visual Studio: enable the tools in the tool picker. |
 | Copilot Business/Enterprise: MCP blocked | Your organisation must enable the policy 'MCP servers in Copilot' (off by default; Free, Pro, Pro+ and Max are not governed by it). An enterprise MCP allowlist can also block the server; local configuration cannot override it. Ask your GitHub admin. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -189,7 +189,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 | No Polarion tools in the tools list | VS Code: run MCP: List Servers, select polarion, choose Show Output; after edits choose Restart Server. Check the server status shows Running. Visual Studio: enable the tools in the tool picker. |
 | Copilot Business/Enterprise: MCP blocked | Your organisation must enable the policy 'MCP servers in Copilot' (off by default; Free, Pro, Pro+ and Max are not governed by it). An enterprise MCP allowlist can also block the server; local configuration cannot override it. Ask your GitHub admin. |
 | The server cannot be reached | The URL must be reachable from your machine over HTTPS. Check the endpoint and your network or proxy. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ## Sources
 
@@ -213,3 +213,7 @@ Not confirmed in the vendor documentation:
 - Earlier versions of this entry called Eclipse, JetBrains and Visual Studio support public preview; the current GitHub and Visual Studio pages do not state a preview status.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Microsoft Copilot Studio](copilot-studio.md) | Next: [Connect Antigravity (CLI + IDE)](antigravity.md)
+<!-- book-nav:end -->

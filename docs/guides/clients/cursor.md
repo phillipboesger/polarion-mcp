@@ -6,8 +6,8 @@ Documentation: [cursor.com/docs/mcp](https://cursor.com/docs/mcp)
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: based on vendor docs, not tested by us
+- Server: based on vendor docs, not tested by us
 
 ## Prerequisites
 
@@ -92,15 +92,15 @@ Remote MCP uses per-user PATs. The client must be able to reach this URL. Cursor
 
 ### Local
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ### Server
 
-Ask your assistant: `Which Polarion user am I? Use getCurrentUser.`
+Ask your assistant: `Which Polarion user am I? Use the Polarion tools.`
 
-Expected: The assistant calls a Polarion tool and shows your Polarion user.
+Expected: The assistant runs execute (or getCurrentUser in full mode) and shows your Polarion user.
 
 ## If it fails
 
@@ -110,7 +110,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 |---|---|
 | polarion missing or its toggle is off | Check the JSON is valid. Servers are enabled and disabled under Customize; a disabled server does not load and does not appear in chat. After editing the file, restart Cursor. |
 | Server fails to connect | Press Cmd/Ctrl+Shift+U, choose MCP Logs in the Output panel and read the initialization and error lines. A crashed or timed-out server only fails its own tool call; other servers keep working. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | A tool call waits for approval | Cursor asks before running MCP tools by default. Click the arrow beside the tool name to see its arguments, then approve. Run Modes control this. |
 | Team blocks the server | An admin can restrict servers with an MCP Allowlist (Team Settings > MCP Configuration): command entries approve stdio servers, URL entries approve remote servers. Ask the admin to add yours. |
 | spawn npx ENOENT or command not found | npx is not on the path Cursor sees. Install Node.js 22+ and restart Cursor, or put the full path to npx in command. |
@@ -121,7 +121,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 |---|---|
 | polarion missing or its toggle is off | Check the JSON is valid. Servers are enabled and disabled under Customize; a disabled server does not load and does not appear in chat. After editing the file, restart Cursor. |
 | Server fails to connect | Press Cmd/Ctrl+Shift+U, choose MCP Logs in the Output panel and read the initialization and error lines. A crashed or timed-out server only fails its own tool call; other servers keep working. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | A tool call waits for approval | Cursor asks before running MCP tools by default. Click the arrow beside the tool name to see its arguments, then approve. Run Modes control this. |
 | Team blocks the server | An admin can restrict servers with an MCP Allowlist (Team Settings > MCP Configuration): command entries approve stdio servers, URL entries approve remote servers. Ask the admin to add yours. |
 
@@ -139,3 +139,7 @@ Not confirmed in the vendor documentation:
 - Docs do not give a Settings menu path for MCP; only Customize in the sidebar is documented.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Gemini (Enterprise)](gemini-enterprise.md) | Next: [Connect Windsurf / Cascade](windsurf.md)
+<!-- book-nav:end -->

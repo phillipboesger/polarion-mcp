@@ -43,4 +43,8 @@ Deviations on older releases are listed below. When an older release lacks an en
 
 ## Status writes
 
-The status guard applies only to Work Items. Polarion 2612 Test Run PATCH has no `workflowAction`; direct status writes skip conditions and functions and accept invalid IDs. Document PATCH accepts `workflowAction`, but REST cannot list document actions. Use an action ID from the project workflow configuration; direct status writes skip conditions and functions and accept any ID. See [usage.md](./usage.md#status-transition-guard).
+The status guard applies only to Work Items. Polarion 2612 Test Run PATCH has no `workflowAction`; direct status writes skip conditions and functions and accept invalid IDs. Document PATCH accepts `workflowAction`, but REST cannot list document actions. Use an action ID from the project workflow configuration; direct status writes skip conditions and functions and accept any ID. See [usage.md](./safe-writing.md#status-transition-guard).
+
+<!-- book-nav:start -->
+Previous: [Upgrade, uninstall and operate](operations.md) | Next: [Polarion MCP and the built-in MCP server in Polarion 2612](comparison.md)
+<!-- book-nav:end -->

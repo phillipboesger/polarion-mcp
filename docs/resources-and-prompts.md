@@ -30,3 +30,7 @@ The server provides eight guided prompts:
 - `triage_new_work_items`: reviews recent items and suggests next actions without changing them.
 
 The prompt templates use the real tools in `src/tools.ts`, including `getProjectFieldsMetadata`, `getAvailableEnumOptionsForWorkItemType`, and `getWorkItem`.
+
+<!-- book-nav:start -->
+Previous: [Code Mode](code-mode.md) | Next: [Control what the AI can change](safe-writing.md)
+<!-- book-nav:end -->

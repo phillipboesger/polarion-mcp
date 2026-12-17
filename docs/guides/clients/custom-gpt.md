@@ -6,7 +6,7 @@ Documentation: [developers.openai.com/api/docs/actions/getting-started](https://
 
 Verification status:
 
-- Server: verified by documentation only
+- Server: based on vendor docs, not tested by us
 
 - **Local is not supported:** GPT Actions need a public REST wrapper, not the MCP server or npx.
 
@@ -85,3 +85,7 @@ Not confirmed in the vendor documentation:
 - Limits (schema size, timeouts, action count): not stated by OpenAI on these pages.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect ChatGPT connector](chatgpt-apps.md) | Next: [Connect OpenAI Responses API](openai-api.md)
+<!-- book-nav:end -->
