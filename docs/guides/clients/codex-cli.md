@@ -29,7 +29,7 @@ docker run -d --name polarion-mcp \
   -p 127.0.0.1:3000:3000 \
   -e API_BASE_URL=https://polarion.company.example/polarion/rest/v1 \
   -e MCP_ALLOWED_HOSTS=localhost:3000,127.0.0.1:3000 \
-  ghcr.io/phillipboesger/polarion-mcp:1.12.1
+  ghcr.io/phillipboesger/polarion-mcp:1.12.2
 ```
 
 The image starts Streamable HTTP at http://localhost:3000/mcp. Each caller sends their own Polarion PAT. For team access, proxy HTTPS to the loopback port, forward the public Host, and add your public hostname to MCP_ALLOWED_HOSTS. Cloud connectors also need OAuth; their Docker choice includes that configuration.
@@ -123,8 +123,8 @@ Checked against the vendor documentation on 2026-10-30.
 
 Verified end to end:
 
-- Local: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.1, Polarion 2606 (codex mcp add stdio, codex exec called execute getCurrentUser).
-- Server: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.1, Polarion 2606 (codex mcp add --url with --bearer-token-env-var against the Docker server behind an HTTPS tunnel, codex exec called execute getCurrentUser).
+- Local: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.2, Polarion 2606 (codex mcp add stdio, codex exec called execute getCurrentUser).
+- Server: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.2, Polarion 2606 (codex mcp add --url with --bearer-token-env-var against the Docker server behind an HTTPS tunnel, codex exec called execute getCurrentUser).
 
 Not confirmed in the vendor documentation:
 
