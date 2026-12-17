@@ -75,7 +75,7 @@ Expected: The agent calls getCurrentUser and shows your Polarion user.
 
 | Symptom | Fix |
 |---|---|
-| 401 "Polarion did not accept this token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
 | Sign-in ends with a redirect_uri error | The administrator must set MCP_ALLOWED_REDIRECT_PRESETS=m365 on the server. |
 | Provisioning works but every tool call returns 404 | The auth config ID in the manifest is wrong or the registration is bound to a Teams app ID. Recreate it with Any Teams app. |
 | Custom App Upload Enabled or Copilot Access Enabled is missing in the Accounts pane | Ask your Microsoft 365 admin to turn on Upload custom apps and Copilot access for your account. |

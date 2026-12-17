@@ -23,7 +23,7 @@ HTTP 200 with a usable metadata response allows connection. HTTP 401 rejects the
 **Can an OAuth client be read-only?**
 Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write.
 
-**It says 401 "Polarion did not accept this token".**
+**It says 401 "Polarion rejected the token".**
 The token was cut off, has expired, or belongs to another Polarion. Test the token with the `/metadata` request in the setup guide (docs/guides/local-npm.md or docs/troubleshooting.md) and create a new token.
 
 **It says 403 "Polarion denied access".**

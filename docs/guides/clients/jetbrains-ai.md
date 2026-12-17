@@ -100,7 +100,7 @@ Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403
 |---|---|
 | Status shows error or not connected | Select polarion and click Reconnect. Check the JSON and that Node.js 22+ is visible to the IDE. Per-server logs are in the mcp folder: Help > Show Log in Finder (macOS) or Show Log in Explorer (Windows), then open mcp. |
 | You cannot add servers | Your administrator may manage servers through JetBrains IDE Services or JetBrains Central and may block adding your own. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | Server stays off or does not restart after a change | Tick its checkbox and click Apply. You can also enable Automatically enable new and changed MCP servers. Use the icon in the Status column to review the tools it exposes. |
 
 ## Sources

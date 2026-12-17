@@ -75,7 +75,7 @@ Expected: Gemini Enterprise calls a Polarion action and shows your Polarion user
 | Tools missing in Actions | Click Reload custom actions. Tools stay disabled until you enable them. |
 | Certificate or transport error | Use a publicly trusted CA certificate and Streamable HTTP; SSE is not supported. |
 | Session fails after the access token expires | Request offline_access in Scopes (or access_type=offline in Authorization URL Parameters) so refresh tokens are issued. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ## Sources
 

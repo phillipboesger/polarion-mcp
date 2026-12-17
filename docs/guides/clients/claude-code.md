@@ -89,7 +89,7 @@ Expected: Claude shows your Polarion user. /mcp shows polarion as connected.
 | Connection timed out at startup | The first npx run can take longer than the 30 second startup limit. Start with MCP_TIMEOUT=60000 claude (PowerShell: $env:MCP_TIMEOUT = "60000"; claude). |
 | Server polarion already exists | Run claude mcp remove polarion (add --scope local or user if it exists in several scopes), then add it again. |
 | Server connects but no tools appear | Select polarion in /mcp to see its tools. An empty list usually means a missing variable: check that both --env values were passed. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -101,7 +101,7 @@ Expected: Claude shows your Polarion user. /mcp shows polarion as connected.
 | MCP endpoint not found at <origin> | The server answered 404. Run claude mcp get polarion to see the full URL, compare the path with /mcp, then remove and re-add with the right URL. |
 | Connection timed out at startup | Start with a higher MCP_TIMEOUT in milliseconds, for example MCP_TIMEOUT=60000 claude (PowerShell: $env:MCP_TIMEOUT = "60000"; claude). |
 | Server polarion already exists | Run claude mcp remove polarion (add --scope local or user if it exists in several scopes), then add it again. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ## Sources
 

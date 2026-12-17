@@ -102,7 +102,7 @@ Expected: Codex asks to call getCurrentUser; approve it. It shows your Polarion 
 | polarion shows a startup timeout | The default startup_timeout_sec is 10. Set startup_timeout_sec = 30 under [mcp_servers.polarion], or run npx -y polarion-mcp once beforehand. |
 | Server missing in /mcp after adding | Restart Codex. In the IDE select "Restart extension"; in the desktop app select Restart after saving. Run codex mcp list to confirm the entry exists. |
 | Server added in a project but missing elsewhere | A project .codex/config.toml only applies to trusted projects. Add the server to ~/.codex/config.toml instead. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 

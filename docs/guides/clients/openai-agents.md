@@ -123,7 +123,7 @@ Expected: The printed final_output names your Polarion user.
 |---|---|
 | RuntimeError or 'server not initialized' | Use the server only inside the async with block, and call Runner.run before it ends. |
 | Timeout while starting the server | The default client_session_timeout_seconds is 5. Raise it (the snippet uses 60) and run npx -y polarion-mcp once in a terminal so the package is cached, then retry. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 

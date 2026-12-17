@@ -111,7 +111,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 | polarion missing in /mcp | Check the JSON for typos. Edit ~/.gemini/config/mcp_config.json (or .agents/mcp_config.json in the workspace), save, then reload from the /mcp overlay or restart agy. |
 | Server shows disabled or no tools | Remove "disabled": true and check enabledTools or disabledTools in the entry. |
 | Connection or tool call times out | Defaults are 300 s to connect and 180 s per call. Set timeoutSeconds in the entry, or check that npx can start the server. |
-| 401 "Polarion did not accept this token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -119,7 +119,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 |---|---|
 | polarion missing or disconnected | Use serverUrl (or url), not httpUrl. Check the URL ends in /mcp and uses Streamable HTTP. |
 | Connection or tool call times out | Defaults are 300 s to connect and 180 s per call. Set timeoutSeconds in the entry and check the server is reachable. |
-| 401 "Polarion did not accept this token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
 
 ## Sources
 

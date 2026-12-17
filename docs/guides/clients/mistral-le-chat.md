@@ -67,7 +67,7 @@ Expected: Le Chat calls getCurrentUser and shows your Polarion user.
 | Symptom | Fix |
 |---|---|
 | "MCP connection requires additional information or is invalid" | Check the endpoint path (/mcp), HTTPS with a valid certificate, that unauthenticated requests get 401 with a WWW-Authenticate header, and that the server answers the initialize call. Test with the MCP Inspector or curl. |
-| 401 "Polarion did not accept this token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off or expired. Create a new token and paste it unchanged. |
 | Sign-in ends with a redirect_uri error | Add the rejected callback from the server log to MCP_ALLOWED_REDIRECT_PREFIXES and restart. |
 | Add Connector or Custom MCP Connector not available | Only administrators can add custom connectors. Ask your Le Chat admin. |
 

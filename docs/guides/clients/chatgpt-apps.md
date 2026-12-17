@@ -70,7 +70,7 @@ Expected: ChatGPT calls a Polarion tool and shows your Polarion user. Expand the
 |---|---|
 | Add custom MCP server option is missing | Your workspace administrator has not allowed custom MCP servers for you, or Lockdown or another security restriction applies. Ask them to enable it. |
 | Sign-in fails with a redirect_uri error | Send the callback address ChatGPT shows to the admin for MCP_ALLOWED_REDIRECT_PREFIXES. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | ChatGPT does not show new or changed Polarion tools | Open the app's details page in the app settings and refresh the app. Refreshing pulls new tools, descriptions and server instructions. |
 | ChatGPT calls the wrong tool or no tool | Name the app and the tool in the prompt, for example use the Polarion tool getCurrentUser, or tell it which tools to avoid. |
 

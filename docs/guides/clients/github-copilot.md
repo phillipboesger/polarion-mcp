@@ -180,7 +180,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 | 'npx not found' or 'command not found' | Install Node.js 22+, then fully quit and reopen the IDE. Stdio servers need the runtime on the PATH of the IDE's environment. |
 | No Polarion tools in the tools list | VS Code: run MCP: List Servers, select polarion, choose Show Output; after edits choose Restart Server. Check the server status shows Running. Visual Studio: enable the tools in the tool picker. |
 | Copilot Business/Enterprise: MCP blocked | Your organisation must enable the policy 'MCP servers in Copilot' (off by default; Free, Pro, Pro+ and Max are not governed by it). An enterprise MCP allowlist can also block the server; local configuration cannot override it. Ask your GitHub admin. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -189,7 +189,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 | No Polarion tools in the tools list | VS Code: run MCP: List Servers, select polarion, choose Show Output; after edits choose Restart Server. Check the server status shows Running. Visual Studio: enable the tools in the tool picker. |
 | Copilot Business/Enterprise: MCP blocked | Your organisation must enable the policy 'MCP servers in Copilot' (off by default; Free, Pro, Pro+ and Max are not governed by it). An enterprise MCP allowlist can also block the server; local configuration cannot override it. Ask your GitHub admin. |
 | The server cannot be reached | The URL must be reachable from your machine over HTTPS. Check the endpoint and your network or proxy. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ## Sources
 

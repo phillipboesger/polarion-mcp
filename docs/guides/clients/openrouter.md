@@ -90,7 +90,7 @@ Expected: The model calls getCurrentUser and shows your Polarion user.
 
 | Symptom | Fix |
 |---|---|
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | Failed to connect to MCP server | Read the Open WebUI server log. Typical fixes: with Bearer the Key must not be empty (an empty Bearer sends an empty Authorization header); raise MCP_INITIALIZE_TIMEOUT (default 10 seconds) for a slow server; if the Function Name Filter List is empty, try a single comma. |
 | External Tool Servers is greyed out or the Add Connection menu is missing | ENABLE_TOOL_SERVERS is False, or your account is not an administrator. Only admins can add MCP servers. |
 | Endless loading spinner after saving | The MCP config was saved as an OpenAPI connection (console: Cannot convert undefined or null to object). Delete the connection, refresh and re-add it with Type MCP (Streamable HTTP). |

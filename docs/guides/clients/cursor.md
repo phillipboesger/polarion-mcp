@@ -110,7 +110,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 |---|---|
 | polarion missing or its toggle is off | Check the JSON is valid. Servers are enabled and disabled under Customize; a disabled server does not load and does not appear in chat. After editing the file, restart Cursor. |
 | Server fails to connect | Press Cmd/Ctrl+Shift+U, choose MCP Logs in the Output panel and read the initialization and error lines. A crashed or timed-out server only fails its own tool call; other servers keep working. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | A tool call waits for approval | Cursor asks before running MCP tools by default. Click the arrow beside the tool name to see its arguments, then approve. Run Modes control this. |
 | Team blocks the server | An admin can restrict servers with an MCP Allowlist (Team Settings > MCP Configuration): command entries approve stdio servers, URL entries approve remote servers. Ask the admin to add yours. |
 | spawn npx ENOENT or command not found | npx is not on the path Cursor sees. Install Node.js 22+ and restart Cursor, or put the full path to npx in command. |
@@ -121,7 +121,7 @@ Expected: The assistant calls a Polarion tool and shows your Polarion user.
 |---|---|
 | polarion missing or its toggle is off | Check the JSON is valid. Servers are enabled and disabled under Customize; a disabled server does not load and does not appear in chat. After editing the file, restart Cursor. |
 | Server fails to connect | Press Cmd/Ctrl+Shift+U, choose MCP Logs in the Output panel and read the initialization and error lines. A crashed or timed-out server only fails its own tool call; other servers keep working. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 | A tool call waits for approval | Cursor asks before running MCP tools by default. Click the arrow beside the tool name to see its arguments, then approve. Run Modes control this. |
 | Team blocks the server | An admin can restrict servers with an MCP Allowlist (Team Settings > MCP Configuration): command entries approve stdio servers, URL entries approve remote servers. Ask the admin to add yours. |
 

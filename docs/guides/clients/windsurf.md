@@ -167,7 +167,7 @@ Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403
 | Too many tools: some are missing | Cascade allows 100 enabled tools in total across all MCP servers. Switch off other servers, or open the MCPs page, select the server and switch off individual tools. |
 | Nothing changes in Devin Local agent | This mcp_config.json only applies to the legacy Cascade agent. For the Devin Local agent use Customize > MCPs or the alternative below. |
 | MCP is missing or disabled on a team plan | On Teams and Enterprise, admins control MCP access and may keep an allowlist; once one server is allowlisted, all others are blocked. The Server ID must match your mcp_config.json key (polarion) exactly, including case. |
-| 401 "Polarion did not accept this token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
+| 401 "Polarion rejected the token" | The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged. |
 
 ### Server
 
@@ -176,7 +176,7 @@ Expected: The assistant calls getCurrentUser and shows your Polarion user. A 403
 | Too many tools: some are missing | Cascade allows 100 enabled tools in total across all MCP servers. Switch off other servers, or open the MCPs page, select the server and switch off individual tools. |
 | Nothing changes in Devin Local agent | This mcp_config.json only applies to the legacy Cascade agent. For the Devin Local agent use Customize > MCPs or the alternative below. |
 | MCP is missing or disabled on a team plan | On Teams and Enterprise, admins control MCP access and may keep an allowlist; once one server is allowlisted, all others are blocked. The Server ID must match your mcp_config.json key (polarion) exactly, including case. |
-| 401 or 'Polarion did not accept this token' | PAT is wrong, expired or revoked. Create a new PAT in Polarion and paste it again. |
+| 401 or 'Polarion rejected the token' | PAT is wrong, expired or revoked. Create a new PAT in Polarion and paste it again. |
 | Server shows an error or never connects | Open the /mcp address in a browser. If it does not load, the address is wrong or unreachable. |
 
 ## Sources

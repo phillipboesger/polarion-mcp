@@ -454,7 +454,7 @@
             "fix": "Read mcp-server-polarion.log in the log folder above, check API_BASE_URL and the PAT, then restart Claude Desktop."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ]
@@ -493,7 +493,7 @@
             "fix": "The administrator must set MCP_ALLOWED_REDIRECT_PRESETS=claude on the server."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -571,7 +571,7 @@
             "fix": "The administrator must set MCP_ALLOWED_REDIRECT_PRESETS=claude on the server."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -648,7 +648,7 @@
             "fix": "Select polarion in /mcp to see its tools. An empty list usually means a missing variable: check that both --env values were passed."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ]
@@ -697,7 +697,7 @@
             "fix": "Run claude mcp remove polarion (add --scope local or user if it exists in several scopes), then add it again."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ],
@@ -764,7 +764,7 @@
             "fix": "Claude calls MCP tools when the request needs them; ask for something that maps to a tool, such as the current user. General questions are answered without tools."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ],
@@ -826,7 +826,7 @@
             "fix": "Send the callback address ChatGPT shows to the admin for MCP_ALLOWED_REDIRECT_PREFIXES."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -1019,7 +1019,7 @@
             "fix": "The default client_session_timeout_seconds is 5. Raise it (the snippet uses 60) and run npx -y polarion-mcp once in a terminal so the package is cached, then retry."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ]
@@ -1114,7 +1114,7 @@
             "fix": "A project .codex/config.toml only applies to trusted projects. Add the server to ~/.codex/config.toml instead."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ]
@@ -1219,7 +1219,7 @@
             "fix": "The server must be reachable over public HTTPS. http://localhost:3000/mcp will not work."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -1300,7 +1300,7 @@
             "fix": "Your organisation must enable the policy 'MCP servers in Copilot' (off by default; Free, Pro, Pro+ and Max are not governed by it). An enterprise MCP allowlist can also block the server; local configuration cannot override it. Ask your GitHub admin."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ]
@@ -1338,7 +1338,7 @@
             "fix": "The URL must be reachable from your machine over HTTPS. Check the endpoint and your network or proxy."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ],
@@ -1463,7 +1463,7 @@
             "fix": "Defaults are 300 s to connect and 180 s per call. Set timeoutSeconds in the entry, or check that npx can start the server."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off or expired. Create a new token and paste it unchanged."
           }
         ]
@@ -1495,7 +1495,7 @@
             "fix": "Defaults are 300 s to connect and 180 s per call. Set timeoutSeconds in the entry and check the server is reachable."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off or expired. Create a new token and paste it unchanged."
           }
         ],
@@ -1575,7 +1575,7 @@
             "fix": "Request offline_access in Scopes (or access_type=offline in Authorization URL Parameters) so refresh tokens are issued."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ],
@@ -1641,7 +1641,7 @@
             "fix": "Press Cmd/Ctrl+Shift+U, choose MCP Logs in the Output panel and read the initialization and error lines. A crashed or timed-out server only fails its own tool call; other servers keep working."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -1686,7 +1686,7 @@
             "fix": "Press Cmd/Ctrl+Shift+U, choose MCP Logs in the Output panel and read the initialization and error lines. A crashed or timed-out server only fails its own tool call; other servers keep working."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -1759,7 +1759,7 @@
             "fix": "On Teams and Enterprise, admins control MCP access and may keep an allowlist; once one server is allowlisted, all others are blocked. The Server ID must match your mcp_config.json key (polarion) exactly, including case."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ],
@@ -1814,7 +1814,7 @@
             "fix": "On Teams and Enterprise, admins control MCP access and may keep an allowlist; once one server is allowlisted, all others are blocked. The Server ID must match your mcp_config.json key (polarion) exactly, including case."
           },
           {
-            "symptom": "401 or 'Polarion did not accept this token'",
+            "symptom": "401 or 'Polarion rejected the token'",
             "fix": "PAT is wrong, expired or revoked. Create a new PAT in Polarion and paste it again."
           },
           {
@@ -1892,7 +1892,7 @@
             "fix": "Your administrator may manage servers through JetBrains IDE Services or JetBrains Central and may block adding your own."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -2009,7 +2009,7 @@
             "fix": "The server lists two tools, `search` and `execute`. Enable them in the client; a client that cannot approve `execute` needs `MCP_MODE=full` or `MCP_READ_ONLY=true`."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           }
         ],
@@ -2282,7 +2282,7 @@
         },
         "fails": [
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off or expired. Create a new token and paste it unchanged."
           },
           {
@@ -2361,7 +2361,7 @@
             "fix": "Check the endpoint path (/mcp), HTTPS with a valid certificate, that unauthenticated requests get 401 with a WWW-Authenticate header, and that the server answers the initialize call. Test with the MCP Inspector or curl."
           },
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off or expired. Create a new token and paste it unchanged."
           },
           {
@@ -2443,7 +2443,7 @@
         },
         "fails": [
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -2540,7 +2540,7 @@
         },
         "fails": [
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -2637,7 +2637,7 @@
         },
         "fails": [
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -2733,7 +2733,7 @@
         },
         "fails": [
           {
-            "symptom": "401 \"Polarion did not accept this token\"",
+            "symptom": "401 \"Polarion rejected the token\"",
             "fix": "The PAT was cut off, has expired or is for another Polarion. Create a new token and paste it unchanged."
           },
           {
@@ -2808,7 +2808,7 @@
     {"id": "oauth-read-only", "q": "Can an OAuth client be read-only?", "a": "Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write."},
     {
       "id": "pat-401",
-      "q": "It says 401 \"Polarion did not accept this token\".",
+      "q": "It says 401 \"Polarion rejected the token\".",
       "a": "The token was cut off, has expired, or belongs to another Polarion. Test the token with the `/metadata` request in the setup guide (docs/guides/local-npm.md or docs/troubleshooting.md) and create a new token."
     },
     {
