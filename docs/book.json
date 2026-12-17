@@ -1,0 +1,74 @@
+{
+  "title": "Polarion MCP Server: the guide",
+  "front": [
+    { "file": "README.md", "title": "Introduction" }
+  ],
+  "parts": [
+    {
+      "id": "start",
+      "title": "Part I: Getting started",
+      "chapters": [
+        { "file": "docs/guides/local-npm.md", "title": "Local setup with npm" },
+        { "file": "docs/guides/server-docker.md", "title": "Server setup with Docker" },
+        { "file": "docs/clients.md", "title": "Connect your client" }
+      ]
+    },
+    {
+      "id": "use",
+      "title": "Part II: Using it",
+      "chapters": [
+        { "file": "docs/usage.md", "title": "Usage" },
+        { "file": "docs/features.md", "title": "Features" },
+        { "file": "docs/code-mode.md", "title": "Code Mode" },
+        { "file": "docs/resources-and-prompts.md", "title": "Resources and prompts" }
+      ]
+    },
+    {
+      "id": "admin",
+      "title": "Part III: Administration",
+      "chapters": [
+        { "file": "docs/configuration.md", "title": "Configuration" },
+        { "file": "docs/security.md", "title": "Security" },
+        { "file": "docs/deployment.md", "title": "Deployment" },
+        { "file": "docs/polarion-versioning.md", "title": "Polarion versions" },
+        { "file": "docs/comparison.md", "title": "Comparison" }
+      ]
+    },
+    {
+      "id": "trouble",
+      "title": "Part IV: Troubleshooting",
+      "chapters": [
+        { "file": "docs/troubleshooting.md", "title": "Troubleshooting" }
+      ]
+    },
+    {
+      "id": "contrib",
+      "title": "Part V: For contributors",
+      "chapters": [
+        { "file": "docs/repository-overview.md", "title": "Repository overview" },
+        { "file": "docs/architecture.md", "title": "Architecture" },
+        { "file": "docs/openapi-and-generation.md", "title": "OpenAPI and generation" },
+        { "file": "docs/extensions.md", "title": "Extension seams" },
+        { "file": "docs/live-tests.md", "title": "Live tests" },
+        { "file": ".github/CONTRIBUTING.md", "title": "Contributing" }
+      ]
+    }
+  ],
+  "appendix": {
+    "title": "Appendix",
+    "chapters": [
+      { "file": "docs/privacy.md", "title": "Privacy" },
+      { "file": "docs/publishing.md", "title": "Publishing" }
+    ],
+    "clientGuides": "docs/guides/clients"
+  },
+  "exclude": [
+    { "file": "docs/README.md", "reason": "Documentation index for the website and repository; the book is the index." },
+    { "file": "docs/quality/distribution.md", "reason": "CI internals: distribution checks." },
+    { "file": "docs/quality/e2e.md", "reason": "CI internals: end-to-end conformance checks." },
+    { "file": "docs/quality/evals.md", "reason": "CI internals: agent evals." },
+    { "file": "docs/quality/rest-coverage.md", "reason": "CI internals: generated REST coverage report." },
+    { "file": "docs/quality/static-analysis.md", "reason": "CI internals: static analysis gates." },
+    { "file": "docs/quality/supply-chain.md", "reason": "CI internals: provenance and signature verification." }
+  ]
+}

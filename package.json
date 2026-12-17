@@ -64,6 +64,7 @@
     "check:docs:strict": "node scripts/check-docs.mjs --strict",
     "check:rest-coverage": "node scripts/rest-coverage.mjs --offline --check",
     "docs:clients": "node scripts/render-clients.mjs",
+    "docs:book": "node scripts/build-book.mjs",
     "docs:site": "node scripts/render-site.mjs",
     "prepack": "node scripts/shrinkwrap.mjs",
     "postpack": "node scripts/shrinkwrap.mjs --remove",
@@ -119,6 +120,7 @@
     "c8": "^12.0.0",
     "eslint": "^10.15.0",
     "globals": "^17.13.0",
+    "marked": "18.4.2",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.73.0"
   }
