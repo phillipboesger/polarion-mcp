@@ -5,7 +5,7 @@ description: Changes Polarion status with workflow-aware safeguards.
 
 # Workflow actions and status
 
-Status changes must respect the project workflow. Direct Work Item and Document status writes require an explicit administrator exception via `MCP_ALLOW_DIRECT_STATUS_WRITE`.
+Status changes must respect the project workflow. Direct Work Item status writes require an explicit administrator exception via `MCP_ALLOW_DIRECT_STATUS_WRITE`; Test Runs and Documents are not guarded.
 
 For a Work Item:
 
