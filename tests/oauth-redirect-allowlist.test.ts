@@ -54,6 +54,7 @@ test("redirect preset constants match verified literal callbacks in the client m
 test("each client preset permits only its verified callback URIs", () => {
   const cases = [
     ["claude", CLAUDE, ["https://claude.ai.evil.example/api/mcp/auth_callback", "https://attacker.example/api/mcp/auth_callback", "https://claude.ai/api/mcp/auth_callback/extra", "https://claude.ai@evil.example/api/mcp/auth_callback"]],
+    ["chatgpt", "https://chatgpt.com/connector_platform_oauth_redirect", ["https://chatgpt.com.evil.example/connector_platform_oauth_redirect", "https://chatgpt.com/connector_platform_oauth_redirect/extra", "https://chatgpt.com@evil.example/connector_platform_oauth_redirect", "http://chatgpt.com/connector_platform_oauth_redirect", "https://chat.openai.com/connector_platform_oauth_redirect"]],
     ["cursor", "https://www.cursor.com/agents/mcp/oauth/callback", ["https://www.cursor.com.evil.example/agents/mcp/oauth/callback", "https://www.cursor.com/agents/mcp/oauth/callback/extra", "https://www.cursor.com@evil.example/agents/mcp/oauth/callback"]],
     ["m365", "https://teams.microsoft.com/api/platform/v1.0/oAuthRedirect", ["https://teams.microsoft.com.evil.example/api/platform/v1.0/oAuthRedirect", "https://teams.microsoft.com/api/platform/v1.0/oAuthRedirect/extra", "https://teams.microsoft.com@evil.example/api/platform/v1.0/oAuthRedirect", "http://teams.microsoft.com/api/platform/v1.0/oAuthRedirect", "https://teams.microsoft.com/api/platform/v1.0/oauthredirect"]],
   ] as const
@@ -62,7 +63,7 @@ test("each client preset permits only its verified callback URIs", () => {
     assert.equal(isRedirectAllowed(callback, allowlist), true, `${preset} callback`)
     for (const lookalike of lookalikes) assert.equal(isRedirectAllowed(lookalike, allowlist), false, `${preset}: ${lookalike}`)
   }
-  for (const preset of ["chatgpt", "vscode", "copilot-studio", "gemini", "mistral"]) {
+  for (const preset of ["vscode", "copilot-studio", "gemini", "mistral"]) {
     const allowlist = parseRedirectAllowlist(undefined, [preset])
     assert.equal(isRedirectAllowed("https://attacker.example/callback", allowlist), false, `${preset} has no verified fixed callback`)
   }

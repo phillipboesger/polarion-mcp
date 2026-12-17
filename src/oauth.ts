@@ -257,7 +257,7 @@ export type RedirectPresetName = 'claude' | 'chatgpt' | 'vscode' | 'cursor' | 'c
  */
 export const REDIRECT_PRESET_URIS = {
   claude: ['https://claude.ai/api/mcp/auth_callback'],
-  chatgpt: [],
+  chatgpt: ['https://chatgpt.com/connector_platform_oauth_redirect'],
   vscode: [],
   cursor: ['https://www.cursor.com/agents/mcp/oauth/callback', 'http://localhost:8787/callback'],
   'copilot-studio': [],

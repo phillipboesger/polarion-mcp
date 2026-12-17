@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The `chatgpt` redirect preset now allows ChatGPT's verified OAuth callback, so ChatGPT connectors work with `MCP_ALLOWED_REDIRECT_PRESETS=chatgpt`.
+
 ## 1.12.1
 
 ### Changed
