@@ -74,7 +74,7 @@ Every `polarion.<operation>` call goes through the same pipeline as a direct too
 
 - Authentication and the per-user token: the token never enters the sandbox.
 - `MCP_READ_ONLY`: write operations are not in the SDK.
-- `MCP_TOOLS`: only listed operations are in the SDK, so `search` does not return the others and `execute` cannot call them. `search` and `execute` need no entry. See [Restrict what the AI can do](configuration.md#restrict-what-the-ai-can-do).
+- `MCP_TOOLS`: only listed operations are in the SDK, so `search` does not return the others and `execute` cannot call them. `search` and `execute` need no entry. See [Restrict what the AI can do](safe-writing.md#profiles-tool-allowlists-and-policy).
 - Policy hook, rate limit and audit log: each inner call is recorded, plus the `execute` call itself.
 - Write guards, enum label checks, read-back verification and write limits.
 - `MCP_MARK_UNTRUSTED` marking: marked data arrives marked inside the sandbox.

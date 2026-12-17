@@ -1,5 +1,7 @@
 # Contributing
 
+See [Develop and test locally](../docs/development.md) for setup and common build problems.
+
 ## Setup
 
 Use Node.js 22 or newer. Install dependencies, then build:

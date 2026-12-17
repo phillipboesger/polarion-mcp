@@ -38,12 +38,12 @@
       "title": "Part II: Using it",
       "chapters": [
         {
-          "file": "docs/usage.md",
-          "title": "Usage"
-        },
-        {
           "file": "docs/features.md",
           "title": "Features"
+        },
+        {
+          "file": "docs/usage.md",
+          "title": "Usage"
         },
         {
           "file": "docs/code-mode.md",
@@ -52,6 +52,10 @@
         {
           "file": "docs/resources-and-prompts.md",
           "title": "Resources and prompts"
+        },
+        {
+          "file": "docs/safe-writing.md",
+          "title": "Control what the AI can change"
         }
       ]
     },
@@ -98,6 +102,10 @@
         {
           "file": "docs/repository-overview.md",
           "title": "Repository overview"
+        },
+        {
+          "file": "docs/development.md",
+          "title": "Develop and test locally"
         },
         {
           "file": "docs/architecture.md",

@@ -184,7 +184,19 @@ docker compose -f compose.yaml -f m365.yaml up -d
 | `mistral.yaml` | Mistral Le Chat | `MCP_ALLOWED_REDIRECT_PREFIXES` with the callback from the server log |
 | `proxy.yaml` | Outbound proxy to Polarion | `HTTPS_PROXY`, `NO_PROXY` |
 
+The preset overlays set the same variable, so later files override earlier ones. For two OAuth clients, list all presets in one value, for example `MCP_ALLOWED_REDIRECT_PRESETS: claude,m365`. See [configuration](../configuration.md).
+
 Polarion answers `request_rejected 400` when it does not accept the host name in `API_BASE_URL`. For the Polarion Docker image add that name to `ALLOWED_HOSTS` on the Polarion container (the [troubleshooting entry](../troubleshooting.md#allowed_hosts-recipe) has the full recipe).
+
+## Try Option B without a public server (testing only)
+
+A Cloudflare quick tunnel provides temporary HTTPS for testing. It has no uptime guarantee and is not for production.
+
+1. In `compose.yaml`, add `ports: ["127.0.0.1:3100:3000"]` to `mcp`. Start only that service with `docker compose up -d mcp`.
+2. Run `cloudflared tunnel --url http://127.0.0.1:3100`. It prints `https://RANDOM.trycloudflare.com`.
+3. Set `MCP_PUBLIC_URL` to that URL and `MCP_ALLOWED_HOSTS` to its hostname. Run `docker compose up -d mcp` again.
+
+The URL changes on each tunnel restart, so reconnect clients. A fresh hostname may need a minute for DNS to resolve. If `~/.cloudflared/config.yml` exists, its ingress rules override `--url` and requests return 404. Pass `--config` with an empty file to avoid that.
 
 ## Check that it works
 
@@ -214,11 +226,11 @@ echo "session: $SID"
 curl -s -X POST "$URL" \
   -H "Authorization: Bearer $PAT" -H "mcp-session-id: $SID" \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"getCurrentUser","arguments":{}}}'
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute","arguments":{"code":"return await polarion.getCurrentUser({})"}}}'
 unset PAT
 ```
 
-Expected: a session ID, then a `data:` line whose result contains your Polarion user.
+Expected: a session ID, then a `data:` line whose `execute` result contains your Polarion user.
 
 ## If it fails
 

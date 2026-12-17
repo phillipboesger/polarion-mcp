@@ -1,17 +1,6 @@
 # Usage
 
-## Local setup
-
-Install dependencies, configure the Polarion connection, then build:
-
-```bash
-npm ci
-cp .env.example .env
-# Set API_BASE_URL and BEARER_TOKEN for local stdio or REST mode.
-npm run build
-```
-
-See [configuration.md](./configuration.md) for environment variables and authentication details.
+This chapter covers transports, tool calls, resource scope and composite tools.
 
 ## MCP over stdio
 
@@ -21,7 +10,7 @@ Run `node build/index.js` directly when connecting a local MCP client. Configure
 
 Start with `npm run start:mcp-http`. The MCP endpoint is `/mcp`; `/health` is unauthenticated. Each MCP request must carry the caller's Polarion PAT as a Bearer token, or an access token from the optional OAuth login. Sessions are held in memory and bound to the caller's token. OAuth metadata and login routes are enabled when `MCP_PUBLIC_URL` and the required secret configuration are set. See [configuration.md](./configuration.md) and [security.md](./security.md).
 
-The server lists two tools, `search` and `execute` (Code Mode); see [Code Mode](code-mode.md). `MCP_READ_ONLY` removes write access, and `MCP_TOOLS` limits the server to [selected operations](configuration.md#restrict-what-the-ai-can-do). `MCP_MODE=full` lists every tool.
+The server lists two tools, `search` and `execute` (Code Mode); see [Code Mode](code-mode.md). `MCP_READ_ONLY` removes write access, and `MCP_TOOLS` limits the server to [selected operations](safe-writing.md#profiles-tool-allowlists-and-policy). `MCP_MODE=full` lists every tool.
 
 
 ## REST HTTP mode
@@ -81,14 +70,5 @@ The `composites` toolset includes `search_work_items` for structured Work Item f
 
 Generated MCP list tools, composite search, and REST tool entry points that expose pagination support shared automatic collection with optional `max_items` (1 to 1000). For example, call `getWorkItems` with `projectId` and `max_items: 250` to collect across pages. Automatic collection follows at most 20 pages. Every incomplete collection signals `truncated: true`, including when its item or page bound, or the response text cap, omits results. Without `max_items`, the tool still returns only its requested page.
 
-## Quality checks
 
-Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:coverage`, `npm run test:mutation`, `npm run test:e2e`, `npm run check:docs`, and `npm run check:package` as applicable. See [quality/e2e.md](./quality/e2e.md), [contribution guidelines](../.github/CONTRIBUTING.md#mutation-testing), [quality/static-analysis.md](./quality/static-analysis.md), and [quality/distribution.md](./quality/distribution.md).
-
-## Status transition guard
-
-The status guard checks PATCH writes to Work Items when `attributes.status` is set. Sending `workflowAction` together with a body status is refused too. Unchanged status passes. Changed status is refused with matching action IDs and required fields, unavailable reasons, or the available action list. Lookups fail closed and are limited to 25 targets per call; split larger batches. `dry_run` reports refusals as warnings. POST creates and `changeTypeTo` (the enum guard checks the destination type) are outside this guard.
-
-Test Runs and Documents are outside the guard due to REST limitations. In Polarion 2612 Test Run PATCH has no `workflowAction`: direct status writes are the only REST route, skip conditions and functions, and accept invalid status IDs. Call `getWorkflowActionsForTestRun` to inspect reachable targets. Document PATCH accepts `workflowAction`, but REST has no endpoint listing available document actions. Pass an action ID from the project workflow configuration to run the workflow. Direct Document status writes skip conditions and functions and accept any status ID.
-
-An administrator can set `MCP_ALLOW_DIRECT_STATUS_WRITE=true` to bypass the guard; it defaults off and accepts `1`, `true`, `yes` or `on`. Direct writes skip workflow transitions, conditions, functions and cleared fields. There is no per-call override.
+See [Control what the AI can change](safe-writing.md#status-transition-guard) for the status transition guard.
