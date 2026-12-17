@@ -90,6 +90,12 @@ claude mcp add --env API_BASE_URL=https://YOUR-POLARION/polarion/rest/v1 --env B
 }
 ```
 
+**Kiro**
+
+[![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=polarion&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22polarion-mcp%22%5D%2C%22env%22%3A%7B%22API_BASE_URL%22%3A%22https%3A%2F%2FYOUR-POLARION%2Fpolarion%2Frest%2Fv1%22%2C%22BEARER_TOKEN%22%3A%22YOUR_PAT%22%7D%7D)
+
+Then replace the two placeholders in Kiro's MCP config.
+
 **Docker (HTTP server, each caller sends their own PAT)**
 
 ```bash
@@ -217,7 +223,9 @@ More answers: [docs/clients.md](docs/clients.md#more-questions).
 
 ## Feedback and community
 
-**Feedback and questions:** [open an issue](https://github.com/phillipboesger/polarion-mcp/issues). Include what you tried, your client and server mode, and what you expected. Leave credentials out.
+**Support, feedback and questions:** [open an issue](https://github.com/phillipboesger/polarion-mcp/issues). Include what you tried, your client and server mode, and what you expected. Leave credentials out.
+
+**Privacy:** [privacy policy](https://polarion-mcp.boesger.com/privacy.html).
 
 Nothing documented for your case? Open an issue or PR on the repo and go wild. A clearer example, a small fix or a new integration can help the next team. Read [Contributing](.github/CONTRIBUTING.md) for source builds and checks. Report vulnerabilities through the [security policy](.github/SECURITY.md).
 
