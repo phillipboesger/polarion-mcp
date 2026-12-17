@@ -1,6 +1,6 @@
 # Polarion MCP plugin
 
-Claude Code asks for the Polarion REST URL and bearer token when the plugin is enabled. Other clients read `API_BASE_URL` and `BEARER_TOKEN` from the environment or prompt for their own variables. The plugin starts the published package with `npx` over stdio.
+Claude Code asks for the Polarion REST URL and bearer token when the plugin is enabled. In other clients, set `API_BASE_URL` and `BEARER_TOKEN` in the client's MCP settings or variable prompt. The plugin starts the published package with `npx` over stdio.
 
 Install with:
 

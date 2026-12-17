@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **Behaviour change for Claude Code plugin users:** the plugin now asks for the Polarion REST URL and token when it is enabled and no longer reads `API_BASE_URL` and `BEARER_TOKEN` from your shell. Enter both values again in the plugin configuration after updating.
+
 ### Added
 
 - Plugin and marketplace manifests, Gemini extension, installation notes and privacy policy.
