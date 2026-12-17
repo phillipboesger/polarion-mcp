@@ -1,23 +1,46 @@
 # Troubleshooting
 
-Setup problems: follow the [Local setup](guides/local-npm.md) or [Server setup](guides/server-docker.md) guide first; each contains a check and an "If it fails" table.
+Start with the figure: it tells you which part of the chain fails. Each setup recipe also has its own "If it fails" table: [Recipe A](guides/local-npm.md), [Recipe B](guides/connect-to-server.md), [Recipe C](guides/server-docker.md).
 
-## HTTP Server Exits Immediately
+```mermaid
+flowchart TD
+  S["Does the server start?<br/>Local: the client shows it. Server: /health answers"] -->|no| E1["Server start errors below"]
+  S -->|yes| T["Does the client list the tools?"]
+  T -->|no| E2["Your client guide, If it fails"]
+  T -->|yes| C["Does a simple request work?<br/>'Which Polarion projects can I see?'"]
+  C -->|no| E3["Error messages below:<br/>401, 403, 400, 404, 503"]
+  C -->|yes| E4["Questions and answers,<br/>or Control what the AI can change"]
+```
 
-- The REST wrapper requires `HTTP_API_KEY`. Set it before starting `build/http-server.js`.
+Figure 7: Find where it fails, then jump to the matching section.
 
-## "No Polarion token is configured"
+## Server start errors
 
-- Stdio and REST HTTP mode need `BEARER_TOKEN`. The Streamable HTTP MCP server needs `Authorization: Bearer <PAT>` on each MCP request.
-- If `API_BASE_URL` is unset, calls use the placeholder `https://polarion.example.com/polarion/rest/v1`.
+| Message or symptom | Fix |
+|---|---|
+| `No Polarion token is configured` | Local and REST mode need `BEARER_TOKEN`. The Streamable HTTP server needs `Authorization: Bearer <PAT>` on each request; the client sends it after sign-in. |
+| Calls go to `polarion.example.com` | `API_BASE_URL` is not set; the server uses the placeholder. |
+| The REST wrapper exits at once | It needs `HTTP_API_KEY`. Set it before starting `build/http-server.js`. |
+| `/health` and `/mcp` answer, but tools fail | Both only prove the server runs. Polarion is contacted when a token is checked or a tool is called: read the server log line and the error messages below. |
 
-See [Control what the AI can change](safe-writing.md#polarion-permissions-and-server-controls) for the separate permission controls.
+## Error messages
 
-## Connection and Login Errors (Q&A)
+Every sign-in checks your token with Polarion (`GET <API_BASE_URL>/metadata`), and Polarion's answer decides. The server log shows `Polarion token probe GET /metadata failed: <category> HTTP <status> - <Polarion's message>`. The user sees the same category and status; Polarion's own text appears only in the log.
 
-Direct PAT initialization, OAuth login, and refresh check authentication against Polarion (`GET <API_BASE_URL>/metadata`), and Polarion's answer decides. The server log shows it as `Polarion token probe GET /metadata failed: <category> HTTP <status> - <Polarion's message>`, for example `request_rejected HTTP 400`. The same category and status appear in the error shown to the user; Polarion's own message appears only in the log. A host-side curl can test the URL from that host, but it does not prove the Docker container can reach the same address. Use the container-side probe below for deployment diagnostics. Do not put a real PAT in a command argument, shell history, or logs.
+| You see | Meaning and fix |
+|---|---|
+| 401 `Polarion rejected the token` | The token is wrong, cut off, expired or for another Polarion. Create a new one. |
+| 403 `Polarion denied access` | The account lacks the REST permission. See [Polarion permissions](safe-writing.md#polarion-permissions-and-server-controls). |
+| 400 `request_rejected` | Polarion or its proxy refused the hostname. See the ALLOWED_HOSTS recipe below. |
+| 404, or `/rest/v1` missing | The REST API is off or the URL is wrong. `API_BASE_URL` must end in `/polarion/rest/v1`. |
+| 503 `Polarion could not be reached` | The server cannot reach Polarion: DNS, VPN, proxy or firewall. Run the container probe below. |
+| 429 `Too many requests` | Rate limit. Behind a proxy set `TRUST_PROXY`, otherwise all users share one counter. |
+| 403 `Origin is not allowed` | A browser sent an Origin that is not in `MCP_ALLOWED_ORIGINS` and not the `MCP_PUBLIC_URL` origin. Add the exact origin. |
+| `redirect_uri` rejected | The client's callback is not allowed. Enable its preset in `MCP_ALLOWED_REDIRECT_PRESETS` (`claude`, `chatgpt`, `m365`, `cursor`, `loopback`, ...) or add the exact callback to `MCP_ALLOWED_REDIRECT_PREFIXES`. Claude Code and VS Code need `loopback` when an allowlist is set. |
+| Sign-in loops after an upgrade | Users sign in once more after an upgrade. Check that `MCP_PUBLIC_URL` is the stable public address. After changing `MCP_TOKEN_SECRET`, keep the old one in `MCP_TOKEN_SECRET_PREVIOUS`. |
+| `Unknown tool`, or an operation is missing | Check `MCP_READ_ONLY`, `MCP_PROFILE=readonly`, `MCP_TOOLS` (case-sensitive; the startup log lists unknown names) and the `X-MCP-Readonly` header. |
 
-HTTP 200 with a usable metadata response allows connection. HTTP 401 rejects the PAT; HTTP 403 denies access. The probe reads `/metadata` (2512+, no global REST GET needed). On Polarion 2506 it falls back to `GET /projects`, which needs global REST GET.
+## Questions and answers
 
 <!-- faq:start -->
 **Can an OAuth client be read-only?**
@@ -108,13 +131,11 @@ Set `HTTPS_PROXY` (for example `http://proxy.corp:3128`, credentials as `user:pa
 The model must support tool calling; many small models do not. Pick one that does, enable native function calling for it in Open WebUI, and make sure the MCP URL is reachable from the Open WebUI container (use the container name, not `localhost`).
 <!-- faq:end -->
 
+## Deep checks
+
 ### ALLOWED_HOSTS recipe
 
 Polarion or a proxy in front of it refused the request itself, usually because it does not accept the hostname in `API_BASE_URL`. Use the address your users open in the browser (the hostname Polarion and its proxy are configured for), not an IP address or an internal alias. The log line shows Polarion's own message. If you run Polarion from the Polarion Docker image and reach it under a name that the image does not know (for example `host.docker.internal` in a local development setup), set `ALLOWED_HOSTS` on the **Polarion** container to include that name, for example `ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0,host.docker.internal`, and recreate the Polarion container (its entrypoint rewrites the setting at start, so editing the properties file and restarting does not work). This is separate from `MCP_ALLOWED_HOSTS`, which only filters requests arriving at the MCP server.
-
-### The server answers on /health and /mcp, but tools fail
-
-Both only prove that the MCP server runs. Polarion is only contacted when a token is checked or a tool is called, so look at the log line above.
 
 ## Probe Polarion from the MCP container
 
@@ -150,37 +171,7 @@ unset POLARION_PAT
 
 The PAT is not printed or placed in command arguments. An authenticated metadata response confirms the PAT on Polarion 2512+; on 2506 a project list from `GET /projects` does. HTTP 401 indicates a bad or expired PAT; 403 indicates denial; 400 may indicate an unacceptable hostname or request; 404 requires checking the REST URL and supported Polarion version. Redirects or HTML require checking SSO/proxy routing. For DNS, timeout, or TLS errors, check container network access and certificate trust. For a company CA, mount its PEM and set `NODE_EXTRA_CA_CERTS=/certs/company-ca.pem`; keep certificate verification enabled. `/health` checks MCP liveness only, not Polarion readiness.
 
-## 403 Origin Rejected
-
-- `Origin is not allowed` means a browser sent an Origin not listed in `MCP_ALLOWED_ORIGINS` and not equal to the `MCP_PUBLIC_URL` origin. Add the exact trusted origin and restart.
-- Requests without an Origin header do not use this browser-origin check. Check `MCP_ALLOWED_HOSTS` separately if the Host header is rejected.
-
-## 429 Rate Limited
-
-- A 429 means the in-memory rate limit for that route and client/IP bucket was exceeded. Wait for its 15-minute or one-hour window to reset.
-- Behind a reverse proxy, set `TRUST_PROXY` to the trusted hop count or address. Otherwise traffic may be counted under the proxy's shared IP and one client can block everyone. Check server logs and response rate-limit headers before raising limits.
-- OAuth failure ceilings are fixed. Successful token requests do not count against them.
-
-## redirect_uri Rejected
-
-- Add the callback as an exact URI or trailing-slash prefix in `MCP_ALLOWED_REDIRECT_PREFIXES`, or enable a matching `MCP_ALLOWED_REDIRECT_PRESETS` name. Presets: `claude`, `chatgpt`, `vscode`, `cursor`, `copilot-studio`, `gemini`, `m365`, `mistral`, `loopback`. `vscode`, `copilot-studio`, `gemini` and `mistral` intentionally contain no fixed callback; configure a verified exact callback for those clients.
-- Check server logs for rejected registration URIs. CIMD clients may use any port on an `http:` loopback callback from their metadata document; other callbacks must match it exactly, and every callback must also pass the allowlist. If an allowlist is configured, clients with loopback callbacks such as Claude Code or VS Code need the `loopback` preset in `MCP_ALLOWED_REDIRECT_PRESETS` or a matching entry.
-
-## Login Loops After Upgrade
-
-- Resource-bound OAuth tokens use the deployment URL as their audience. After upgrading an existing deployment, users must authenticate once again. Also confirm `MCP_PUBLIC_URL` is the stable public origin and that OAuth proxy routes reach the same deployment.
-- If the sealing key changed, restore the old key in `MCP_TOKEN_SECRET_PREVIOUS` during rotation, or users must log in again. An unset random key changes on restart.
-
-## TLS or Certificate Errors
-
-- Keep certificate verification enabled. For a company CA, set `NODE_EXTRA_CA_CERTS` to the mounted PEM path. Do not disable TLS verification.
-
-## Tool Not Found
-
-- Use `GET /api/tools` to list REST tool names. If an operation is missing or "Unknown tool", check `MCP_READ_ONLY`, `MCP_PROFILE=readonly`, `MCP_TOOLS` (names are case-sensitive; the startup log lists unknown ones) and, over the MCP endpoint, the `X-MCP-Readonly` header.
-
-
-See [Common build problems](development.md#common-build-problems) for contributor build errors.
+Contributor build errors: [Common build problems](development.md#common-build-problems).
 
 <!-- book-nav:start -->
 Previous: [Admin essentials](admin.md) | Next: [Connect your client](clients.md)
