@@ -40,9 +40,9 @@ Status on 2026-12-17:
 | --- | --- |
 | Listed | Official MCP Registry (automatic), Glama, LobeHub ([listing file](listings/lhm.plugin.json), refresh with `lhm plugin update`), mcprepository, AgentRank |
 | Submitted | [punkpeye/awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers/pull/23460), [github/awesome-copilot](https://github.com/github/awesome-copilot/issues/7261), mcpservers.org, Cursor marketplace, Kiro |
-| Planned | Cline marketplace (issue), Claude plugin directory (needs Verified organization status for local servers), GitHub MCP Registry (mail, route unconfirmed) |
+| Planned | Claude plugin directory (needs Verified organization status for local servers) |
 | Unavailable | Smithery (accounts, API and CLI shut down on 2026-10-31), Docker MCP Catalog ([docker/mcp-registry](https://github.com/docker/mcp-registry) was archived on 2026-12-16; no replacement route found) |
-| Not pursued | Goose (no new entries), OpenAI/Codex (local servers only for approved partners), PulseMCP (submissions paused), Copilot Studio (needs a hosted URL) |
+| Not pursued | Cline marketplace and GitHub MCP Registry (skipped on 2026-12-17), Goose (no new entries), OpenAI/Codex (local servers only for approved partners), PulseMCP (submissions paused), Copilot Studio (needs a hosted URL) |
 
 `npm version` syncs the platform manifests. The Claude directory takes the plugin icon only at first submission.
 
