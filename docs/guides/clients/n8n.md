@@ -16,7 +16,7 @@ Use the MCP Client node in a workflow.
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Server address and Polarion PAT
 
 Server example (Server for self-hosted chat UIs):

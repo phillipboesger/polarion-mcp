@@ -16,7 +16,7 @@ vLLM runs the model through an OpenAI-compatible API; Open WebUI or LibreChat is
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Open WebUI v0.6.31+ (or LibreChat) running in Docker
 - WEBUI_SECRET_KEY set on Open WebUI
 - A model with tool calling support

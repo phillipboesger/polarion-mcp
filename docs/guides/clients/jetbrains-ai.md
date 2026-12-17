@@ -16,7 +16,7 @@ The vendor documents Streamable HTTP but no authentication configuration matchin
 
 ### Local
 
-- [Local (npm / npx) guide](../local-npm.md): start here if you have not set it up yet.
+- [Recipe A: run locally](../local-npm.md): start here if you have not set it up yet.
 - A JetBrains IDE with AI Assistant
 - Node.js 22 or newer
 

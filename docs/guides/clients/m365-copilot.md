@@ -16,7 +16,7 @@ Sideloading for development needs the Upload custom apps setting; publishing to 
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Microsoft 365 tenant where an admin turned on Upload custom apps. A Microsoft 365 Copilot licence is only needed for agents grounded in organisation data; custom actions also work in Copilot Chat
 - VS Code with Microsoft 365 Agents Toolkit 6.12.0 or later
 - Public HTTPS server address with OAuth and dynamic client registration (m365 preset). Microsoft requires protected resource metadata at /.well-known/oauth-protected-resource, authorization server metadata with a registration_endpoint, and a registration that issues a client secret

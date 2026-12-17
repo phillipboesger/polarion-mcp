@@ -16,7 +16,7 @@ Operated by Mistral AI in France. Le Chat registers itself (DCR) and may send an
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Le Chat account with the administrator role (account owner on Free, Pro, Student)
 - Public HTTPS server address with a valid certificate and OAuth
 

@@ -16,22 +16,12 @@ An administrator may need to override the organization policy that blocks custom
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Google Cloud project with Gemini Enterprise and an app
 - Discovery Engine Editor role for the admin creating the data store
 - Server on public HTTPS (publicly trusted certificate) with OAuth login enabled
 
-Server example (Docker team server):
-
-```bash
-docker run -d --name polarion-mcp \
-  -p 127.0.0.1:3000:3000 \
-  -e API_BASE_URL=https://polarion.company.example/polarion/rest/v1 \
-  -e MCP_ALLOWED_HOSTS=localhost:3000,127.0.0.1:3000 \
-  ghcr.io/phillipboesger/polarion-mcp:1.12.1
-```
-
-The image starts Streamable HTTP at http://localhost:3000/mcp. Each caller sends their own Polarion PAT. For team access, proxy HTTPS to the loopback port, forward the public Host, and add your public hostname to MCP_ALLOWED_HOSTS. Cloud connectors also need OAuth; their Docker choice includes that configuration.
+No server yet? Your administrator follows [Recipe C: host a server](../server-docker.md).
 
 ## Steps
 
