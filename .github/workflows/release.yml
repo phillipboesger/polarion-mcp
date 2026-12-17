@@ -117,18 +117,6 @@ jobs:
 
           echo "Release ZIP verified: production install succeeds, server starts, MCP initialize works."
 
-      # Runs before the extension pack, which prunes the devDependencies (marked, Playwright) this step needs.
-      - name: Build documentation book PDF
-        id: book
-        run: |
-          set -euo pipefail
-          npx playwright install --with-deps chromium
-          npm run docs:book -- --out "${RUNNER_TEMP}/book"
-          PDF="${RUNNER_TEMP}/polarion-mcp-guide-${GITHUB_REF_NAME}.pdf"
-          mv "${RUNNER_TEMP}/book/polarion-mcp-guide.pdf" "${PDF}"
-          test "$(wc -c < "${PDF}")" -gt 50000
-          echo "pdf=${PDF}" >> "$GITHUB_OUTPUT"
-
       - name: Pack Claude Desktop Extension
         id: mcpb
         run: |
@@ -155,7 +143,6 @@ jobs:
             ${{ steps.mcpb.outputs.bundle }}
             ${{ steps.pack.outputs.zip }}
             ${{ steps.sbom.outputs.sbom }}
-            ${{ steps.book.outputs.pdf }}
 
       - name: Publish to npm
         if: startsWith(github.ref, 'refs/tags/v')
@@ -176,9 +163,66 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" "${{ steps.sbom.outputs.sbom }}" "${{ steps.book.outputs.pdf }}" --clobber
+            gh release upload "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" "${{ steps.sbom.outputs.sbom }}" --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" "${{ steps.sbom.outputs.sbom }}" "${{ steps.book.outputs.pdf }}" \
+            gh release create "${GITHUB_REF_NAME}" "${{ steps.mcpb.outputs.bundle }}" "${{ steps.pack.outputs.zip }}" "${{ steps.sbom.outputs.sbom }}" \
               --title "${GITHUB_REF_NAME}" \
               --generate-notes
           fi
+
+  # The guide PDF is built in its own read-only job and attached afterwards,
+  # so a browser or PDF failure never blocks the npm, ZIP or extension release.
+  book:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build documentation book PDF
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium
+          npm run docs:book -- --out "${RUNNER_TEMP}/book"
+          mv "${RUNNER_TEMP}/book/polarion-mcp-guide.pdf" "polarion-mcp-guide-${GITHUB_REF_NAME}.pdf"
+          test "$(wc -c < "polarion-mcp-guide-${GITHUB_REF_NAME}.pdf")" -gt 50000
+
+      - name: Upload book PDF
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-book
+          path: polarion-mcp-guide-${{ github.ref_name }}.pdf
+          if-no-files-found: error
+
+  attach-book:
+    needs: [release, book]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download book PDF
+        uses: actions/download-artifact@v7
+        with:
+          name: release-book
+
+      - name: Attest book PDF
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: polarion-mcp-guide-${{ github.ref_name }}.pdf
+
+      - name: Attach book PDF to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" "polarion-mcp-guide-${GITHUB_REF_NAME}.pdf" --clobber --repo "${GITHUB_REPOSITORY}"
