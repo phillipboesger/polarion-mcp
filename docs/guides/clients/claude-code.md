@@ -6,8 +6,8 @@ Documentation: [code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: verified by developer
+- Server: verified by developer
 
 ## Prerequisites
 
@@ -110,6 +110,11 @@ Checked against the vendor documentation on 2026-10-30.
 - [code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp)
 - [code.claude.com/docs/en/mcp-quickstart](https://code.claude.com/docs/en/mcp-quickstart)
 - [claude.com/docs/connectors/building/authentication.md](https://claude.com/docs/connectors/building/authentication.md)
+
+Verified end to end:
+
+- Local: verified on 2026-12-17 with Claude Code 2.1.351, polarion-mcp 1.12.1, Polarion 2606 (claude mcp add with npx stdio, /mcp Connected, execute getCurrentUser returned the user).
+- Server: verified on 2026-12-17 with Claude Code 2.1.351, polarion-mcp 1.12.1, Polarion 2606 (claude mcp add --transport http with Authorization header against the Docker server behind an HTTPS tunnel, getCurrentUser returned the user).
 
 Not confirmed in the vendor documentation:
 

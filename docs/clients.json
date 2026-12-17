@@ -702,6 +702,26 @@
           }
         ],
         "serverSetup": "docker"
+      },
+      "verified": {
+        "local": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "Claude Code",
+          "clientVersion": "2.1.351",
+          "by": "maintainer",
+          "evidence": "claude mcp add with npx stdio, /mcp Connected, execute getCurrentUser returned the user"
+        },
+        "server": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "Claude Code",
+          "clientVersion": "2.1.351",
+          "by": "maintainer",
+          "evidence": "claude mcp add --transport http with Authorization header against the Docker server behind an HTTPS tunnel, getCurrentUser returned the user"
+        }
       }
     },
     {
@@ -1152,6 +1172,26 @@
           }
         ],
         "serverSetup": "docker"
+      },
+      "verified": {
+        "local": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "Codex CLI",
+          "clientVersion": "0.178.0",
+          "by": "maintainer",
+          "evidence": "codex mcp add stdio, codex exec called execute getCurrentUser"
+        },
+        "server": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "Codex CLI",
+          "clientVersion": "0.178.0",
+          "by": "maintainer",
+          "evidence": "codex mcp add --url with --bearer-token-env-var against the Docker server behind an HTTPS tunnel, codex exec called execute getCurrentUser"
+        }
       }
     },
     {
@@ -1969,6 +2009,17 @@
           "Server URL from your administrator"
         ],
         "serverSetup": "docker"
+      },
+      "verified": {
+        "server": {
+          "date": "2026-12-17",
+          "mcpVersion": "1.12.1",
+          "polarion": "2606",
+          "client": "curl",
+          "clientVersion": "8",
+          "by": "maintainer",
+          "evidence": "ghcr.io image 1.12.1, /health ok, MCP initialize plus execute getCurrentUser over HTTP, wrong PAT gives 401, OAuth metadata served over public HTTPS"
+        }
       }
     },
     {
@@ -2805,7 +2856,11 @@
     }
   ],
   "faqMore": [
-    {"id": "oauth-read-only", "q": "Can an OAuth client be read-only?", "a": "Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write."},
+    {
+      "id": "oauth-read-only",
+      "q": "Can an OAuth client be read-only?",
+      "a": "Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write."
+    },
     {
       "id": "pat-401",
       "q": "It says 401 \"Polarion rejected the token\".",

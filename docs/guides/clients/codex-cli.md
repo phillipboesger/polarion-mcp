@@ -6,8 +6,8 @@ Documentation: [learn.chatgpt.com/docs/extend/mcp](https://learn.chatgpt.com/doc
 
 Verification status:
 
-- Local: verified by documentation only
-- Server: verified by documentation only
+- Local: verified by developer
+- Server: verified by developer
 
 ## Prerequisites
 
@@ -120,6 +120,11 @@ Checked against the vendor documentation on 2026-10-30.
 - [learn.chatgpt.com/docs/extend/mcp](https://learn.chatgpt.com/docs/extend/mcp?surface=ide)
 - [learn.chatgpt.com/docs/cli/reference](https://learn.chatgpt.com/docs/cli/reference)
 - [github.com/openai/codex/blob/f752c97f7d0be0cbef5cece327f52a16ad6fb1c6/codex-rs/cli/src/mcp_cmd.rs](https://github.com/openai/codex/blob/f752c97f7d0be0cbef5cece327f52a16ad6fb1c6/codex-rs/cli/src/mcp_cmd.rs)
+
+Verified end to end:
+
+- Local: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.1, Polarion 2606 (codex mcp add stdio, codex exec called execute getCurrentUser).
+- Server: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.1, Polarion 2606 (codex mcp add --url with --bearer-token-env-var against the Docker server behind an HTTPS tunnel, codex exec called execute getCurrentUser).
 
 Not confirmed in the vendor documentation:
 
