@@ -13,7 +13,7 @@
   "parts": [
     {
       "id": "start",
-      "title": "Part I: Getting started",
+      "title": "Part I: Set up",
       "chapters": [
         {
           "file": "docs/guides/prerequisites.md",
@@ -21,11 +21,15 @@
         },
         {
           "file": "docs/guides/local-npm.md",
-          "title": "Local setup with npm"
+          "title": "Recipe A: run locally"
+        },
+        {
+          "file": "docs/guides/connect-to-server.md",
+          "title": "Recipe B: connect to your team's server"
         },
         {
           "file": "docs/guides/server-docker.md",
-          "title": "Server setup with Docker"
+          "title": "Recipe C: host a server"
         },
         {
           "file": "docs/clients.md",
