@@ -14,7 +14,7 @@ Verification status:
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - ChatGPT plan that can create GPTs with Actions
 - REST wrapper URL and HTTP_API_KEY
 

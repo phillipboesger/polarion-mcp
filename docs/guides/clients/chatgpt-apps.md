@@ -16,7 +16,7 @@ Custom MCP access depends on your ChatGPT workspace permissions. Use DCR for thi
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - ChatGPT on the web, with a workspace that allows custom MCP servers (Lockdown and other security restrictions can block it)
 - OAuth set up on the server by your admin
 

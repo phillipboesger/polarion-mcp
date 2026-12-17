@@ -156,5 +156,5 @@ The PAT is not printed or placed in command arguments. An authenticated metadata
 Contributor build errors: [Common build problems](development.md#common-build-problems).
 
 <!-- book-nav:start -->
-Previous: [Admin essentials](admin.md) | Next: [Connect your client](clients.md)
+Previous: [Admin essentials](admin.md) | Next: [Client matrix](clients.md)
 <!-- book-nav:end -->

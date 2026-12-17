@@ -289,3 +289,17 @@ test('README overview lists every client exactly once', async () => {
   const block = renderReadmeClientsBlock({ clients: [...manifest.clients, stray] });
   for (const client of [...manifest.clients, stray]) assert.equal(block.split(`](${guideUrl(client.id)})`).length - 1, 1, client.id);
 });
+
+test('client matrix stays concise and guides link to supported recipes', () => {
+  const index = fs.readFileSync('docs/clients.md', 'utf8');
+  assert.doesNotMatch(index, /^#+ (More questions|Server prerequisites|Tool list)/m);
+  assert.ok(index.trim().split(/\s+/).length <= 700);
+  for (const file of fs.readdirSync('docs/guides/clients')) {
+    assert.doesNotMatch(fs.readFileSync(`docs/guides/clients/${file}`, 'utf8'), /Server example \(Docker team server\)/, file);
+  }
+  for (const client of data.clients) {
+    const guide = fs.readFileSync(`docs/guides/clients/${client.id}.md`, 'utf8');
+    if (!client.local.reason) assert.ok(guide.includes('../local-npm.md'), client.id);
+    if (!client.server.reason) assert.ok(guide.includes('../connect-to-server.md'), client.id);
+  }
+});

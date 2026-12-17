@@ -43,7 +43,7 @@ The [landing page](https://polarion-mcp.boesger.com/#clients) lists every client
 
 ### Quick reference
 
-- [Connect your client](clients.md)
+- [Client matrix](clients.md)
 - [Glossary](glossary.md)
 - [Privacy policy](privacy.md)
 <!-- book-index:end -->

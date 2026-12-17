@@ -15,13 +15,13 @@ Local servers go through claude_desktop_config.json; remote servers use Customiz
 
 ### Local
 
-- [Local (npm / npx) guide](../local-npm.md): start here if you have not set it up yet.
+- [Recipe A: run locally](../local-npm.md): start here if you have not set it up yet.
 - Claude Desktop (latest version), signed in
 - Node.js 22+ (node --version works in a terminal)
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Claude plan: remote custom connectors work on Free (one custom connector), Pro, Max, Team and Enterprise
 - Public HTTPS server address with OAuth (hostname with a public IPv4 A record, no redirect to another host)
 

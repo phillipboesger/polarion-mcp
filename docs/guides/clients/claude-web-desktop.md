@@ -16,7 +16,7 @@ On Team / Enterprise, an owner adds the connector under Organization settings > 
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Claude plan: remote custom connectors work on Free (one custom connector), Pro, Max, Team and Enterprise
 - Public HTTPS server address with OAuth (hostname with a public IPv4 A record, no redirect to another host)
 

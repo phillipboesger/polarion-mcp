@@ -12,7 +12,7 @@ Verification status:
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Wrapper address and HTTP_API_KEY
 
 Server example (REST wrapper / OpenAPI):

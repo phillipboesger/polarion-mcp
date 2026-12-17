@@ -207,7 +207,7 @@ Local: run `npx -y polarion-mcp` in a terminal with the same values to see the r
 
 </details>
 
-More answers: [docs/clients.md](docs/clients.md#more-questions).
+More answers: [docs/troubleshooting.md](docs/troubleshooting.md).
 <!-- faq:end -->
 
 ## Documentation
