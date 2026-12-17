@@ -96,7 +96,9 @@ export function renderClientIndex(manifest) {
 
 export const renderReadmeFaq = manifest => `${manifest.faq.map(item => `<details><summary>${item.q}</summary>\n\n${item.a}\n\n</details>`).join('\n')}\n\nMore answers: [docs/clients.md](docs/clients.md#more-questions).`;
 
-export const renderFaqList = manifest => (manifest.faqMore || []).map(item => `**${item.q}**\n${item.a}`).join('\n\n');
+// docs/troubleshooting.md answers these in its error table, so its Q&A list leaves them out.
+export const ERROR_TABLE_FAQ = new Set(['pat-401', 'forbidden-403', 'unreachable-503', 'rate-limit-429', 'request-rejected-400', 'rest-disabled-404']);
+export const renderFaqList = manifest => (manifest.faqMore || []).filter(item => !ERROR_TABLE_FAQ.has(item.id)).map(item => `**${item.q}**\n${item.a}`).join('\n\n');
 
 // Old client ids keep a stub so existing links to the previous guide still resolve.
 export const renderLegacyStub = client => `# ${client.name} has moved\n\nThis guide is now [Connect ${client.name}](${client.id}.md).\n`;

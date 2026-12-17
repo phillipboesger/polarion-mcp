@@ -58,3 +58,17 @@ test('the duplicate check finds a long repeated paragraph and ignores short ones
   assert.equal(repeatedParagraphs([{ file: 'a.md', body: `${long}\n\nshort` }, { file: 'b.md', body: `intro\n\n${long}` }]).length, 1);
   assert.equal(repeatedParagraphs([{ file: 'a.md', body: `short\n\n${table}` }, { file: 'b.md', body: `short\n\n${table}` }]).length, 0);
 });
+
+test('troubleshooting answers each error once: in the table, not again in the Q&A list', async () => {
+  const { ERROR_TABLE_FAQ, renderFaqList } = await import('../scripts/render-clients.mjs');
+  const manifest = JSON.parse(fs.readFileSync(path.join(repo, 'docs/clients.json'), 'utf8'));
+  const trouble = text('docs/troubleshooting.md');
+  const list = renderFaqList(manifest);
+  for (const id of ERROR_TABLE_FAQ) {
+    const entry = manifest.faqMore.find(item => item.id === id);
+    assert.ok(entry, `faqMore has no ${id}`);
+    assert.ok(!list.includes(entry.q), `${id} is still in the Q&A list`);
+    assert.match(trouble, new RegExp(`^\\|[^\\n]*\\b${id.match(/\d{3}/)[0]}\\b`, 'm'), `error table has no row for ${id}`);
+  }
+  assert.ok(list.includes(manifest.faqMore.find(item => !ERROR_TABLE_FAQ.has(item.id)).q), 'other questions stay');
+});

@@ -31,7 +31,7 @@ Every sign-in checks your token with Polarion (`GET <API_BASE_URL>/metadata`), a
 |---|---|
 | 401 `Polarion rejected the token` | The token is wrong, cut off, expired or for another Polarion. Create a new one. |
 | 403 `Polarion denied access` | The account lacks the REST permission. See [Polarion permissions](safe-writing.md#polarion-permissions-and-server-controls). |
-| 400 `request_rejected` | Polarion or its proxy refused the hostname. See the ALLOWED_HOSTS recipe below. |
+| `request_rejected HTTP 400` | Polarion or its proxy refused the hostname. See the ALLOWED_HOSTS recipe below. |
 | 404, or `/rest/v1` missing | The REST API is off or the URL is wrong. `API_BASE_URL` must end in `/polarion/rest/v1`. |
 | 503 `Polarion could not be reached` | The server cannot reach Polarion: DNS, VPN, proxy or firewall. Run the container probe below. |
 | 429 `Too many requests` | Rate limit. Behind a proxy set `TRUST_PROXY`, otherwise all users share one counter. |
@@ -45,12 +45,6 @@ Every sign-in checks your token with Polarion (`GET <API_BASE_URL>/metadata`), a
 <!-- faq:start -->
 **Can an OAuth client be read-only?**
 Yes. Set the client's scope to `polarion:read`. Clients that request every advertised scope, including `polarion:write` or the legacy `polarion`, can write.
-
-**It says 401 "Polarion rejected the token".**
-The token was cut off, has expired, or belongs to another Polarion. Test the token with the `/metadata` request in the setup guide (docs/guides/local-npm.md or docs/troubleshooting.md) and create a new token.
-
-**It says 403 "Polarion denied access".**
-Polarion denied access. Check the user's license and REST or item permissions for the affected tool. On Polarion 2512+ the login check reads /metadata and needs no global REST GET permission. On 2506 it reads /projects, which does. A 403 during login is rejected.
 
 **The connector login in claude.ai or ChatGPT fails or loops.**
 Check `MCP_PUBLIC_URL` (exact https address, no path), the padlock, that the redirect preset or callback is allowed (`MCP_ALLOWED_REDIRECT_PRESETS=claude`; the log says `redirect_uri rejected`), and that `MCP_TOKEN_SECRET` did not change.
@@ -69,9 +63,6 @@ Live integration tests run against Polarion 2506, 2512, 2606 and 2612, including
 
 **Which AI clients can I use?**
 Any client that supports MCP over stdio or Streamable HTTP. The setup guide above lists the tested paths for Claude, ChatGPT and Codex, Copilot Studio, VS Code, Gemini, Cursor, Windsurf and JetBrains. Other clients can use the generic stdio or HTTP entries, or the REST wrapper.
-
-**It says 503 "Polarion could not be reached".**
-The server got no usable answer from Polarion. Read the `Polarion token probe GET /metadata failed` line in `docker logs polarion-mcp`. Check that `API_BASE_URL` is the full `/polarion/rest/v1` URL and reachable from the MCP container (not `localhost` inside Docker). Use the container-side probe in docs/troubleshooting.md. `/health` only confirms the MCP server runs.
 
 **Can claude.ai or ChatGPT connect to a server on my own laptop?**
 The provider must reach the MCP endpoint over public HTTPS, so `http://localhost` does not work for claude.ai or ChatGPT. Polarion itself can stay private if the MCP container can reach it over your network or VPN. Desktop and command-line clients may use `http://localhost:3000/mcp`. Use a local stdio setup if you do not want to publish an endpoint.
@@ -100,20 +91,11 @@ Typical symptoms are `spawn npx ENOENT` or a server that never starts. Use `cmd`
 **Port 3000 is already in use.**
 Change only the left number of the port mapping: `-p 127.0.0.1:3100:3000`, then use `http://localhost:3100/mcp` and set `MCP_ALLOWED_HOSTS=localhost:3100,127.0.0.1:3100`. Remove an old container with `docker rm -f polarion-mcp`. On macOS and Linux `lsof -i :3000` shows who uses the port; on Windows use `netstat -ano | findstr :3000`.
 
-**It says 429 "Too many requests".**
-The server limits requests per address. Behind a proxy set `TRUST_PROXY=1`, otherwise all users share one counter, then wait 15 minutes for the window to reset. The REST wrapper has a fixed limit per 15 minutes.
-
 **Gemini CLI says it was replaced. Which tool should I use?**
 Google's page says Gemini CLI was replaced by Antigravity CLI on 18 June 2026 for no-cost-tier and Google One users. If your Gemini CLI still runs, for example with an API key or a company license, the steps in this guide work. Antigravity CLI has its own setup that this guide does not cover yet.
 
 **Windsurf now says Devin. Which steps do I follow?**
 The vendor docs moved to docs.devin.ai and describe this configuration only for the legacy Cascade agent. If your tab uses the Devin Local agent, MCP servers are set up in Devin CLI config files, which this guide does not cover yet.
-
-**The error says `request_rejected HTTP 400`.**
-Polarion or a proxy in front of it refused the hostname in `API_BASE_URL`. Use the address your users open in the browser. For the Polarion Docker image, add the name (for example `host.docker.internal`) to `ALLOWED_HOSTS` on the Polarion container and recreate it. See "ALLOWED_HOSTS recipe" in docs/troubleshooting.md. `MCP_ALLOWED_HOSTS` is a different setting.
-
-**Every call returns 404, or `/rest/v1` does not exist.**
-The REST API is not enabled or the path is wrong. Open `https://YOUR-POLARION/polarion/rest/v1/swagger-ui` in a browser; it must load. `API_BASE_URL` has to end in `/polarion/rest/v1`. Ask your Polarion administrator to enable the REST API if the page is missing.
 
 **The PAT page says token generation is not allowed, or my token stopped working.**
 An administrator must set `com.siemens.polarion.rest.security.restApiToken.enabled=true` and restart Polarion before PATs exist. A token also stops working when it expires or is revoked. Create a new one and replace it in your client; never paste it into a chat.
