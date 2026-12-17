@@ -192,7 +192,7 @@ Polarion enforces the permissions of the token owner. Server mode uses each call
 </details>
 <details><summary>Can I limit the server to read-only?</summary>
 
-Yes: set `MCP_READ_ONLY=1` and restart. To allow only some operations, list them in `MCP_TOOLS`, for example `all-reads,patchWorkItem`. In write-enabled sessions every write tool can preview with `dry_run: true`.
+Yes: set `MCP_READ_ONLY=true` and restart. To allow only some operations, list them in `MCP_TOOLS`, for example `all-reads,patchWorkItem`. In write-enabled sessions every write tool can preview with `dry_run: true`.
 
 </details>
 <details><summary>My AI client says "Disconnected" or "Failed to connect".</summary>

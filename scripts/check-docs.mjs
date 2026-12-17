@@ -116,7 +116,7 @@ function checker(root) {
             if (connection.reason) continue;
             const missing = [];
             if ((connection.steps || []).length < 3) missing.push('at least 3 steps');
-            if (!connection.verify?.prompt || !connection.verify?.expect) missing.push('a verify prompt and expected result');
+            if (!(connection.verify?.prompt || connection.verify?.action) || !connection.verify?.expect) missing.push('a verify prompt and expected result');
             if (!(connection.fails || []).length) missing.push('an "if it fails" entry');
             if (!Array.isArray(connection.needs)) missing.push('a needs list');
             if (missing.length) add('clients', 'docs/clients.json', 1, `${client.id} / ${mode} is missing ${missing.join(', ')}`);

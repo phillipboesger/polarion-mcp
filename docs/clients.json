@@ -289,14 +289,6 @@
       "note": "All calls use the deployment PAT. Clients send Authorization: Bearer <HTTP_API_KEY>. Serve this behind HTTPS; schemas are at /openapi.json and /openapi-gpt.json. Forward the public Host through your TLS proxy. HTTP_API_KEY is a random secret you invent (for example from openssl rand -hex 32); callers send it as the Bearer token. TRUST_PROXY=1 lets the 100-requests-per-15-minutes limit count each caller separately behind your proxy."
     },
     {
-      "id": "n8n-rest",
-      "title": "n8n HTTP Request",
-      "kind": "Automation · REST",
-      "language": "bash",
-      "snippet": "curl -X POST https://YOUR-SERVER/api/tools/getCurrentUser \\\n  -H \"Authorization: Bearer ${HTTP_API_KEY}\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{}'",
-      "note": "This setup uses the REST wrapper. Its administrator configures API_BASE_URL, BEARER_TOKEN and HTTP_API_KEY. Store the wrapper key in an n8n credential after importing."
-    },
-    {
       "id": "docker-oauth",
       "title": "HTTPS team server with OAuth",
       "kind": "Self-hosted · Docker",
@@ -2934,7 +2926,7 @@
     {
       "id": "read-only",
       "q": "Can I limit the server to read-only?",
-      "a": "Yes: set `MCP_READ_ONLY=1` and restart. To allow only some operations, list them in `MCP_TOOLS`, for example `all-reads,patchWorkItem`. In write-enabled sessions every write tool can preview with `dry_run: true`."
+      "a": "Yes: set `MCP_READ_ONLY=true` and restart. To allow only some operations, list them in `MCP_TOOLS`, for example `all-reads,patchWorkItem`. In write-enabled sessions every write tool can preview with `dry_run: true`."
     },
     {
       "id": "disconnected",
