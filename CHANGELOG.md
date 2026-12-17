@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.12.0
 
-- Guard direct Work Item status writes with workflow-aware checks and an administrator override. Test Run and Document status writes remain unguarded due to REST limitations.
+- **Behaviour change:** a direct `attributes.status` write on a Work Item without `workflowAction` is now refused (also when both are sent). Use `workflowAction`; an administrator can allow direct writes with `MCP_ALLOW_DIRECT_STATUS_WRITE=true`. Test Run and Document status writes remain unguarded due to REST limitations.
 
 ## 1.11.0
 
