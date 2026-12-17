@@ -134,3 +134,7 @@ Not confirmed in the vendor documentation:
 - Whether a plain CLI session picks up a server added with codex mcp add without a new session: the command only writes the global config; only the app-server has a reload path for running threads.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect OpenAI Agents SDK](openai-agents.md) | Next: [Connect Microsoft Copilot Studio](copilot-studio.md)
+<!-- book-nav:end -->

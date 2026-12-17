@@ -263,3 +263,7 @@ Pin a version by changing the image tag (`1.12.1`).
 Open the [guide for your client](../clients.md). Use `https://YOUR-MCP-HOST/mcp` (Option B) or `http://localhost:3000/mcp` (Option A, with your port if you changed it) as the server URL.
 
 Final check in your client: ask `Which Polarion user am I? Use getCurrentUser.` Expected: the client calls a Polarion tool and shows your user.
+
+<!-- book-nav:start -->
+Previous: [Local setup (npm / npx)](local-npm.md) | Next: [Connect your client](../clients.md)
+<!-- book-nav:end -->

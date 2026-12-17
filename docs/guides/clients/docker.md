@@ -72,3 +72,7 @@ Verified end to end:
 - Server: verified on 2026-12-17 with curl 8, polarion-mcp 1.12.1, Polarion 2606 (ghcr.io image 1.12.1, /health ok, MCP initialize plus execute getCurrentUser over HTTP, wrong PAT gives 401, OAuth metadata served over public HTTPS).
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect JetBrains AI Assistant](jetbrains-ai.md) | Next: [Connect Other MCP client (starts a local program)](generic-stdio.md)
+<!-- book-nav:end -->

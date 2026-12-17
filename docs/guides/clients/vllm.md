@@ -118,3 +118,7 @@ Not confirmed in the vendor documentation:
 - Not tested with vLLM.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Ollama with Open WebUI or LibreChat](ollama.md) | Next: [Connect OpenRouter with Open WebUI or LibreChat](openrouter.md)
+<!-- book-nav:end -->

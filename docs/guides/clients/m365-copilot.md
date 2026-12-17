@@ -106,3 +106,7 @@ Not confirmed in the vendor documentation:
 - Microsoft documents no timeout or tool-count limit for MCP plugins in declarative agents; the 30 second tool-call limit and TLS 1.2 requirement appear only for the Work IQ Dev Tools connector route.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect n8n REST workflow](n8n.md) | Next: [Connect Mistral Le Chat](mistral-le-chat.md)
+<!-- book-nav:end -->

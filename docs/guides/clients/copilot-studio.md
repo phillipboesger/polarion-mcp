@@ -99,3 +99,7 @@ Not confirmed in the vendor documentation:
 - Not checked whether this server's tool schemas hit the documented Copilot Studio schema limits (reference-type inputs, array-typed type fields, integer exclusiveMinimum).
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Codex](codex-cli.md) | Next: [Connect GitHub Copilot](github-copilot.md)
+<!-- book-nav:end -->

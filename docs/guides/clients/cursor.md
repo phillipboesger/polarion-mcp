@@ -139,3 +139,7 @@ Not confirmed in the vendor documentation:
 - Docs do not give a Settings menu path for MCP; only Customize in the sidebar is documented.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Gemini (Enterprise)](gemini-enterprise.md) | Next: [Connect Windsurf / Cascade](windsurf.md)
+<!-- book-nav:end -->

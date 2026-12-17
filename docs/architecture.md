@@ -17,3 +17,7 @@ Three entry points share the Polarion execution core:
 `src/polarion.ts` supplies MCP resources, prompts and server instructions. Authentication is implemented in `src/auth.ts`, `src/oauth.ts` and the HTTP transport.
 
 For response limits, pagination and write validation, see [usage](usage.md), [features](features.md) and [security](security.md).
+
+<!-- book-nav:start -->
+Previous: [Develop and test locally](development.md) | Next: [OpenAPI and Tool Generation](openapi-and-generation.md)
+<!-- book-nav:end -->

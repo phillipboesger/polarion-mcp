@@ -141,3 +141,7 @@ Not confirmed in the vendor documentation:
 - Whether the server supports Claude's published identity (Client ID Metadata Document) is not stated by the vendor for this server; the guide uses Register automatically.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Tool catalogue](../../tool-catalogue.md) | Next: [Connect claude.ai](claude-web-desktop.md)
+<!-- book-nav:end -->

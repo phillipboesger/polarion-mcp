@@ -123,3 +123,7 @@ Not confirmed in the vendor documentation:
 - Behaviour of http://localhost for the --transport http flag is not documented by the vendor (works as a plain URL; curl -I is the documented reachability check).
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect claude.ai](claude-web-desktop.md) | Next: [Connect Claude API](claude-api.md)
+<!-- book-nav:end -->

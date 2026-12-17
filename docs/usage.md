@@ -72,3 +72,7 @@ Generated MCP list tools, composite search, and REST tool entry points that expo
 
 
 See [Control what the AI can change](safe-writing.md#status-transition-guard) for the status transition guard.
+
+<!-- book-nav:start -->
+Previous: [Features](features.md) | Next: [Code Mode](code-mode.md)
+<!-- book-nav:end -->

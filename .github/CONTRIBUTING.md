@@ -52,3 +52,7 @@ Reports and incremental results are written to the gitignored `reports/mutation/
 ## Pull requests
 
 Use a focused branch and a clear commit message. Describe the behavior changed and list the verification commands and results. Do not include generated build output, credentials, or local Polarion SDK PDFs.
+
+<!-- book-nav:start -->
+Previous: [Live tests against a real Polarion](../docs/live-tests.md) | Next: [Privacy policy](../docs/privacy.md)
+<!-- book-nav:end -->

@@ -86,3 +86,7 @@ If not: no tool call appears. Restart the client fully and check that the config
 | 401 or 403 from tools | Repeat the [token test](prerequisites.md#test-the-url-and-the-token) with the same token. |
 
 More: [Troubleshooting](../troubleshooting.md).
+
+<!-- book-nav:start -->
+Previous: [Prerequisites: Polarion access, Node.js or Docker](prerequisites.md) | Next: [Server setup (Docker)](server-docker.md)
+<!-- book-nav:end -->

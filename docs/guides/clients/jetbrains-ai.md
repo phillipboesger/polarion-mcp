@@ -117,3 +117,7 @@ Not confirmed in the vendor documentation:
 - The STDIO dialog also has a Working directory field; the page does not say whether it is needed for npx or docker.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Windsurf / Cascade](windsurf.md) | Next: [Connect Docker team server](docker.md)
+<!-- book-nav:end -->

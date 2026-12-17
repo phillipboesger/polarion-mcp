@@ -30,3 +30,7 @@ Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:coverage`, `n
 ### Missing Build Output
 
 - Run `npm run build` to generate `build/`.
+
+<!-- book-nav:start -->
+Previous: [Repository overview](repository-overview.md) | Next: [Architecture](architecture.md)
+<!-- book-nav:end -->

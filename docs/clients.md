@@ -175,3 +175,7 @@ Set `HTTPS_PROXY` (for example `http://proxy.corp:3128`, credentials as `user:pa
 ### My Ollama or other self-hosted model never calls the tools.
 
 The model must support tool calling; many small models do not. Pick one that does, enable native function calling for it in Open WebUI, and make sure the MCP URL is reachable from the Open WebUI container (use the container name, not `localhost`).
+
+<!-- book-nav:start -->
+Previous: [Server setup (Docker)](guides/server-docker.md) | Next: [Features](features.md)
+<!-- book-nav:end -->

@@ -102,3 +102,8 @@ test('--html-only writes the single HTML file without Playwright', () => {
     fs.rmSync(out, { recursive: true, force: true });
   }
 });
+
+test('book navigation text is omitted from rendered HTML', () => {
+  const { html } = renderBookHtml(repo, loadBook(repo));
+  assert.doesNotMatch(html, /Previous:|Next:|book-nav:/);
+});

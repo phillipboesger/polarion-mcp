@@ -150,3 +150,7 @@ Not confirmed in the vendor documentation:
 - Whether the env of MCPServerStdio is merged with or replaces the parent environment: that is implemented in the mcp SDK, not in openai-agents.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect OpenAI Responses API](openai-api.md) | Next: [Connect Codex](codex-cli.md)
+<!-- book-nav:end -->

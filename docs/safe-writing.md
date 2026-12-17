@@ -122,3 +122,7 @@ The status guard checks PATCH writes to Work Items when `attributes.status` is s
 Test Runs and Documents are outside the guard due to REST limitations. In Polarion 2612 Test Run PATCH has no `workflowAction`: direct status writes are the only REST route, skip conditions and functions, and accept invalid status IDs. Call `getWorkflowActionsForTestRun` to inspect reachable targets. Document PATCH accepts `workflowAction`, but REST has no endpoint listing available document actions. Pass an action ID from the project workflow configuration to run the workflow. Direct Document status writes skip conditions and functions and accept any status ID.
 
 An administrator can set `MCP_ALLOW_DIRECT_STATUS_WRITE=true` to bypass the guard; it defaults off and accepts `1`, `true`, `yes` or `on`. Direct writes skip workflow transitions, conditions, functions and cleared fields. There is no per-call override.
+
+<!-- book-nav:start -->
+Previous: [Resources and Prompts](resources-and-prompts.md) | Next: [Configuration](configuration.md)
+<!-- book-nav:end -->

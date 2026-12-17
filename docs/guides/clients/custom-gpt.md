@@ -85,3 +85,7 @@ Not confirmed in the vendor documentation:
 - Limits (schema size, timeouts, action count): not stated by OpenAI on these pages.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect ChatGPT connector](chatgpt-apps.md) | Next: [Connect OpenAI Responses API](openai-api.md)
+<!-- book-nav:end -->

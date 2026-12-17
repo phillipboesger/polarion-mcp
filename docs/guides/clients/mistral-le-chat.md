@@ -86,3 +86,7 @@ Not confirmed in the vendor documentation:
 - Not yet tested with a Le Chat account.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Microsoft 365 Copilot / Teams](m365-copilot.md) | Next: [Connect Open WebUI or LibreChat with your own models](self-hosted.md)
+<!-- book-nav:end -->

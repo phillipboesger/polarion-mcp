@@ -9,3 +9,7 @@ For local stdio use, the bearer token is supplied through the environment. Keep 
 The server emits operational and error logs. An administrator can configure an audit log; logs can contain operational details and should be protected.
 
 For questions, use [GitHub Issues](https://github.com/phillipboesger/polarion-mcp/issues). Do not post tokens or sensitive content there.
+
+<!-- book-nav:start -->
+Previous: [Contributing](../.github/CONTRIBUTING.md) | Next: [Publishing and discovery](publishing.md)
+<!-- book-nav:end -->

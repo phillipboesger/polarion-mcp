@@ -122,3 +122,7 @@ Checked against the vendor documentation on 2026-10-24.
 - [modelcontextprotocol.io/specification/2025-11-25/basic/transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Docker team server](docker.md) | Next: [Connect Other MCP client (connects by URL)](generic-http.md)
+<!-- book-nav:end -->

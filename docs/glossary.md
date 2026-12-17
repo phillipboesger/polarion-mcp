@@ -32,3 +32,7 @@
 - **VPS**: A virtual server rented from a hosting provider.
 - **Work Item**: A Polarion record such as a requirement, task or defect.
 - **YOUR-POLARION**: Your Polarion host and optional port, without `https://` or a path.
+
+<!-- book-nav:start -->
+Previous: [Introduction](introduction.md) | Next: [Prerequisites: Polarion access, Node.js or Docker](guides/prerequisites.md)
+<!-- book-nav:end -->

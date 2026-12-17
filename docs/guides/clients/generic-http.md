@@ -71,3 +71,7 @@ Checked against the vendor documentation on 2026-10-24.
 - [modelcontextprotocol.io/specification/2025-11-25/basic/transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Other MCP client (starts a local program)](generic-stdio.md) | Next: [Connect REST wrapper / OpenAPI](rest-wrapper.md)
+<!-- book-nav:end -->

@@ -104,3 +104,7 @@ The token test returns HTTP 200, and Node.js or Docker is installed for your set
 ## If it fails
 
 See [Troubleshooting](../troubleshooting.md).
+
+<!-- book-nav:start -->
+Previous: [Glossary](../glossary.md) | Next: [Local setup (npm / npx)](local-npm.md)
+<!-- book-nav:end -->

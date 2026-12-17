@@ -37,3 +37,7 @@ Start with [prerequisites](guides/prerequisites.md), then use the [client guide]
 - Part V: For contributors explains the repository and development.
 
 The [glossary](glossary.md) explains terms used throughout this guide.
+
+<!-- book-nav:start -->
+Next: [Glossary](glossary.md)
+<!-- book-nav:end -->

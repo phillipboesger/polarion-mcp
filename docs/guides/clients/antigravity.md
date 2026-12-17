@@ -137,3 +137,7 @@ Not confirmed in the vendor documentation:
 - Google lists no plan or licence requirement for MCP servers.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect GitHub Copilot](github-copilot.md) | Next: [Connect Gemini (Enterprise)](gemini-enterprise.md)
+<!-- book-nav:end -->

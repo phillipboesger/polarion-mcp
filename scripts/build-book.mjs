@@ -71,7 +71,7 @@ export function loadBook(rootDir = root, bookPath = 'docs/book.json') {
 
 // Renders one Markdown file. Headings get "<chapter id>--<slug>" ids; links are rewritten to the book.
 function renderChapter(ctx, chapter) {
-  const source = stripComments(fs.readFileSync(path.join(ctx.root, chapter.file), 'utf8'));
+  const source = stripComments(fs.readFileSync(path.join(ctx.root, chapter.file), 'utf8').replace(/<!-- book-nav:start -->[\s\S]*?<!-- book-nav:end -->/g, '')); 
   const headings = [];
   const seen = new Map();
   const md = new Marked();

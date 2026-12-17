@@ -34,3 +34,7 @@ The Streamable HTTP/OAuth live suite runs on every supported release. Its PAT pr
 ## Guide-literal tests (no Polarion needed)
 
 `tests/guide-literal.test.mjs` runs on every `npm test`. For each client with a local setup it reads the snippet from `docs/clients.json`, parses it in the client's own format (JSON `mcpServers` or `servers`, a `mcp add` command, Codex TOML, the Agents SDK Python dict), and starts exactly the documented command, args and env against a stub Polarion. The only substitutions are the placeholder URL and token, and `npx -y polarion-mcp` becomes this checkout's build. The suite asserts the `getCurrentUser` result, the `Authorization: Bearer` header and REST path the stub received, and the 401, 404 and 503 symptoms that the guides name. Because the snippets are read from the manifest, a guide cannot drift from what is tested.
+
+<!-- book-nav:start -->
+Previous: [Extension seams](extensions.md) | Next: [Contributing](../.github/CONTRIBUTING.md)
+<!-- book-nav:end -->

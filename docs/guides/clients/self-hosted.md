@@ -119,3 +119,7 @@ Not confirmed in the vendor documentation:
 - Not tested with Ollama or OpenRouter chats.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Mistral Le Chat](mistral-le-chat.md) | Next: [Connect Ollama with Open WebUI or LibreChat](ollama.md)
+<!-- book-nav:end -->

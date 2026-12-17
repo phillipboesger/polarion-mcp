@@ -128,7 +128,9 @@ export function updateReadme(rootDir = root) {
   fs.writeFileSync(readmePath, readme.replace(marker, `<!-- clients:start -->\n${renderReadmeClientsBlock(manifest)}\n<!-- clients:end -->`).replace(faqMarker, () => `<!-- faq:start -->\n${renderReadmeFaq(manifest)}\n<!-- faq:end -->`));
   for (const [file, content] of renderGuides(manifest)) {
     fs.mkdirSync(path.dirname(path.join(rootDir, file)), { recursive: true });
-    fs.writeFileSync(path.join(rootDir, file), content);
+    const existing = fs.existsSync(path.join(rootDir, file)) ? fs.readFileSync(path.join(rootDir, file), 'utf8') : '';
+    const nav = existing.match(/<!-- book-nav:start -->[\s\S]*?<!-- book-nav:end -->/);
+    fs.writeFileSync(path.join(rootDir, file), nav ? `${content.trimEnd()}\n\n${nav[0]}\n` : content);
   }
   console.log('Updated README client overview and generated client guides');
 }

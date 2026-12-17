@@ -13,3 +13,7 @@
 ## Development
 
 Start with [Contributing](../.github/CONTRIBUTING.md) for setup and verification commands. `src/tools.ts` is generated; update it through the [generation pipeline](openapi-and-generation.md). Its intermediates, `openapi.json` and `.gen/`, are gitignored. Check [Polarion versioning](polarion-versioning.md) and [live tests](live-tests.md) for target-instance compatibility.
+
+<!-- book-nav:start -->
+Previous: [Troubleshooting](troubleshooting.md) | Next: [Develop and test locally](development.md)
+<!-- book-nav:end -->

@@ -99,3 +99,7 @@ Not confirmed in the vendor documentation:
 - Sample code is assembled from documented fields; the official examples use server_url https://developers.openai.com/mcp with require_approval never, not this server.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Custom GPT Actions](custom-gpt.md) | Next: [Connect OpenAI Agents SDK](openai-agents.md)
+<!-- book-nav:end -->

@@ -39,3 +39,7 @@
 ### Work item workflow
 
 Use `get_workitem_actions` to inspect available transitions and requirements. `transition_workitem_status` resolves an action or target status, applies required values in the same write, and verifies the resulting status. Set `dry_run: true` to preview.
+
+<!-- book-nav:start -->
+Previous: [Connect your client](clients.md) | Next: [Usage](usage.md)
+<!-- book-nav:end -->

@@ -118,3 +118,7 @@ Not confirmed in the vendor documentation:
 - Not tested with Ollama.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Open WebUI or LibreChat with your own models](self-hosted.md) | Next: [Connect vLLM with Open WebUI or LibreChat](vllm.md)
+<!-- book-nav:end -->

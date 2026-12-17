@@ -88,3 +88,7 @@ Not confirmed in the vendor documentation:
 - Whether DCR with this server works end-to-end in ChatGPT was not tested; the vendor page only documents DCR as an option.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Claude API](claude-api.md) | Next: [Connect Custom GPT Actions](custom-gpt.md)
+<!-- book-nav:end -->

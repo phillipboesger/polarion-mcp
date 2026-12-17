@@ -96,3 +96,7 @@ The write cap counts operations, not items: one bulk operation is one write, and
 `execute` with `dry_run: true` turns every write into a preview. A write operation that cannot preview is refused in that run. `MCP_READ_ONLY=true` removes writes from Code Mode entirely.
 
 Errors returned to the model are one line: no stack traces and no host paths.
+
+<!-- book-nav:start -->
+Previous: [Usage](usage.md) | Next: [Resources and Prompts](resources-and-prompts.md)
+<!-- book-nav:end -->

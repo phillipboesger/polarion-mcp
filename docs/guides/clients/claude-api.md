@@ -100,3 +100,7 @@ Not confirmed in the vendor documentation:
 - The doc does not state a limit on the number of mcp_servers per request.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Claude Code](claude-code.md) | Next: [Connect ChatGPT connector](chatgpt-apps.md)
+<!-- book-nav:end -->

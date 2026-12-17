@@ -51,3 +51,7 @@ Status on 2026-12-17:
 The landing page includes a canonical HTTPS URL, descriptive title and description, social preview metadata, and SoftwareSourceCode structured data. `robots.txt` allows crawling and links the sitemap, which lists the canonical HTML page.
 
 Verify the domain in [Google Search Console](https://search.google.com/search-console), submit `https://polarion-mcp.boesger.com/sitemap.xml`, and request indexing of the homepage. Search Console requires the owner's Google account and possibly DNS access. Monitor impressions and queries there; metadata and directory entries do not guarantee a particular Google position.
+
+<!-- book-nav:start -->
+Previous: [Privacy policy](privacy.md) | Next: [Tool catalogue](tool-catalogue.md)
+<!-- book-nav:end -->

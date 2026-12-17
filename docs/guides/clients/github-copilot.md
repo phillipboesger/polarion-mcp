@@ -213,3 +213,7 @@ Not confirmed in the vendor documentation:
 - Earlier versions of this entry called Eclipse, JetBrains and Visual Studio support public preview; the current GitHub and Visual Studio pages do not state a preview status.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect Microsoft Copilot Studio](copilot-studio.md) | Next: [Connect Antigravity (CLI + IDE)](antigravity.md)
+<!-- book-nav:end -->

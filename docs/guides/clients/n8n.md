@@ -91,3 +91,7 @@ Not confirmed in the vendor documentation:
 - The Header Auth credential page does not give the node steps for selecting a generic credential; the Authentication wording above follows the node page's description of generic credentials.
 
 Back to the [client index](../../clients.md).
+
+<!-- book-nav:start -->
+Previous: [Connect REST wrapper / OpenAPI](rest-wrapper.md) | Next: [Connect Microsoft 365 Copilot / Teams](m365-copilot.md)
+<!-- book-nav:end -->
