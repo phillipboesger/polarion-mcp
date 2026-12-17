@@ -94,7 +94,9 @@ function renderChapter(ctx, chapter) {
     },
     renderer: {
       // The chapter title comes from book.json, so Markdown headings move down one level.
+      // The document's own top heading would repeat that title: keep only its anchor.
       heading(token) {
+        if (token.depth === 1) return `<a id="${escapeHtml(token.bookId)}"></a>\n`;
         const level = Math.min(token.depth + 1, 6);
         return `<h${level} id="${escapeHtml(token.bookId)}">${this.parser.parseInline(token.tokens)}</h${level}>\n`;
       },

@@ -39,6 +39,26 @@ test('every in-document href has a matching id', () => {
   assert.deepEqual(missing, []);
 });
 
+test('a chapter shows its title once and keeps the anchor of the document heading', () => {
+  const root = tempRoot();
+  try {
+    fs.mkdirSync(path.join(root, 'docs'));
+    fs.writeFileSync(path.join(root, 'docs/guide.md'), '# Guide heading\n\nIntro.\n\n## Setup\n\nSee [top](#guide-heading).\n');
+    fs.writeFileSync(path.join(root, 'book.json'), JSON.stringify({
+      title: 'Test', front: [], parts: [{ id: 'one', title: 'Part I', chapters: [{ file: 'docs/guide.md', title: 'Guide' }] }], appendix: { title: 'Appendix', chapters: [] },
+    }));
+    const { html } = renderBookHtml(root, loadBook(root, 'book.json'));
+    const start = html.indexOf('<section class="chapter"');
+    const chapter = html.slice(start, html.indexOf('</section>', start));
+    assert.equal((chapter.match(/<h[1-6][ >]/g) ?? []).length, 2, 'chapter title plus Setup only');
+    assert.doesNotMatch(chapter, /Guide heading/);
+    assert.match(chapter, /<a id="docs-guide--guide-heading"><\/a>/);
+    assert.match(chapter, /<h3 id="docs-guide--setup">Setup<\/h3>/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('rendered book contains no HTML comments', () => {
   const { html } = renderBookHtml(repo, loadBook(repo));
   assert.equal(html.includes('<!--'), false);
