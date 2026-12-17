@@ -141,6 +141,8 @@ h1, h2, h3, h4 { break-after: avoid; }
 p, li { orphans: 3; widows: 3; }
 a { color: #0b5cad; text-decoration: none; }
 code { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: #f3f3f5; padding: 0 2px; border-radius: 3px; }
+pre.mermaid { background: none; border: 0; padding: 0; margin: 10pt 0; text-align: center; break-inside: avoid; }
+pre.mermaid svg { max-width: 100%; max-height: 8cm; }
 pre { background: #f5f5f7; border: 1px solid #e2e2e6; border-radius: 4px; padding: 8pt; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
 pre code { background: none; padding: 0; font-size: 8.5pt; }
 table { width: 100%; border-collapse: collapse; font-size: 9pt; table-layout: fixed; margin: 8pt 0; }
@@ -171,10 +173,11 @@ export function renderBookHtml(rootDir, book) {
     const done = rendered.get(chapter.file);
     return `<section class="chapter" id="${done.id}"><h1>${escapeHtml(done.title)}</h1>\n${done.html}</section>\n`;
   };
+  const tocChapter = chapter => `<li><a href="#${rendered.get(chapter.file).id}">${escapeHtml(chapter.title)}</a></li>`;
   const toc = [
-    ...book.front.map(chapter => `<li><a href="#${chapter.id}">${escapeHtml(chapter.title)}</a></li>`),
-    ...book.parts.map(part => `<li><a href="#part-${part.id}">${escapeHtml(part.title)}</a></li>`),
-    `<li><a href="#part-appendix">${escapeHtml(book.appendix.title)}</a></li>`,
+    ...book.front.map(tocChapter),
+    ...book.parts.map(part => `<li><a href="#part-${part.id}">${escapeHtml(part.title)}</a><ol>${part.chapters.map(tocChapter).join('')}</ol></li>`),
+    `<li><a href="#part-appendix">${escapeHtml(book.appendix.title)}</a><ol>${book.appendix.chapters.map(tocChapter).join('')}</ol></li>`,
   ].join('');
   const body = [
     `<section class="title-page"><h1>${escapeHtml(book.title)}</h1><p>Setup, use, administration and contributor reference for polarion-mcp.</p></section>\n`,

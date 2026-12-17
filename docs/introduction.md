@@ -4,9 +4,8 @@ Polarion MCP connects an AI client to Polarion through the Model Context Protoco
 
 ```mermaid
 flowchart LR
-    A[AI clients] --> B[polarion-mcp<br/>local stdio or HTTPS server]
-    B --> C[Polarion REST API]
-    N[Each call uses your token and permissions] --- B
+    A["Your AI client<br/>Claude, ChatGPT, Copilot, Cursor, ..."] -->|MCP| B["polarion-mcp<br/>on your machine or a server"]
+    B -->|"REST API, with your token"| C[("Polarion")]
 ```
 
 Figure 1: How a client reaches Polarion.

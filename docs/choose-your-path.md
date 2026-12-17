@@ -3,11 +3,11 @@
 Choose where the server runs before connecting your AI client.
 
 ```mermaid
-flowchart TD
-    A{Does your team already run<br/>a polarion-mcp server?} -->|Yes| B[Path B: connect to it]
-    A -->|No| C{Is your AI a cloud app or shared<br/>by a team or automation?}
-    C -->|Yes| D[Path C: host a server]
-    C -->|No: desktop app or IDE| E[Path A: run locally]
+flowchart LR
+    Q1{"Does your team<br/>run a server?"} -->|yes| B["Path B<br/>connect to it"]
+    Q1 -->|no| Q2{"Cloud app, team<br/>or automation?"}
+    Q2 -->|yes| C["Path C<br/>host a server"]
+    Q2 -->|"no: desktop app or IDE"| A["Path A<br/>run locally"]
 ```
 
 Figure 2: Choose a setup path. Cloud apps include claude.ai, ChatGPT, Microsoft 365 Copilot and Copilot Studio.
