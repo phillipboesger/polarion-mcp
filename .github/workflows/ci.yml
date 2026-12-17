@@ -259,6 +259,22 @@ jobs:
       - name: Install documentation browser
         run: npx playwright install --with-deps chromium
 
+      - name: Build the documentation book PDF
+        run: npm run docs:book
+
+      - name: Check the documentation book PDF
+        run: |
+          test -f build/book/polarion-mcp-guide.pdf
+          size=$(wc -c < build/book/polarion-mcp-guide.pdf)
+          echo "polarion-mcp-guide.pdf: $size bytes"
+          test "$size" -gt 50000
+
+      - name: Upload documentation book
+        uses: actions/upload-artifact@v7
+        with:
+          name: polarion-mcp-guide
+          path: build/book/polarion-mcp-guide.pdf
+
       - name: Test inline client setup on desktop and mobile
         run: npm run test:docs-ui
         env:

@@ -2,6 +2,8 @@
 
 Reference and setup guides for Polarion MCP.
 
+The full guide is built into one PDF with `npm run docs:book` (output in `build/book/`).
+
 ## Client setup
 
 The [landing page](https://polarion-mcp.boesger.com/#clients) lists every client and both setups (Local and Server). All install guides live in this repository: start at the [client index](clients.md).
