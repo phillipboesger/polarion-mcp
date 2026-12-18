@@ -2,23 +2,31 @@
   "title": "Polarion MCP Server: the guide",
   "start": [
     {
-      "label": "Use it from your computer (Claude Desktop, Claude Code, VS Code, Cursor): Recipe A",
+      "tag": "Recipe A",
+      "label": "Use it from your computer",
+      "note": "Claude Desktop, Claude Code, VS Code, Cursor",
       "file": "docs/guides/local-npm.md"
     },
     {
-      "label": "Connect claude.ai, ChatGPT or Copilot to your team's server: Recipe B",
+      "tag": "Recipe B",
+      "label": "Connect to your team's server",
+      "note": "claude.ai, ChatGPT, Copilot",
       "file": "docs/guides/connect-to-server.md"
     },
     {
-      "label": "Host the server for your team: Recipe C",
+      "tag": "Recipe C",
+      "label": "Host the server for your team",
+      "note": "Docker on a server you run",
       "file": "docs/guides/server-docker.md"
     },
     {
-      "label": "Not sure which? Choose your path",
+      "label": "Not sure which one?",
+      "note": "Choose your path",
       "file": "docs/choose-your-path.md"
     },
     {
-      "label": "Something fails: Troubleshooting",
+      "label": "Something fails?",
+      "note": "Troubleshooting",
       "file": "docs/troubleshooting.md"
     }
   ],
