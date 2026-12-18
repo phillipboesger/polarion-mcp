@@ -134,7 +134,7 @@ export function renderSite(rootDir = root) {
   // Minimal fixtures used by the docs checker may only contain the clients block.
   if (html.includes('<!-- domains:start -->')) html = replaceBlock(html, 'domains', renderDomains(toolsSource));
   html = html.replaceAll('{{TOOL_COUNT}}', countDomains(toolsSource).total);
-  // The page makes no third-party requests (CSP connect-src 'none'), so the star count is rendered at build time.
+  // The page makes no third-party requests (the CSP only allows same-origin connections), so the star count is rendered at build time.
   if (Number.isInteger(manifest.githubStars)) html = html.replace(/<strong id="gh-stars">[^<]*<\/strong>/, `<strong id="gh-stars">${manifest.githubStars} ${manifest.githubStars === 1 ? 'star' : 'stars'}</strong>`);
   // Pages caches assets for hours: tie each asset URL to its content so a new HTML never meets old CSS/JS.
   return html.replace(/(href|src)="(site\.css|landing\.js|paths\.js|carousel\.js)(\?v=[0-9a-f]+)?"/g, (_, attr, file) => {
