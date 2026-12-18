@@ -137,7 +137,7 @@ export function renderSite(rootDir = root) {
   // The page makes no third-party requests (CSP connect-src 'none'), so the star count is rendered at build time.
   if (Number.isInteger(manifest.githubStars)) html = html.replace(/<strong id="gh-stars">[^<]*<\/strong>/, `<strong id="gh-stars">${manifest.githubStars} ${manifest.githubStars === 1 ? 'star' : 'stars'}</strong>`);
   // Pages caches assets for hours: tie each asset URL to its content so a new HTML never meets old CSS/JS.
-  return html.replace(/(href|src)="(site\.css|viz\.js|paths\.js|carousel\.js)(\?v=[0-9a-f]+)?"/g, (_, attr, file) => {
+  return html.replace(/(href|src)="(site\.css|landing\.js|paths\.js|carousel\.js)(\?v=[0-9a-f]+)?"/g, (_, attr, file) => {
     const hash = createHash('sha1').update(fs.readFileSync(path.join(rootDir, 'docs', file))).digest('hex').slice(0, 8);
     return `${attr}="${file}?v=${hash}"`;
   });

@@ -24,7 +24,7 @@ test('hero breathes and the landing page follows the complete user journey', asy
   await expect(page.locator('.hero .outcomes')).toHaveCount(0);
   await expect(page.locator('.hero .button')).toHaveCount(1);
   await expect(page.locator('body')).not.toContainText(/unverified|Web connector/i);
-  expect(await page.locator('main > section').evaluateAll(sections => sections.map(section => section.id || section.className))).toEqual(['hero', 'demo', 'features', 'official', 'clients', 'faq']);
+  expect(await page.locator('main > section').evaluateAll(sections => sections.map(section => section.id || section.className))).toEqual(['hero', 'demo', 'clients', 'faq', 'features', 'official']);
   await expect(page.locator('#demo video')).toHaveAttribute('poster', /demo-poster\.jpg/);
   expect(await page.locator('#demo video').evaluate(video => ({ muted: video.muted, playsInline: video.playsInline }))).toEqual({ muted: true, playsInline: true });
   await noOverflow(page);
@@ -314,33 +314,35 @@ test('seven feature cards each show an icon, a headline and one sentence without
   await noOverflow(page);
 });
 
-test('canvas stops for reduced motion and when the hero leaves the viewport', async ({ page }) => {
-  await page.addInitScript(() => {
-    globalThis.canvasFrames = {};
-    const original = globalThis.CanvasRenderingContext2D.prototype.clearRect;
-    globalThis.CanvasRenderingContext2D.prototype.clearRect = function (...args) {
-      globalThis.canvasFrames[this.canvas.id] = (globalThis.canvasFrames[this.canvas.id] || 0) + 1;
-      return original.apply(this, args);
-    };
-  });
+test('the hero example is an offline simulation: approve and reset work by keyboard, nothing autoplays', async ({ page }) => {
+  const sent = [];
   await page.goto('/');
-  await expect.poll(() => page.evaluate(() => globalThis.canvasFrames['viz-hero'] || 0)).toBeGreaterThan(0);
-  await page.waitForTimeout(150);
-  const still = await page.evaluate(() => globalThis.canvasFrames);
-  await page.waitForTimeout(150);
-  expect(await page.evaluate(() => globalThis.canvasFrames)).toEqual(still);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect.poll(() => page.evaluate(() => globalThis.canvasFrames['viz-hero'])).toBeGreaterThan(still['viz-hero'] + 2);
-  await page.locator('footer').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(150);
-  const offscreen = await page.evaluate(() => globalThis.canvasFrames['viz-hero']);
-  await page.waitForTimeout(150);
-  expect(await page.evaluate(() => globalThis.canvasFrames['viz-hero'])).toBe(offscreen);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForTimeout(150);
-  const reduced = await page.evaluate(() => globalThis.canvasFrames);
-  await page.waitForTimeout(150);
-  expect(await page.evaluate(() => globalThis.canvasFrames)).toEqual(reduced);
+  page.on('request', request => sent.push(request.url()));
+  const example = page.locator('.hero .example');
+  const approve = example.locator('#approve');
+  await expect(example.getByText('Offline example')).toBeVisible();
+  await expect(example.getByRole('status')).toContainText('No changes saved.');
+  await approve.focus();
+  await page.keyboard.press('Enter');
+  await expect(approve).toHaveText('Reset example');
+  await expect(example.getByRole('status')).toContainText('Simulated');
+  await expect(example.locator('.tests .eyebrow')).toHaveText('Linked tests');
+  await page.keyboard.press('Enter');
+  await expect(approve).toContainText('Approve links');
+  await expect(example.getByRole('status')).toContainText('No changes saved.');
+  await expect(example.locator('.tests .eyebrow')).toHaveText('Test drafts');
+  expect(sent).toEqual([]);
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.locator('video[autoplay]')).toHaveCount(0);
+  expect(await page.locator('.hero').evaluate(hero => hero.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+test('without JavaScript the hero keeps the example and hides its button', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  await page.goto('http://127.0.0.1:8767/');
+  await expect(page.getByText('Preview only. No changes saved.')).toBeVisible();
+  await expect(page.locator('#approve')).toBeHidden();
+  await page.close();
 });
 
 test('topic carousel advances on its own, responds to controls and honors reduced motion', async ({ page }) => {
@@ -368,4 +370,14 @@ test('a node with one client opens its panel directly and closes with it', async
   await page.keyboard.press('Escape');
   await expectDetailClosed(page, info);
   await expect(page.locator(primary('mistral'))).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('mobile menu closes when focus leaves it and Example points at the example', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('#example')).toHaveCount(1);
+  await page.locator('.menu summary').click();
+  await page.locator('.menu a').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.menu')).not.toHaveAttribute('open', '');
 });
