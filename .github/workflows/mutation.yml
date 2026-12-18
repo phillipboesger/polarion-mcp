@@ -12,7 +12,8 @@ jobs:
   mutation:
     name: mutation (${{ matrix.module }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # oauth takes 58 to more than 90 minutes, depending on the speed of the runner
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
