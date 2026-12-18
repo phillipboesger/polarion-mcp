@@ -1,5 +1,7 @@
 # Usage
 
+For a short introduction, see [Use and skills](use-and-skills.md).
+
 This chapter covers transports, tool calls, resource scope and composite tools.
 
 ## MCP over stdio

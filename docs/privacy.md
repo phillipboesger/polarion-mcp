@@ -11,5 +11,5 @@ The server emits operational and error logs. An administrator can configure an a
 For questions, use [GitHub Issues](https://github.com/phillipboesger/polarion-mcp/issues). Do not post tokens or sensitive content there.
 
 <!-- book-nav:start -->
-Previous: [Contributing](../.github/CONTRIBUTING.md) | Next: [Publishing and discovery](publishing.md)
+Previous: [Glossary](glossary.md)
 <!-- book-nav:end -->

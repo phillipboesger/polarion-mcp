@@ -32,10 +32,20 @@ com.siemens.polarion.rest.security.restApiToken.enabled=true
 
 ## Test the URL and the token
 
-Replace `YOUR-POLARION` and `YOUR_PAT`. macOS and Linux (on Windows PowerShell write `curl.exe` instead of `curl`):
+Replace `YOUR-POLARION`. The command asks for the token without showing it or saving it in your shell history. macOS and Linux:
 
 ```bash
-curl -i -H "Authorization: Bearer YOUR_PAT" "https://YOUR-POLARION/polarion/rest/v1/metadata"
+read -rsp 'Polarion PAT: ' PAT; echo
+printf 'Authorization: Bearer %s\n' "$PAT" | curl -i -H @- "https://YOUR-POLARION/polarion/rest/v1/metadata"
+unset PAT
+```
+
+Windows PowerShell 7:
+
+```powershell
+$pat = Read-Host 'Polarion PAT' -MaskInput
+curl.exe -i -H "Authorization: Bearer $pat" "https://YOUR-POLARION/polarion/rest/v1/metadata"
+Remove-Variable pat
 ```
 
 Expected: `HTTP/1.1 200` and JSON that contains `metadata`. This needs Polarion 2512 or newer. On 2506 it returns 404; request `/projects?page[size]=1` instead (needs global REST GET).
@@ -51,60 +61,16 @@ If not:
 
 Project-only users can use the metadata check on Polarion 2512 and newer. Polarion 2506 requires global REST GET for the projects check. See [Troubleshooting](../troubleshooting.md).
 
-## For the local setup: install Node.js 22+
+## Install the tools for your path
 
-Node.js runs the server. `npx` (installed with Node.js) downloads and starts it.
+For path A, install [Node.js 22 or newer](https://nodejs.org). Open a new terminal and run `node -v`; it should show v22 or higher. Node.js includes `npx`.
 
-1. Download the LTS installer (LTS means long-term support, the stable release) from <https://nodejs.org>.
-2. Run the installer.
-3. Open a new terminal.
-4. Check the version:
-
-```bash
-node -v
-```
-
-Expected: `v22.` or higher.
-
-If not: an older version prints, or `command not found`. Reinstall from nodejs.org and open a new terminal.
-
-## For the server setup: install Docker
-
-Docker runs the server in an isolated container.
-
-1. Install Docker Desktop (macOS, Windows) or Docker Engine (Linux): <https://docs.docker.com/get-started/get-docker/>. On Linux also install the Compose plugin.
-2. Start Docker.
-3. Check both tools (on Linux you may need `sudo`, or add your user to the `docker` group):
-
-```bash
-docker run --rm hello-world
-docker compose version
-```
-
-Expected: a "Hello from Docker!" message, then a Compose version.
-
-If not: `Cannot connect to the Docker daemon` means Docker is not running. Start Docker Desktop, or on Linux `sudo systemctl start docker`.
+For path C, install [Docker](https://docs.docker.com/get-started/get-docker/) and, on Linux, the Compose plugin. Start Docker and run `docker run --rm hello-world` and `docker compose version`. The host needs access to Polarion, including VPN access if required, and a public HTTPS URL for team and cloud clients.
 
 ## Polarion runs on the same machine as Docker (development only)
 
-Skip this for a real Polarion hostname. Inside a container `localhost` is the container itself, so it cannot reach Polarion that way.
-
-- Docker Desktop: use `host.docker.internal` as the host in `API_BASE_URL`.
-- Linux: add `--add-host=host.docker.internal:host-gateway` (or `extra_hosts: ["host.docker.internal:host-gateway"]` in Compose) and use the same host.
-- Polarion answers `request_rejected HTTP 400`? Polarion's own host allowlist rejects that name. Add it to `ALLOWED_HOSTS` on the Polarion container and recreate the container (a restart is not enough). Example value: `localhost,127.0.0.1,0.0.0.0,host.docker.internal`. See [Troubleshooting](../troubleshooting.md).
-
-Expected: the container can reach Polarion using the host name.
-
-If not: see [Troubleshooting](../troubleshooting.md).
-
-## Check
-
-The token test returns HTTP 200, and Node.js or Docker is installed for your setup.
-
-## If it fails
-
-See [Troubleshooting](../troubleshooting.md).
+If Polarion runs on the Docker host for development, `localhost` inside a container refers to that container. Use `host.docker.internal`; on Linux add `--add-host=host.docker.internal:host-gateway` or Compose `extra_hosts: ["host.docker.internal:host-gateway"]`. If Polarion returns `request_rejected` HTTP 400, add that name to the Polarion container's `ALLOWED_HOSTS` and recreate it. See [Troubleshooting](../troubleshooting.md#allowed_hosts-recipe).
 
 <!-- book-nav:start -->
-Previous: [Glossary](../glossary.md) | Next: [Local setup (npm / npx)](local-npm.md)
+Previous: [Choose your path](../choose-your-path.md) | Next: [Recipe A: run locally](local-npm.md)
 <!-- book-nav:end -->

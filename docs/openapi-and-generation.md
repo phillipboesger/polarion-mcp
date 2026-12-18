@@ -41,6 +41,25 @@ architecture (server factory, the three transports, executor, etc.) is preserved
 - Invalid MCP property names (e.g. bracketed `page[size]`) are normalized generically at runtime by `sanitizeInputSchema`/`nameMap` in `src/utils.ts`, so no post-generation patching is required.
 - `src/tools.ts` carries a generated header and a tool count; do not edit it by hand — rerun the pipeline instead.
 
+## How versioning works
+
+The tool surface in `src/tools.ts` is generated from a Polarion OpenAPI definition. The committed file currently contains 304 tool definitions. That count describes the generated operations, not a guarantee that every operation works identically on every Polarion release or instance. Runtime behavior also depends on Polarion configuration and permissions.
+
+The default regeneration source is the public Polarion demo definition. To target another published definition, set `SPEC_URL`; an authenticated instance may also require `BEARER_TOKEN`.
+
+## Updating the generated tool surface
+
+Run `npm run regenerate` locally, optionally setting `SPEC_URL` and `BEARER_TOKEN`. The `Update Polarion tools` GitHub workflow also supports manual dispatch and runs weekly against its default source. It opens a pull request when the generated file changes. If the default demo definition has fewer operations than the committed surface (for example while the demo still serves an older release than 2612), the scheduled run is skipped with a notice; dispatch it manually with `spec_url` to regenerate from a newer definition. Review changes and run the project quality checks before merging.
+
+Regeneration updates the generated `src/tools.ts`; handwritten runtime modules are preserved. The process runs build and tests. It does not establish compatibility with every Polarion release, so verify important operations against the target version, using the live test suite where available.
+
+## Adding a Polarion release
+
+1. Build and push the release's Polarion Docker image.
+2. Add the release to [polarion-versions.json](./polarion-versions.json) with `allowFailure: true` initially. This makes its live matrix job non-blocking while the image and compatibility are verified. `allowFailure: true` is allowed on any status for a not-yet-published image. Remove the flag when the job is ready to gate changes.
+3. Run the `Update Polarion tools` workflow with `spec_url` pointing to the new release's OpenAPI definition, then review the generated `src/tools.ts` diff.
+4. Update the support table in [version support](polarion-versioning.md), then promote the new release to `latest` and demote prior statuses so the newest three releases are guaranteed. Set `allowFailure: true` on every release demoted to `best-effort`, and keep older releases in the matrix until they break.
+
 <!-- book-nav:start -->
 Previous: [Architecture](architecture.md) | Next: [Extension seams](extensions.md)
 <!-- book-nav:end -->

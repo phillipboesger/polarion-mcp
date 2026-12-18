@@ -1,0 +1,129 @@
+/* Print layout of the guide (scripts/build-book.mjs). Colours and fonts follow the project website and logo. */
+:root {
+  --navy: #12385f; --deep: #0c2743; --sky: #62d6ff; --amber: #ffc266;
+  --ink: #17222e; --muted: #5b6b7b; --line: #dbe4ec; --tint: #f1f7fb; --link: #0a6aa6;
+  --mono: 'Geist Mono', ui-monospace, Menlo, monospace;
+}
+@page {
+  size: A4; margin: 17mm 21mm 18mm;
+  @bottom-right { content: counter(page); font: 600 9pt Geist, sans-serif; color: #12385f; }
+}
+@page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+@page contents { @bottom-left { content: "Contents"; font: 400 8pt Geist, sans-serif; color: #5b6b7b; } }
+
+* { box-sizing: border-box; }
+html { font: 10pt/1.55 Geist, "Helvetica Neue", Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; }
+a { color: var(--link); text-decoration: none; }
+strong { font-weight: 650; }
+p { margin: 0 0 7pt; }
+p, li { orphans: 3; widows: 3; }
+p:has(+ pre), p:has(+ table), p:has(+ ul), p:has(+ ol) { break-after: avoid; }
+h1, h2, h3, h4 { break-after: avoid; color: var(--navy); line-height: 1.15; text-wrap: balance; }
+.chapter, .toc { break-before: page; }
+
+/* Chapter opening: always at the top of the page. */
+.eyebrow { margin: 0 0 9pt; font: 600 8pt/1 var(--mono); letter-spacing: .06em; color: var(--muted); display: flex; align-items: center; gap: 7pt; }
+.eyebrow::before { content: ""; width: 22pt; height: 4pt; border-radius: 2pt; background: linear-gradient(90deg, var(--amber) 0 35%, var(--sky) 35%); }
+h1 { font-size: 30pt; font-weight: 700; letter-spacing: -.035em; margin: 0 0 12pt; }
+.chapter > h1 + a + p { font-size: 12.5pt; line-height: 1.5; color: #3a4a5a; margin-bottom: 13pt; }
+h3 { font-size: 15pt; font-weight: 650; letter-spacing: -.02em; margin: 14pt 0 5pt; }
+h4 { font-size: 11.5pt; font-weight: 650; letter-spacing: -.01em; margin: 14pt 0 4pt; }
+
+/* Lists: steps get number discs, prompts get speech bubbles. */
+ul, ol { margin: 0 0 9pt; padding: 0; list-style: none; }
+li { position: relative; margin: 0 0 4pt; padding-left: 14pt; }
+ul > li::before { content: ""; position: absolute; left: 3pt; top: .62em; width: 4pt; height: 4pt; border-radius: 50%; background: #35b4e2; }
+ol > li { padding-left: 25pt; margin-bottom: 5pt; min-height: 17pt; break-inside: avoid; }
+ol > li::before { content: counter(list-item); position: absolute; left: 0; top: -.5pt; width: 17pt; height: 17pt; border-radius: 50%; background: var(--navy); color: #fff; font: 650 8.5pt/17pt Geist, sans-serif; text-align: center; }
+li > p { margin: 0 0 4pt; }
+ul.prompts > li { display: table; padding: 6pt 11pt; margin-bottom: 5pt; border-radius: 10pt 10pt 10pt 2pt; background: #e3f5fd; color: var(--navy); break-inside: avoid; }
+ul.prompts > li::before { content: none; }
+
+/* Code: dark cards for blocks, light chips inline. */
+code { font-family: var(--mono); font-size: .87em; background: #e9f0f6; color: var(--navy); padding: 1pt 3pt; border-radius: 3pt; overflow-wrap: anywhere; }
+a code { color: inherit; }
+pre { margin: 7pt 0 11pt; padding: 10pt 13pt; border-radius: 7pt; background: var(--deep); color: #e8f3fb; white-space: pre-wrap; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+pre.short { break-inside: avoid; }
+pre code { display: block; padding: 0; background: none; color: inherit; font-size: 8.4pt; line-height: 1.6; }
+
+/* Tables: no grid, only rows. */
+table { width: 100%; margin: 7pt 0 13pt; border-collapse: collapse; table-layout: fixed; font-size: 9pt; line-height: 1.45; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { padding: 0 9pt 5pt 0; text-align: left; font-weight: 600; font-size: 8.5pt; color: var(--muted); border-bottom: 1.5pt solid var(--navy); }
+td { padding: 6pt 9pt 6pt 0; vertical-align: top; border-bottom: .6pt solid var(--line); overflow-wrap: anywhere; }
+td:first-child { font-weight: 550; color: var(--navy); }
+th:first-child:nth-last-child(2) { width: 34%; }
+th:first-child:nth-last-child(3) { width: 20%; }
+th:nth-child(2):nth-last-child(2) { width: 30%; }
+.pill { display: inline-block; padding: 1pt 7pt; border-radius: 9pt; font-size: 8pt; font-weight: 600; white-space: nowrap; background: #e3f0f8; color: #28587f; }
+.pill.tested { background: #d9f3e4; color: #11603a; }
+td.no { color: #8b99a6; }
+
+/* Figures. */
+figure { margin: 10pt 0 14pt; padding: 13pt 14pt 10pt; border-radius: 9pt; background: var(--tint); break-inside: avoid; }
+figure pre { white-space: normal; overflow-wrap: normal; line-height: 1.35; margin: 0; padding: 0; border-radius: 0; background: none; text-align: center; color: var(--muted); }
+pre.diagram svg { max-width: 100%; max-height: 8cm; }
+/* Mermaid scopes its own styles by id, so these need !important. */
+.diagram .node rect { rx: 9px; ry: 9px; stroke-width: 1.6px !important; }
+.diagram .node polygon { fill: #fff0d6 !important; stroke: #eda63a !important; stroke-width: 1.6px !important; }
+.diagram .node circle { fill: #c9effd !important; stroke: #35b4e2 !important; stroke-width: 1.6px !important; }
+.diagram .edgeLabel rect, .diagram .edgeLabel .label rect { stroke: none !important; }
+.diagram .edgeLabel p { font-weight: 600; }
+figcaption { margin-top: 9pt; font-size: 8.5pt; line-height: 1.45; color: var(--muted); }
+figcaption b { color: var(--navy); font-weight: 650; }
+
+/* What you should see when a step worked. */
+p.expected { padding: 7pt 11pt 7pt 29pt; border-radius: 7pt; background: #e6f6ec; position: relative; break-inside: avoid; }
+p.expected::before { content: ""; position: absolute; left: 12pt; top: 10pt; width: 4pt; height: 8pt; border: solid #17834f; border-width: 0 1.8pt 1.8pt 0; transform: rotate(42deg); }
+/* Where to go after a recipe. */
+p.next { margin-top: 13pt; padding-top: 9pt; border-top: 1.5pt solid var(--navy); font-weight: 600; font-size: 11pt; color: var(--navy); break-inside: avoid; }
+p.next::after { content: " \2192"; color: #35b4e2; }
+/* Questions and answers: the question stands on its own line. */
+p.qa { break-inside: avoid; margin-bottom: 9pt; }
+p.qa > strong { display: block; font-size: 10.5pt; color: var(--navy); }
+blockquote { margin: 8pt 0; padding: 7pt 12pt; border-radius: 7pt; background: #fff4e0; }
+blockquote p:last-child { margin: 0; }
+img { max-width: 100%; }
+
+/* Cover. */
+.title-page { page: cover; position: relative; height: 297mm; overflow: hidden; padding: 21mm; color: #fff; background: radial-gradient(ellipse 95% 60% at 88% 8%, #1f5d92, transparent 72%), linear-gradient(180deg, #14406c, var(--deep)); }
+.title-page .motif { position: absolute; right: -46mm; top: -34mm; width: 172mm; }
+.title-page .version { position: relative; font: 500 9pt/1 var(--mono); color: #c6d8e8; }
+.title-page h1 { position: relative; margin: 82mm 0 0; font-size: 54pt; line-height: .98; letter-spacing: -.05em; color: #fff; }
+.title-page h1 span { display: block; color: var(--sky); }
+.title-page h1 span::first-letter { text-transform: uppercase; }
+.title-page .sub { position: relative; margin: 8mm 0 0; max-width: 112mm; font-size: 13.5pt; line-height: 1.45; color: #d4e4f1; }
+.title-page .links { position: absolute; left: 21mm; right: 21mm; bottom: 20mm; }
+.title-page h2 { margin: 0 0 4mm; font-size: 12pt; font-weight: 600; color: var(--amber); }
+.title-page ul.start { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3.5mm; margin: 0; }
+.start li { grid-column: span 2; margin: 0; padding: 0; display: flex; }
+.start li:nth-child(n+4) { grid-column: span 3; }
+.start li::before { content: none; }
+.start a { flex: 1; padding: 4mm 4.5mm; border-radius: 3mm; background: #fff; color: var(--navy); font-size: 11.5pt; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; }
+.start li:nth-child(n+4) a { background: #265682; color: #fff; }
+.start .tag { display: block; margin-bottom: 2.4mm; font: 600 8pt/1 var(--mono); color: var(--link); letter-spacing: 0; }
+.start .note { display: block; margin-top: 1.6mm; font-size: 8.8pt; line-height: 1.4; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.start li:nth-child(n+4) .note { color: #c6d8e8; }
+
+/* Contents. */
+.toc { page: contents; }
+.toc ol { margin: 0; }
+.toc li { padding: 0; margin: 0; min-height: 0; }
+.toc li::before { content: none; }
+.toc > ol > li { display: grid; grid-template-columns: 52mm 1fr; padding: 9pt 0; border-top: .6pt solid var(--line); }
+.toc > ol > li:first-child { border-top: 1.5pt solid var(--navy); }
+.toc .group { font-weight: 650; font-size: 11pt; color: var(--navy); }
+.toc .group small { display: block; margin-bottom: 1pt; font: 500 8pt/1.3 var(--mono); color: var(--muted); }
+.toc ol ol a { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; font-size: 11pt; color: var(--ink); }
+.toc .page { min-width: 16pt; text-align: right; font-weight: 600; color: var(--navy); font-variant-numeric: tabular-nums; }
+
+/* Lookup chapters are scanned, not read: pack them tighter. */
+#docs-clients th:first-child { width: 48%; }
+#docs-clients td { padding-top: 2.5pt; padding-bottom: 2.5pt; }
+#docs-glossary ul { columns: 2; column-gap: 10mm; }
+#docs-glossary li { break-inside: avoid; padding-left: 0; margin-bottom: 4.5pt; font-size: 9pt; line-height: 1.4; }
+#docs-glossary li::before { content: none; }
+#docs-glossary li strong { display: block; color: var(--navy); }
+#docs-glossary .sep { display: none; }

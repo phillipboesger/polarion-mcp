@@ -71,7 +71,12 @@ export function loadBook(rootDir = root, bookPath = 'docs/book.json') {
     if (seen.has(chapter.file)) throw new Error(`duplicate book entry: ${chapter.file}`);
     seen.add(chapter.file);
   }
-  return { title: raw.title, front, parts, appendix, exclude: raw.exclude ?? [] };
+  // "Start here" links on the title page send each reader straight to their chapter.
+  const start = (raw.start ?? []).map(item => {
+    if (typeof item?.label !== 'string' || !seen.has(item?.file)) throw new Error(`${bookPath}: start entry ${item?.file} must have a label and name a chapter of the book`);
+    return { label: item.label, file: item.file, tag: item.tag, note: item.note };
+  });
+  return { title: raw.title, front, parts, appendix, start, exclude: raw.exclude ?? [] };
 }
 
 // Renders one Markdown file. Headings get "<chapter id>--<slug>" ids; links are rewritten to the book.
@@ -93,6 +98,10 @@ function renderChapter(ctx, chapter) {
       }
     },
     renderer: {
+      code(token) {
+        if (token.lang?.trim() === 'mermaid') return `<pre class="mermaid">${escapeHtml(token.text)}</pre>\n`;
+        return false;
+      },
       // The chapter title comes from book.json, so Markdown headings move down one level.
       // The document's own top heading would repeat that title: keep only its anchor.
       heading(token) {
@@ -126,36 +135,26 @@ function rewriteHref(ctx, chapter, href, isImage) {
   return href;
 }
 
-const CSS = `
-@page { size: A4; }
-html { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #1d1d1f; }
-body { margin: 0; }
-h1 { font-size: 22pt; margin: 0 0 14pt; padding-bottom: 6pt; border-bottom: 1px solid #ccc; }
-h2 { font-size: 15pt; margin: 20pt 0 8pt; }
-h3 { font-size: 12pt; margin: 16pt 0 6pt; }
-h1, h2, h3, h4 { break-after: avoid; }
-p, li { orphans: 3; widows: 3; }
-a { color: #0b5cad; text-decoration: none; }
-code { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: #f3f3f5; padding: 0 2px; border-radius: 3px; }
-pre { background: #f5f5f7; border: 1px solid #e2e2e6; border-radius: 4px; padding: 8pt; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
-pre code { background: none; padding: 0; font-size: 8.5pt; }
-table { width: 100%; border-collapse: collapse; font-size: 9pt; table-layout: fixed; margin: 8pt 0; }
-th, td { border: 1px solid #d0d0d6; padding: 4pt 6pt; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
-th { background: #f0f0f4; }
-img { max-width: 100%; }
-blockquote { margin: 8pt 0; padding: 4pt 10pt; border-left: 3px solid #b8c8e0; color: #444; }
-.title-page { height: 230mm; display: flex; flex-direction: column; justify-content: center; }
-.title-page h1 { font-size: 30pt; border: 0; }
-.title-page p { color: #555; }
-.part, .chapter, .toc { break-before: page; }
-.part { padding-top: 60mm; }
-.part h1 { font-size: 28pt; border: 0; }
-.toc ol { list-style: none; padding-left: 0; margin: 0; }
-.toc ol ol { padding-left: 14pt; font-size: 9.5pt; }
-.toc li { margin: 3pt 0; }
-.toc ul { list-style: none; padding-left: 14pt; margin: 2pt 0 6pt; font-size: 8.5pt; color: #555; }
-.toc a { color: inherit; }
-`;
+const assets = { css: 'scripts/book.css', sans: 'docs/fonts/geist-var.woff2', mono: 'docs/fonts/geist-mono-var.woff2' };
+const fontFace = (family, file) => `@font-face { font-family: '${family}'; font-weight: 100 900; src: url(data:font/woff2;base64,${fs.readFileSync(path.join(root, file)).toString('base64')}) format('woff2'); }\n`;
+const cssString = text => `"${text.replace(/["\\]/g, '\\$&').replace(/[<\n]/g, ' ')}"`;
+
+// The logo's three connected nodes, cropped by the cover edge.
+const MOTIF = '<svg class="motif" viewBox="0 0 400 400" aria-hidden="true"><g stroke="#62d6ff" stroke-width="27" opacity=".92"><path d="M200 111 109 286M200 111 294 266M109 286 294 266"/></g><g fill="#62d6ff"><circle cx="109" cy="286" r="48"/><circle cx="294" cy="266" r="48"/></g><circle cx="200" cy="111" r="56" fill="#ffc266"/></svg>';
+
+// Print-only touches on the rendered Markdown: figures with captions, prompt bubbles, expected results, support pills.
+export function decorate(html) {
+  return html
+    .replace(/(<pre class="mermaid">[\s\S]*?<\/pre>)\s*(?:<p>(Figure \d+:)([\s\S]*?)<\/p>)?/g, (_, diagram, label, text) => `<figure>${diagram}${label ? `<figcaption><b>${label}</b>${text}</figcaption>` : ''}</figure>\n`)
+    .replace(/<ul>\s*((?:<li>“[^<]*”<\/li>\s*)+)<\/ul>/g, '<ul class="prompts">$1</ul>')
+    .replace(/<h3 id="([^"]*--next)">Next<\/h3>\s*<p>/g, '<p class="next" id="$1">')
+    .replace(/<p>(?=Expected:)/g, '<p class="expected">')
+    .replace(/(?<!<li>\s*)<p><strong>([^<]*(?:<code>[^<]*<\/code>[^<]*)*[?.])<\/strong>\s/g, '<p class="qa"><strong>$1</strong> ')
+    .replace(/<li><strong>([^<]*)<\/strong>: /g, '<li><strong>$1</strong><span class="sep">: </span>')
+    .replace(/<td>Yes \((tested|vendor docs)\)<\/td>/g, (_, kind) => `<td><span class="pill${kind === 'tested' ? ' tested' : ''}">${kind}</span></td>`)
+    .replace(/<td>No<\/td>/g, '<td class="no">No</td>')
+    .replace(/<pre><code([^>]*)>([\s\S]*?)<\/code><\/pre>/g, (block, attrs, code) => (code.trim().split('\n').length <= 28 ? `<pre class="short"><code${attrs}>${code}</code></pre>` : block));
+}
 
 // Pure: returns the complete single-file HTML for a loaded book.
 export function renderBookHtml(rootDir, book) {
@@ -163,28 +162,38 @@ export function renderBookHtml(rootDir, book) {
   const all = [...book.front, ...book.parts.flatMap(part => part.chapters), ...book.appendix.chapters];
   const ctx = { root: rootDir, byFile: new Map(all.map(chapter => [chapter.file, chapter])), warnings };
   const rendered = new Map(all.map(chapter => [chapter.file, renderChapter(ctx, chapter)]));
-  const section = chapter => {
+  // "Part I: Set up" -> number "Part I", name "Set up".
+  const splitTitle = title => { const at = title.indexOf(': '); return at < 0 ? ['', title] : [title.slice(0, at), title.slice(at + 2)]; };
+  const section = (chapter, group, anchor = '') => {
     const done = rendered.get(chapter.file);
-    return `<section class="chapter" id="${done.id}"><h1>${escapeHtml(done.title)}</h1>\n${done.html}</section>\n`;
+    const [number, name] = splitTitle(group);
+    const eyebrow = name === done.title ? number : [number, name].filter(Boolean).join(' / ');
+    return `<section class="chapter" id="${done.id}" style="page: ${done.id}">${anchor ? `<a id="${anchor}"></a>` : ''}${eyebrow ? `<p class="eyebrow">${escapeHtml(eyebrow)}</p>` : ''}<h1>${escapeHtml(done.title)}</h1>\n${decorate(done.html)}</section>\n`;
   };
-  const tocChapter = chapter => {
-    const done = rendered.get(chapter.file);
-    const sub = done.headings.map(h => `<li><a href="#${h.id}">${escapeHtml(h.text)}</a></li>`).join('');
-    return `<li><a href="#${done.id}">${escapeHtml(done.title)}</a>${sub ? `<ul>${sub}</ul>` : ''}</li>`;
-  };
-  const toc = [
-    ...book.front.map(tocChapter),
-    ...book.parts.map(part => `<li><a href="#part-${part.id}">${escapeHtml(part.title)}</a><ol>${part.chapters.map(tocChapter).join('')}</ol></li>`),
-    `<li><a href="#part-appendix">${escapeHtml(book.appendix.title)}</a><ol>${book.appendix.chapters.map(tocChapter).join('')}</ol></li>`,
-  ].join('');
+  const groups = [
+    { title: 'First steps', chapters: book.front, anchor: 'part-front' },
+    ...book.parts.map(part => ({ ...part, anchor: `part-${part.id}` })),
+    { ...book.appendix, anchor: 'part-appendix' },
+  ].filter(group => group.chapters.length);
+  const toc = groups.map(group => {
+    const [number, name] = splitTitle(group.title);
+    const entries = group.chapters.map(chapter => { const { id, title } = rendered.get(chapter.file); return `<li><a href="#${id}">${escapeHtml(title)}<span class="page" data-for="${id}"></span></a></li>`; }).join('');
+    return `<li><span class="group">${number ? `<small>${escapeHtml(number)}</small>` : ''}${escapeHtml(name)}</span><ol>${entries}</ol></li>`;
+  }).join('');
+  const startHere = book.start?.length
+    ? `<div class="links"><h2>Start here</h2><ul class="start">${book.start.map(item => `<li><a href="#${rendered.get(item.file).id}">${item.tag ? `<span class="tag">${escapeHtml(item.tag)}</span>` : ''}${escapeHtml(item.label)}${item.note ? `<span class="note">${escapeHtml(item.note)}</span>` : ''}</a></li>`).join('')}</ul></div>`
+    : '';
+  const packageFile = path.join(rootDir, 'package.json');
+  const version = fs.existsSync(packageFile) ? JSON.parse(fs.readFileSync(packageFile, 'utf8')).version : '';
+  const [coverTitle, coverKind] = book.title.split(/:\s+/);
   const body = [
-    `<section class="title-page"><h1>${escapeHtml(book.title)}</h1><p>Setup, use, administration and contributor reference for polarion-mcp.</p></section>\n`,
+    `<section class="title-page">${MOTIF}<div class="version">${version ? `Version ${escapeHtml(version)}` : ''}</div><h1>${escapeHtml(coverTitle)}${coverKind ? `<span>${escapeHtml(coverKind)}</span>` : ''}</h1><p class="sub">Connect your AI client to Polarion: setup, use, safety and administration.</p>${startHere}</section>\n`,
     `<nav class="toc" id="contents"><h1>Contents</h1><ol>${toc}</ol></nav>\n`,
-    ...book.front.map(section),
-    ...book.parts.map(part => `<section class="part" id="part-${part.id}"><h1>${escapeHtml(part.title)}</h1></section>\n${part.chapters.map(section).join('')}`),
-    `<section class="part" id="part-appendix"><h1>${escapeHtml(book.appendix.title)}</h1></section>\n${book.appendix.chapters.map(section).join('')}`,
+    ...groups.flatMap(group => group.chapters.map((chapter, i) => section(chapter, group.title, i ? '' : group.anchor))),
   ].join('');
-  const html = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(book.title)}</title><style>${CSS}</style></head>\n<body>\n${body}</body></html>\n`;
+  const footers = all.map(chapter => `@page ${chapter.id} { @bottom-left { content: ${cssString(rendered.get(chapter.file).title)}; font: 400 8pt Geist, sans-serif; color: #5b6b7b; } }`).join('\n');
+  const css = `${fontFace('Geist', assets.sans)}${fontFace('Geist Mono', assets.mono)}${fs.readFileSync(path.join(root, assets.css), 'utf8')}\n${footers}\n`;
+  const html = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(book.title)}</title><style>${css}</style></head>\n<body>\n${body}</body></html>\n`;
   return { html, warnings };
 }
 
@@ -198,6 +207,22 @@ function parseArgs(argv) {
   return options;
 }
 
+// Maps link targets to page numbers by reading the page tree and the named destinations Chromium writes.
+export function chapterPages(pdf) {
+  const text = pdf.toString('latin1');
+  const objects = new Map([...text.matchAll(/(?:^|\n)(\d+) 0 obj\s([\s\S]*?)\nendobj/g)].map(match => [match[1], match[2]]));
+  const order = new Map();
+  const walk = ref => {
+    const kids = /\/Kids \[([^\]]*)\]/.exec(objects.get(ref) ?? '');
+    if (!kids) { order.set(ref, order.size + 1); return; }
+    for (const [, kid] of kids[1].matchAll(/(\d+) 0 R/g)) walk(kid);
+  };
+  const top = /\/Type \/Catalog[\s\S]*?\/Pages (\d+) 0 R/.exec(text)?.[1];
+  if (!top) throw new Error('the printed PDF has no page tree; contents page numbers cannot be set');
+  walk(top);
+  return Object.fromEntries([...text.matchAll(/\/([\w-]+) \[(\d+) 0 R \/XYZ/g)].map(match => [match[1], order.get(match[2])]));
+}
+
 async function printPdf(htmlPath, pdfPath) {
   let chromium;
   try { ({ chromium } = await import('@playwright/test')); } catch { throw new Error('@playwright/test is not installed; run npm ci'); }
@@ -206,15 +231,27 @@ async function printPdf(htmlPath, pdfPath) {
   try {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(htmlPath).href, { waitUntil: 'load' });
-    await page.pdf({
-      path: pdfPath,
-      format: 'A4',
-      printBackground: true,
-      displayHeaderFooter: true,
-      headerTemplate: '<span></span>',
-      footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#666;"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-      margin: { top: '22mm', bottom: '20mm', left: '18mm', right: '18mm' },
-    });
+    if (await page.locator('pre.mermaid').count()) {
+      // Mermaid draws every .mermaid element with its default theme as soon as it loads; hide them until it is configured.
+      await page.evaluate(() => { for (const pre of document.querySelectorAll('pre.mermaid')) pre.className = 'diagram'; });
+      await page.addScriptTag({ path: path.join(root, 'node_modules/mermaid/dist/mermaid.min.js') });
+      await page.evaluate(async () => {
+        await Promise.all(['400 16px Geist', '600 16px Geist', '400 16px "Geist Mono"'].map(font => document.fonts.load(font)));
+        window.mermaid.initialize({
+          startOnLoad: false, theme: 'base',
+          themeVariables: { fontFamily: 'Geist, sans-serif', fontSize: '17px', primaryColor: '#ffffff', primaryBorderColor: '#35b4e2', primaryTextColor: '#12385f', lineColor: '#12385f', edgeLabelBackground: '#f1f7fb' },
+          flowchart: { wrappingWidth: 210, nodeSpacing: 34, rankSpacing: 44 },
+        });
+        await window.mermaid.run({ querySelector: 'pre.diagram' });
+      });
+    }
+    const print = () => page.pdf({ printBackground: true, preferCSSPageSize: true, tagged: true, outline: true });
+    // First pass finds the page of each chapter, the second prints the contents with those numbers.
+    const pages = chapterPages(await print());
+    await page.evaluate(numbers => {
+      for (const slot of document.querySelectorAll('.page[data-for]')) slot.textContent = numbers[slot.dataset.for] ?? '';
+    }, pages);
+    fs.writeFileSync(pdfPath, await print());
   } finally {
     await browser.close();
   }

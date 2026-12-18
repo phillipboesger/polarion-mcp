@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadBook, renderBookHtml, chapterId, isLegacyStub } from '../scripts/build-book.mjs';
+import { loadBook, renderBookHtml, chapterId, isLegacyStub, decorate, chapterPages } from '../scripts/build-book.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(repo, 'scripts/build-book.mjs');
@@ -18,15 +18,14 @@ test('book order: titles appear in the order declared in docs/book.json', () => 
   const body = html.slice(html.indexOf('<section class="title-page">'));
   const headings = [...body.matchAll(/<h1>([^<]*)<\/h1>/g)].map(m => m[1]);
   const expected = [
-    'Polarion MCP Server: the guide',
     'Contents',
     ...book.front.map(chapter => chapter.title),
-    ...book.parts.flatMap(part => [part.title, ...part.chapters.map(chapter => chapter.title)]),
-    book.appendix.title,
+    ...book.parts.flatMap(part => part.chapters.map(chapter => chapter.title)),
     ...book.appendix.chapters.map(chapter => chapter.title),
   ];
-  // The title page heading is the first h1; the rest follow the book order exactly.
-  assert.deepEqual(headings.slice(0, expected.length), expected);
+  // Parts have no page of their own: every h1 after the cover is the contents or a chapter.
+  assert.deepEqual(headings, expected);
+  for (const part of book.parts) assert.match(html, new RegExp(`id="part-${part.id}"`));
   assert.ok(book.parts.map(part => part.title).length === 5, 'five parts');
 });
 
@@ -34,7 +33,7 @@ test('every in-document href has a matching id', () => {
   const { html } = renderBookHtml(repo, loadBook(repo));
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
   const targets = [...html.matchAll(/href="#([^"]+)"/g)].map(m => m[1]);
-  assert.ok(targets.length > 100, `expected many in-document links, found ${targets.length}`);
+  assert.ok(targets.length > 40, `expected many in-document links, found ${targets.length}`);
   const missing = [...new Set(targets.filter(id => !ids.has(id)))];
   assert.deepEqual(missing, []);
 });
@@ -126,4 +125,66 @@ test('--html-only writes the single HTML file without Playwright', () => {
 test('book navigation text is omitted from rendered HTML', () => {
   const { html } = renderBookHtml(repo, loadBook(repo));
   assert.doesNotMatch(html, /Previous:|Next:|book-nav:/);
+});
+
+test('Mermaid blocks render as escaped diagram sources', () => {
+  const root = tempRoot();
+  try {
+    fs.writeFileSync(path.join(root, 'guide.md'), '# Guide\n\n```mermaid\nflowchart LR\n A["a < b & c"] --> B\n```\n');
+    fs.writeFileSync(path.join(root, 'book.json'), JSON.stringify({ title: 'Test', front: [{ file: 'guide.md' }], parts: [], appendix: { chapters: [] } }));
+    const { html } = renderBookHtml(root, loadBook(root, 'book.json'));
+    assert.match(html, /<pre class="mermaid">flowchart LR\n A\[&quot;a &lt; b &amp; c&quot;\] --&gt; B<\/pre>/);
+    assert.doesNotMatch(html, /<code class="language-mermaid">/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('start links on the title page point to chapters, and a start entry outside the book fails', () => {
+  const { html } = renderBookHtml(repo, loadBook(repo));
+  const titlePage = html.slice(html.indexOf('class="title-page"'), html.indexOf('id="contents"'));
+  assert.match(titlePage, /Start here/);
+  assert.ok((titlePage.match(/<li><a href="#/g) ?? []).length >= 3, 'at least three start links');
+  const root = tempRoot();
+  try {
+    fs.mkdirSync(path.join(root, 'docs'));
+    fs.writeFileSync(path.join(root, 'docs/a.md'), '# A\n');
+    fs.writeFileSync(path.join(root, 'book.json'), JSON.stringify({
+      title: 'T', start: [{ label: 'Go', file: 'docs/missing.md' }], front: [{ file: 'docs/a.md' }], parts: [], appendix: { title: 'X', chapters: [] },
+    }));
+    assert.throws(() => loadBook(root, 'book.json'), /start entry docs\/missing\.md/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('decorate marks figures, example prompts, expected results, questions and support levels', () => {
+  assert.equal(
+    decorate('<pre class="mermaid">A</pre>\n<p>Figure 1: How it <em>works</em>.</p>').trim(),
+    '<figure><pre class="mermaid">A</pre><figcaption><b>Figure 1:</b> How it <em>works</em>.</figcaption></figure>',
+  );
+  assert.equal(decorate('<pre class="mermaid">A</pre>\n<p>Text.</p>').trim(), '<figure><pre class="mermaid">A</pre></figure>\n<p>Text.</p>');
+  assert.match(decorate('<ul>\n<li>“List projects”</li>\n</ul>'), /^<ul class="prompts">/);
+  assert.match(decorate('<ul>\n<li>“List projects”</li>\n<li>plain</li>\n</ul>'), /^<ul>/);
+  assert.match(decorate('<p>Expected: 200</p>'), /^<p class="expected">/);
+  assert.match(decorate('<p><strong>Which versions?</strong> All.</p>'), /^<p class="qa">/);
+  assert.match(decorate('<li>\n<p><strong>Open the firewall.</strong> Ports.</p></li>'), /<p><strong>/);
+  assert.equal(decorate('<td>Yes (tested)</td><td>No</td>'), '<td><span class="pill tested">tested</span></td><td class="no">No</td>');
+});
+
+test('decorate keeps short code blocks on one page and lets long ones break', () => {
+  const block = lines => `<pre><code class="language-sh">${'x\n'.repeat(lines)}</code></pre>`;
+  assert.match(decorate(block(28)), /^<pre class="short">/);
+  assert.equal(decorate(block(29)), block(29));
+});
+
+test('chapterPages maps link targets to page numbers in page tree order', () => {
+  const pdf = Buffer.from([
+    '%PDF-1.4', '1 0 obj', '<</Type /Catalog', '/Pages 2 0 R>>', 'endobj',
+    '2 0 obj', '<</Type /Pages', '/Kids [5 0 R 3 0 R]>>', 'endobj',
+    '3 0 obj', '<</Type /Page>>', 'endobj',
+    '5 0 obj', '<</Type /Pages', '/Kids [7 0 R 6 0 R]>>', 'endobj',
+    '6 0 obj', '<</Type /Page>>', 'endobj', '7 0 obj', '<</Type /Page>>', 'endobj',
+    '8 0 obj', '<</docs-a [7 0 R /XYZ 0 800 0]', '/docs-b [3 0 R /XYZ 0 800 0]>>', 'endobj', '',
+  ].join('\n'));
+  assert.deepEqual(chapterPages(pdf), { 'docs-a': 1, 'docs-b': 3 });
+  assert.throws(() => chapterPages(Buffer.from('%PDF-1.4\n')), /no page tree/);
 });

@@ -15,27 +15,17 @@ Antigravity CLI, IDE and App read the same mcp_config.json schema. Gemini CLI us
 
 ### Local
 
-- [Local (npm / npx) guide](../local-npm.md): start here if you have not set it up yet.
+- [Recipe A: run locally](../local-npm.md): start here if you have not set it up yet.
 - Antigravity CLI (agy), IDE or App signed in
 - Node.js 22+
 
 ### Server
 
-- [Server (Docker) guide](../server-docker.md): start here if you have not set it up yet.
+- [Recipe B: connect to your team's server](../connect-to-server.md): start here if you have not set it up yet.
 - Antigravity CLI (agy), IDE or App signed in
 - The https://.../mcp address from your admin
 
-Server example (Docker team server):
-
-```bash
-docker run -d --name polarion-mcp \
-  -p 127.0.0.1:3000:3000 \
-  -e API_BASE_URL=https://polarion.company.example/polarion/rest/v1 \
-  -e MCP_ALLOWED_HOSTS=localhost:3000,127.0.0.1:3000 \
-  ghcr.io/phillipboesger/polarion-mcp:1.12.2
-```
-
-The image starts Streamable HTTP at http://localhost:3000/mcp. Each caller sends their own Polarion PAT. For team access, proxy HTTPS to the loopback port, forward the public Host, and add your public hostname to MCP_ALLOWED_HOSTS. Cloud connectors also need OAuth; their Docker choice includes that configuration.
+No server yet? Your administrator follows [Recipe C: host a server](../server-docker.md).
 
 ## Steps
 
