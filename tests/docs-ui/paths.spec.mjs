@@ -371,3 +371,13 @@ test('a node with one client opens its panel directly and closes with it', async
   await expectDetailClosed(page, info);
   await expect(page.locator(primary('mistral'))).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('mobile menu closes when focus leaves it and Example points at the example', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('#example')).toHaveCount(1);
+  await page.locator('.menu summary').click();
+  await page.locator('.menu a').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.menu')).not.toHaveAttribute('open', '');
+});

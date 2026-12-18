@@ -7,6 +7,9 @@
     close();
     menu.querySelector('summary').focus();
   });
+  menu.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) close();
+  });
   document.addEventListener('click', (event) => {
     if (!menu.contains(event.target) || event.target.closest('a')) close();
   });
