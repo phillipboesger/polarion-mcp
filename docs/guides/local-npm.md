@@ -31,7 +31,7 @@ Your AI client on your own computer (desktop app or IDE) starts the server itsel
 4. Save the configuration, then fully quit and restart your client.
 5. Run the check below.
 
-Use `polarion-mcp@latest` for updates or `polarion-mcp@1.12.2` to pin a version. If your network needs a proxy, see [configuration](../configuration.md).
+Use `polarion-mcp@latest` for updates or `polarion-mcp@1.12.3` to pin a version. If your network needs a proxy, see [configuration](../configuration.md).
 
 ## Check
 

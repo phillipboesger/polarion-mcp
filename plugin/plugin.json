@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "polarion-mcp",
-  "version": "1.12.2",
+  "version": "1.12.3",
   "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
   "author": {
     "name": "Phillip Bösger"

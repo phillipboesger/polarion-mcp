@@ -1,6 +1,6 @@
 {
   "name": "polarion-mcp",
-  "version": "1.12.2",
+  "version": "1.12.3",
   "license": "MIT",
   "description": "Polarion ALM MCP server for requirements, LiveDocs, work items, traceability and test management.",
   "mcpServers": "./cursor-mcp.json",

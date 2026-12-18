@@ -113,8 +113,8 @@ Checked against the vendor documentation on 2026-10-30.
 
 Verified end to end:
 
-- Local: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.2, Polarion 2606 (codex mcp add stdio, codex exec called execute getCurrentUser).
-- Server: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.2, Polarion 2606 (codex mcp add --url with --bearer-token-env-var against the Docker server behind an HTTPS tunnel, codex exec called execute getCurrentUser).
+- Local: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.3, Polarion 2606 (codex mcp add stdio, codex exec called execute getCurrentUser).
+- Server: verified on 2026-12-17 with Codex CLI 0.178.0, polarion-mcp 1.12.3, Polarion 2606 (codex mcp add --url with --bearer-token-env-var against the Docker server behind an HTTPS tunnel, codex exec called execute getCurrentUser).
 
 Not confirmed in the vendor documentation:
 

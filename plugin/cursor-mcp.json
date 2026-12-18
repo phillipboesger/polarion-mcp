@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "polarion-mcp@1.12.2"
+        "polarion-mcp@1.12.3"
       ],
       "env": {
         "API_BASE_URL": "${API_BASE_URL}",
