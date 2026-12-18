@@ -113,7 +113,7 @@ Checked against the vendor documentation on 2026-10-24.
 
 Verified end to end:
 
-- Local: verified on 2026-12-17 with MCP Inspector CLI 2.19.0, polarion-mcp 1.12.2, Polarion 2606 (npx -y polarion-mcp@1.12.2 over stdio; tools/list returned search and execute; execute getCurrentUser returned the user).
+- Local: verified on 2026-12-17 with MCP Inspector CLI 2.19.0, polarion-mcp 1.12.3, Polarion 2606 (npx -y polarion-mcp@1.12.3 over stdio; tools/list returned search and execute; execute getCurrentUser returned the user).
 
 Back to the [client index](../../clients.md).
 

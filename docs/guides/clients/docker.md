@@ -59,7 +59,7 @@ Checked against the vendor documentation on 2026-10-24.
 
 Verified end to end:
 
-- Server: verified on 2026-12-17 with curl 8, polarion-mcp 1.12.2, Polarion 2606 (ghcr.io image 1.12.2, /health ok, MCP initialize plus execute getCurrentUser over HTTP, wrong PAT gives 401, OAuth metadata served over public HTTPS).
+- Server: verified on 2026-12-17 with curl 8, polarion-mcp 1.12.3, Polarion 2606 (ghcr.io image 1.12.3, /health ok, MCP initialize plus execute getCurrentUser over HTTP, wrong PAT gives 401, OAuth metadata served over public HTTPS).
 
 Back to the [client index](../../clients.md).
 

@@ -28,7 +28,7 @@ docker network create chat
 docker run -d --name polarion-mcp --network chat \
   -e API_BASE_URL=https://polarion.company.example/polarion/rest/v1 \
   -e MCP_ALLOWED_HOSTS=polarion-mcp:3000,localhost:3000 \
-  ghcr.io/phillipboesger/polarion-mcp:1.12.2
+  ghcr.io/phillipboesger/polarion-mcp:1.12.3
 ```
 
 Put your client on the same Docker network and use http://polarion-mcp:3000/mcp as the URL. localhost inside a client container is that container itself, not your host. Each user sends their own PAT; for a shared instance use a service account PAT and restrict who can use the tool.
@@ -113,7 +113,7 @@ Checked against the vendor documentation on 2026-10-30.
 
 Verified end to end:
 
-- Server: verified on 2026-12-17 with Open WebUI + Ollama 0.14.1 / 0.40.23, polarion-mcp 1.12.2, Polarion 2606 (qwen3:8b called polarion_execute with an explicit prompt and returned the user).
+- Server: verified on 2026-12-17 with Open WebUI + Ollama 0.14.1 / 0.40.23, polarion-mcp 1.12.3, Polarion 2606 (qwen3:8b called polarion_execute with an explicit prompt and returned the user).
 
 Not confirmed in the vendor documentation:
 

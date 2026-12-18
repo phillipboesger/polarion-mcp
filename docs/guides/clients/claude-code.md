@@ -103,8 +103,8 @@ Checked against the vendor documentation on 2026-10-30.
 
 Verified end to end:
 
-- Local: verified on 2026-12-17 with Claude Code 2.1.351, polarion-mcp 1.12.2, Polarion 2606 (claude mcp add with npx stdio, /mcp Connected, execute getCurrentUser returned the user).
-- Server: verified on 2026-12-17 with Claude Code 2.1.351, polarion-mcp 1.12.2, Polarion 2606 (claude mcp add --transport http with Authorization header against the Docker server behind an HTTPS tunnel, getCurrentUser returned the user).
+- Local: verified on 2026-12-17 with Claude Code 2.1.351, polarion-mcp 1.12.3, Polarion 2606 (claude mcp add with npx stdio, /mcp Connected, execute getCurrentUser returned the user).
+- Server: verified on 2026-12-17 with Claude Code 2.1.351, polarion-mcp 1.12.3, Polarion 2606 (claude mcp add --transport http with Authorization header against the Docker server behind an HTTPS tunnel, getCurrentUser returned the user).
 
 Not confirmed in the vendor documentation:
 

@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 
-__version__ = "1.12.2"
+__version__ = "1.12.3"
 
 
 def main():

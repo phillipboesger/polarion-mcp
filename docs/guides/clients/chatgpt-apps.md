@@ -31,7 +31,7 @@ docker run -d --name polarion-mcp \
   -e MCP_TOKEN_SECRET=YOUR_RANDOM_SECRET_AT_LEAST_32_CHARS \
   -e MCP_ALLOWED_REDIRECT_PRESETS=chatgpt \
   -e TRUST_PROXY=1 \
-  ghcr.io/phillipboesger/polarion-mcp:1.12.2
+  ghcr.io/phillipboesger/polarion-mcp:1.12.3
 ```
 
 Put a TLS reverse proxy at https://YOUR-SERVER in front of 127.0.0.1:3000 and forward the public Host. TRUST_PROXY=1 assumes exactly one trusted hop; adjust it to your network. Generate a stable secret of at least 32 characters. Use dynamic client registration (DCR).
@@ -84,7 +84,7 @@ Checked against the vendor documentation on 2026-12-17.
 
 Verified end to end:
 
-- Server: verified on 2026-12-17 with ChatGPT web, polarion-mcp 1.12.2, Polarion 2606 (Custom MCP server with OAuth (DCR) through a public HTTPS tunnel; a temporary chat with @Polarion called getCurrentUser and returned the Polarion user).
+- Server: verified on 2026-12-17 with ChatGPT web, polarion-mcp 1.12.3, Polarion 2606 (Custom MCP server with OAuth (DCR) through a public HTTPS tunnel; a temporary chat with @Polarion called getCurrentUser and returned the Polarion user).
 
 Not confirmed in the vendor documentation:
 

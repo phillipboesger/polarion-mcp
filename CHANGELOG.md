@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.3
+
+Dependency updates (automatic release):
+
+- linkify-it 6.1.1 -> 6.1.2
+- markdown-it 15.0.3 -> 15.1.0
+
 ## 1.12.2
 
 ### Added
