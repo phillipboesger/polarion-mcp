@@ -212,15 +212,16 @@ More answers: [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Documentation
 
-Start the full guide with the [introduction](docs/introduction.md) and consult the [glossary](docs/glossary.md).
+The guide goes from the big picture to the details: start with the [overview](docs/introduction.md), then [choose your path](docs/choose-your-path.md). The same guide is attached as a PDF to the [latest release](https://github.com/phillipboesger/polarion-mcp/releases/latest).
 
 | I want to | Read |
 |---|---|
-| Set it up | [Local](docs/guides/local-npm.md) · [Server](docs/guides/server-docker.md) · [Clients](docs/clients.md) |
-| Configure or restrict it | [Configuration](docs/configuration.md) · [Code Mode](docs/code-mode.md) |
-| Run it for a team | [Deployment](docs/deployment.md) · [Security](docs/security.md) |
-| Fix a problem | [Troubleshooting](docs/troubleshooting.md) |
-| Understand or extend it | [Usage](docs/usage.md) · [Architecture](docs/architecture.md) · [Extensions](docs/extensions.md) · [Docs index](docs/README.md) |
+| Set it up | [Prerequisites](docs/guides/prerequisites.md) · [Run locally](docs/guides/local-npm.md) · [Connect to a server](docs/guides/connect-to-server.md) · [Host a server](docs/guides/server-docker.md) · [Clients](docs/clients.md) |
+| Use it | [Use and skills](docs/use-and-skills.md) · [Usage](docs/usage.md) · [Code Mode](docs/code-mode.md) |
+| Control what the AI may do | [Safety and profiles](docs/safe-writing.md) |
+| Run it for a team | [Admin essentials](docs/admin.md) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [Security](docs/security.md) |
+| Fix a problem | [Troubleshooting](docs/troubleshooting.md) · [Glossary](docs/glossary.md) |
+| Understand or extend it | [Architecture](docs/architecture.md) · [Extensions](docs/extensions.md) · [All documents](docs/README.md) |
 | Find releases and listings | [Releases](https://github.com/phillipboesger/polarion-mcp/releases) · [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.phillipboesger%2Fpolarion-mcp) · [Glama](https://glama.ai/mcp/servers/phillipboesger/polarion-mcp) · [Publishing](docs/publishing.md) |
 
 ## Feedback and community
