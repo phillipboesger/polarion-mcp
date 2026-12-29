@@ -201,6 +201,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: release-book
+          retention-days: 3
           path: polarion-mcp-guide-${{ github.ref_name }}.pdf
           if-no-files-found: error
 

@@ -81,6 +81,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: tools-ts
+          retention-days: 3
           path: src/tools.ts
 
   # Only this job can write, and it runs no generated code.
