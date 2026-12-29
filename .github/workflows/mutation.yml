@@ -32,5 +32,6 @@ jobs:
         if: always()
         with:
           name: mutation-reports-${{ matrix.module }}
+          retention-days: 7
           path: reports/mutation/
           if-no-files-found: warn

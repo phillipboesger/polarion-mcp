@@ -71,6 +71,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: polarion-mcp-dist
+          retention-days: 3
           path: dist-check/polarion-mcp-*.zip
           if-no-files-found: error
 
@@ -207,6 +208,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: polarion-mcp-coverage
+          retention-days: 3
           path: coverage/
           if-no-files-found: error
 
@@ -273,6 +275,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: polarion-mcp-guide
+          retention-days: 3
           path: build/book/polarion-mcp-guide.pdf
 
       - name: Test inline client setup on desktop and mobile
@@ -285,5 +288,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: docs-browser-checks
+          retention-days: 3
           path: test-results/
           if-no-files-found: warn
